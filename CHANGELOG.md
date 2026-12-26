@@ -539,6 +539,11 @@ simulator or a chip.
 
 ### Fixed
 
+- TGS (`ns.solver.Options(method="tgs")`) applies the frame's smooth forces on `"simulator"` and `"trainium"`: the
+  `tgs_integrated_solve` kernel and the resident plan start their sweeps from the entry velocity plus
+  `timestep * qacc_smooth`, as the `"cpu"` solve does. Before, a falling box kept zero velocity there. With
+  `load_steps` (trainium) the start velocity leaves out the `xfrc_applied` part of `qacc_smooth`, so the wrench
+  counts once, at the load substeps.
 - The MPM grid update gives a node at or below a mass floor no force (its velocity is its momentum over its mass,
   plus gravity), on every device. A node at
   the edge of a particle's stencil got a vanishing mass but the full stress force, so its velocity grew without

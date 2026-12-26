@@ -15,7 +15,8 @@ from tests.support import fixtures as testing
 from tests.support.cases.cases import CASES, rebuild
 
 
-def check_writeback(model, data, group, compiled, folder, segment, name, snapshot=None):
+def check_writeback(model, data, group, compiled, folder, segment, name, snapshot=None, launch=True):
+    """``launch=False``: the simulated call has no kernel work (qfrc_constraint is empty), so nothing launches."""
     from neuron_sim.solver.core import solver_final_constraint_force as final
     from tests.support import kernel_contract_checks as _testing
 
@@ -36,7 +37,7 @@ def check_writeback(model, data, group, compiled, folder, segment, name, snapsho
             chunks.append(output.reshape(128 * group, model.nv))
         actual = np.concatenate(chunks)[:data.nenv]
     else:
-        with _testing.simulator_only():
+        with _testing.simulator_only(launch):
             actual = kernel.simulate(data).qfrc_constraint
     got = {'qfrc_constraint': actual}
     _testing.assert_kernel_fields(segment, name, got, {'qfrc_constraint': expected})
@@ -86,7 +87,7 @@ def test_zero_dofs(compiled, tmp_path):
     mjm = mujoco.MjModel.from_xml_string('<mujoco/>')
     model = loader.put_model(mjm)
     data = loader.put_data(mjm, [mujoco.MjData(mjm)], model, dtype=np.float32)
-    check_writeback(model, data, 1, compiled, tmp_path, 'solve_cg@training', '*')
+    check_writeback(model, data, 1, compiled, tmp_path, 'solve_cg@training', '*', launch=False)
 
 
 @pytest.mark.simulator

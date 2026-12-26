@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from neuron_sim.primitives.support import reference as support
 from neuron_sim.solver.core.iterative_step_state import IterativeStepState
 from neuron_sim.solver.tgs.tgs_integrated_solve import reference as numpy_ref
 from tests.support.chip_probe import resources
@@ -100,10 +101,15 @@ def execute(request, monkeypatch, tmp_path_factory):
     return bind
 
 
-def verify(model, entry, result, substeps, iterations=1, **options):
+def verify(model, entry, result, substeps, iterations=1, free=None, **options):
+    """``free``: the free velocity increment of a plan built with ``free=True``, or None."""
     actual, stages = result
-    expected, end = numpy_ref.solve(model, entry, substeps, iterations, **options)
+    expected, end = numpy_ref.solve(model, entry, substeps, iterations, free=free, **options)
     args = IterativeStepState(model, entry).temporal(substeps, iterations, joints=True, **options)
+    if free is not None:
+        linear, angular = support.jac(model, entry, entry.xipos, np.arange(model.nbody))
+        args['angular'] += np.einsum('ebvi,ev->ebi', angular, free)
+        args['linear'] += np.einsum('ebvi,ev->ebi', linear, free)
     args.update(pair_ids=args['body'], motion=np.concatenate((args['linear'], args['angular']), axis=-1),
                 displacement=np.zeros_like(args['xpos']), closed=np.zeros_like(args['valid']))
     for name, value in stages[0].items():
@@ -182,6 +188,23 @@ def test_moving_contact(execute):
     equal(final.time, data.time + .25)
 
 
+def test_free_velocity_with_restitution(execute):
+    """Built for a step (free=True), the entry adds the smooth kick timestep * qacc_smooth to the entry
+    twists; qacc stays the whole velocity difference of the frame."""
+    model, data = batch(FLOOR, 4)
+    data.qpos[:, 2] = [.2421875, .5, .234375, .75]
+    data.qvel[:, 2] = -1
+    data.qvel[:, 3] = [.5, .75, 1, 1.25]
+    data.qacc_smooth[:] = [.5, -.25, -9.8125, .75, -.5, .25]
+    entry = assemble(model, data)
+    run, _ = execute(model, entry, substeps=2, restitution=.5, free=True)
+    free = np.float32(model.opt.timestep) * entry.qacc_smooth
+    result = verify(model, entry, run(entry), 2, free=free, restitution=.5)
+    flying = numpy_ref.run(model, entry, 2, restitution=.5)
+    assert np.abs(result.qvel - flying.qvel)[[1, 3]].min() > .01
+    check(result.qvel[[1, 3]], entry.qvel[[1, 3]] + free[[1, 3]], 'no contact: the free velocity')
+
+
 def test_joint_and_contact(execute):
     model, data = batch(FLOOR.replace('<freejoint/>', '<joint type="slide" axis="0 0 1" range=".25 1"/>'), 4)
     data.qpos[:, 0] = [.234375, .5, .21875, 1.03125]
@@ -244,6 +267,33 @@ def test_free_velocity(execute, steps):
     compare(actual, expected, entry, np.float32(model.opt.timestep))
     # the last environment does not touch the floor: its free body falls by exactly the kick
     check(actual.qvel[3, :3], entry.qvel[3, :3] + free[3, :3], 'falling')
+
+
+@pytest.mark.parametrize(('steps', 'loads'), [(1, (0,)), (4, (0, 2))])
+def test_free_velocity_with_load_steps(execute, steps, loads):
+    """free=True with load_steps: qacc_smooth holds xfrc_applied (the acceleration segment adds it), and the load
+    substeps apply it again, so the entry kick leaves its part out and the wrench counts once, at the load
+    substeps. A free body with unit inertia under gravity: the kick is gravity only, each load substep adds
+    (timestep / steps) * (force / mass, torque); with every substep loaded the frame is the reference solve with
+    free = timestep * qacc_smooth (cpu and simulator, which hold xfrc_applied in qacc_smooth only)."""
+    from neuron_sim.rigid.core.acceleration import reference as acceleration
+
+    model, data = batch(FREE, 3)
+    data.qvel[:, :3] = [[.25, -.5, .125]]
+    data.xfrc_applied[:, 1] = [[4, -2, 8, .5, -.25, 1], [0, 0, 0, 0, 0, 0], [-6, 1, -3, -1, .75, .5]]
+    entry = acceleration.run(model, assemble(model, data))
+    gravity = acceleration.run(model, entry.replace(xfrc_applied=np.zeros_like(entry.xfrc_applied))).qacc_smooth
+    dt = np.float32(model.opt.timestep)
+    assert np.abs(entry.qacc_smooth - gravity).max() > 1
+    run, _ = execute(model, entry, substeps=steps, load_steps=loads, free=True)
+    actual, stages = run(entry)
+    impulse = entry.xfrc_applied[:, 1] / np.array([2, 2, 2, 1, 1, 1], np.float32) * (dt / steps)
+    check(stages[0]['motion'][:, 1], entry.qvel + dt * gravity, 'entry: the gravity kick only')
+    check(actual.qvel, entry.qvel + dt * gravity + len(loads) * impulse, 'counted once per load substep')
+    equal(actual.qfrc_constraint, 0)
+    if len(loads) == steps:
+        expected = numpy_ref.run(model, entry, steps, free=dt * entry.qacc_smooth)
+        compare(actual, expected, entry, dt)
 
 
 @pytest.mark.simulator

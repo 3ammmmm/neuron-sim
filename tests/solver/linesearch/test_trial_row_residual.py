@@ -153,7 +153,7 @@ def test_no_rows(level, tmp_path):
     data = make_data_class(('alpha', 'trial_Jaref'))(nenv=7, dtype=np.float32, alpha=np.arange(7, dtype=np.float32),
                                                      trial_Jaref=np.empty((7, 0), np.float32))
     if level == 1:
-        with _testing.simulator_only():
+        with _testing.simulator_only(launch=False):  # trial_Jaref is empty: nothing to launch (Kernel.idle)
             assert kernel.simulate(data).trial_Jaref.shape == (7, 0)
     else:
         args, = kernel.batches(data)

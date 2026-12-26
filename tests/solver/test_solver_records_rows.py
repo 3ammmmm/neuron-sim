@@ -150,6 +150,57 @@ def test_kernels_match_the_host_solve_with_records(method):
                                    err_msg=name)
 
 
+def _rows_read_by_sensors_and_reports(device, method, dtype=np.float32, settle=10, window=40):
+    """Per-step (touch reading, report normal force, contact-row normal force) of the resting box after ``settle``
+    steps, for ``window`` steps."""
+    sim = Sim(TOUCH, 1, device, dtype, options=(_options(method),))
+    sim.step(settle)
+    steps = []
+    for _ in range(window):
+        sim.step()
+        report = sim.query('contact_report', geom_ids=(1,))
+        steps.append((sim.read('sensordata')['sensordata'][:, 0], np.abs(report.net_force[:, 0, 2]),
+                      _contact_force(sim)))
+    return np.array(steps)
+
+
+@pytest.mark.simulator
+@pytest.mark.parametrize('method', ['pgs', 'tgs'])
+def test_kernels_fill_the_rows_that_sensors_and_reports_read(method):
+    """Touch sensors and contact_report read the row forces of the kernels; over time they carry the weight of the
+    resting box.
+
+    Every step the touch reading and the report's normal force equal the normal force of the kernels' contact rows.
+    The weight is checked on the mean over the window, not on one step: in float32 the TGS frame closes the
+    penetration within the step and leaves the box on the surface, where the next contact drops out (its distance
+    rounds above zero), so the force of a resting box cycles 3mg, 0, mg, 0; the "cpu" solve in float32 gives the
+    same sequence, while in float64 its contact persists (test_tgs_resting_force_cycle_is_the_host_solve). By
+    momentum balance the mean over 40 steps is the weight within m * |dv| / (40 dt) <= 2.5% (|dv| <= g dt).
+    """
+    touch, report, rows = _rows_read_by_sensors_and_reports('simulator', method).transpose(1, 0, 2)
+    np.testing.assert_allclose(touch, rows, rtol=1e-3, atol=1e-3)
+    np.testing.assert_allclose(report, rows, rtol=1e-3, atol=1e-3)
+    assert rows.min() >= 0
+    np.testing.assert_allclose(rows.mean(axis=0), MASS * GRAVITY, rtol=0.05)
+    if method == 'pgs':
+        # the PGS contact persists (soft rows), so every step carries the weight, as the single-step check did
+        np.testing.assert_allclose(rows, MASS * GRAVITY, rtol=0.05)
+
+
+@pytest.mark.parametrize('dtype', [np.float32, np.float64])
+def test_tgs_resting_force_cycle_is_the_host_solve(dtype):
+    """The host TGS solve of the resting box carries its weight on the mean over the window; in float64 the contact
+    persists and every step carries it (in float32 the force cycles, see the simulator test above). The sensors and
+    the report read the rows."""
+    touch, report, rows = _rows_read_by_sensors_and_reports('cpu', 'tgs', dtype).transpose(1, 0, 2)
+    np.testing.assert_allclose(touch, rows, rtol=1e-3, atol=1e-3)
+    np.testing.assert_allclose(report, rows, rtol=1e-3, atol=1e-3)
+    assert rows.min() >= 0
+    np.testing.assert_allclose(rows.mean(axis=0), MASS * GRAVITY, rtol=0.05)
+    if dtype == np.float64:
+        np.testing.assert_allclose(rows, MASS * GRAVITY, rtol=0.05)
+
+
 def _touch_rows(device, method, steps):
     """(steps, 2) per step: the contact-row force sum and the touch sensor; and the Sim after the last step."""
     sim = Sim(TOUCH, 1, device, np.float32, options=(_options(method),))

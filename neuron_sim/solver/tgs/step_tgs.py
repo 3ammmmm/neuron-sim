@@ -37,10 +37,12 @@ def _unsupported(*args, **kwargs):
 
 
 def tgs(*, load_steps=(), **options):
-    """Apply xfrc_applied at selected zero-based resident substeps, in addition to free velocity.
+    """Apply xfrc_applied at selected zero-based resident substeps instead of through the free velocity.
 
-    load_steps run in the resident plan, so they run on device ``"trainium"`` only; the host and
-    simulator forms raise NotImplementedError.
+    The sweeps start from the free velocity of the frame without the xfrc_applied part of qacc_smooth, and
+    each selected substep adds the wrench over its duration, so xfrc_applied is counted once. load_steps run
+    in the resident plan, so they run on device ``"trainium"`` only; the host and simulator forms raise
+    NotImplementedError.
     """
     extension = step_physics_hooks.tgs(**options)
     indices = tuple(load_steps)

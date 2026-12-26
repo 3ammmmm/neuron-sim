@@ -37,7 +37,7 @@ sim.step(600)
 |---|---|---|
 | `method` | `None` | `None` keeps the model's solver. `"newton"` or `"cg"` replaces it. `"pgs"` declares fixed-round PGS. `"tgs"` declares TGS as solver and integrator. |
 | `iterations` | `None` | TGS iterations with `method="tgs"`; otherwise the model's iteration budget. |
-| `substeps`, `restitution`, `threshold`, `load_steps` | `1`, `0.0`, `0.0`, `()` | TGS settings, only with `method="tgs"` (`ValueError` otherwise). `load_steps` apply `xfrc_applied` at resident substeps and run on device `"trainium"` only (`NotImplementedError` on `"cpu"` and `"simulator"`). |
+| `substeps`, `restitution`, `threshold`, `load_steps` | `1`, `0.0`, `0.0`, `()` | TGS settings, only with `method="tgs"` (`ValueError` otherwise). `load_steps` apply `xfrc_applied` at resident substeps instead of through the start velocity (it counts once) and run on device `"trainium"` only (`NotImplementedError` on `"cpu"` and `"simulator"`). |
 | `noslip_iterations` | `0` | A positive count runs that many NoSlip iterations after the Newton solve. The model must disable islands and use Newton (or set `method="newton"`). |
 | `cone_groups` | `False` | `True` replaces the Newton or CG solve by the cone-group solve; the model must disable islands. |
 | `sleep` | `None` | An `ns.solver.Sleep(nbody, linear_threshold, angular_threshold, sleep_duration, ...)` advance of maximal-coordinate bodies. |

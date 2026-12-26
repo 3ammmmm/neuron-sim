@@ -39,7 +39,8 @@ def _single(matrix, rhs, seed, unilateral):
     return Ports(matrix, rhs, seed, np.ones_like(rhs, bool), np.array([unilateral], bool), np.empty_like(rhs))
 
 
-def _check(data, iterations, expected=None, group=1, kernel=None):
+def _check(data, iterations, expected=None, group=1, kernel=None, launch=True):
+    """``launch=False``: no kernel work (efc_force and residual are empty), so nothing launches."""
     from neuron_sim.runtime import conv as _conv
     from tests.support import kernel_contract_checks as _testing
     from neuron_sim.solver.pgs import pgs_scalar
@@ -48,9 +49,9 @@ def _check(data, iterations, expected=None, group=1, kernel=None):
         kernel = pgs_scalar.build(G=group, rows=data.rhs.shape[1], iterations=iterations)
     assert isinstance(kernel, _conv.Kernel)
     initial = data.efc_force.copy()
-    with _testing.simulator_only(), patch.object(kernel, 'simulate_batch', wraps=kernel.simulate_batch) as launches:
+    with _testing.simulator_only(launch), patch.object(kernel, 'simulate_batch', wraps=kernel.simulate_batch) as launches:
         result = kernel.simulate(data)
-    assert launches.call_count == (data.nenv + 128 * group - 1) // (128 * group)
+    assert launches.call_count == ((data.nenv + 128 * group - 1) // (128 * group) if launch else 0)
     if data.rhs.size:
         assert kernel.instructions['DMA'] == 7 and kernel.instructions['Vector'] > 0
         assert 0 < kernel.sbuf_peak <= _conv.CAPACITY
@@ -152,7 +153,7 @@ def test_tail_isolation(nenv, group, iterations):
 def test_no_rows():
     values = np.empty((7, 0), np.float32)
     masks = np.empty((7, 0), bool)
-    _check(Ports(np.empty((7, 0, 0), np.float32), values, values, masks, masks, values), 2)
+    _check(Ports(np.empty((7, 0, 0), np.float32), values, values, masks, masks, values), 2, launch=False)
 
 
 @pytest.mark.simulator

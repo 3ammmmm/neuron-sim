@@ -3,7 +3,9 @@
 Refresh derived fields from the committed Data before each invocation. By default
 loads are already in the entry velocity (as in tgs_integrated_solve with ``free=None``); with ``free=True``
 the entry adds the frame's smooth kick, timestep * qacc_smooth, as a step runs it. load_steps selects substeps that
-additionally consume the resident world COM wrench, not included in that velocity.
+additionally consume the resident world COM wrench, not included in that velocity: with ``free=True`` the kick
+then leaves out the part of xfrc_applied (timestep * M^-1 J^T xfrc_applied, which qacc_smooth holds), so the
+wrench enters the frame only at the load substeps and is not counted twice.
 """
 
 from math import prod
@@ -26,6 +28,7 @@ from neuron_sim.solver.tgs.tgs_integrated_solve import kernel as integrated
 from neuron_sim.primitives.prim_recip import emit_recip
 from neuron_sim.primitives.prim_rsqrt import emit_normalize3
 from neuron_sim.rigid.integrators.integrate_euler.static import integration_tables
+from neuron_sim.rigid.core.solve_m.kernel import emit_solve
 from neuron_sim.solver.core.iterative_step_state import _inverse, _records_declared
 from neuron_sim.solver.pgs import pgs_step_entry
 from neuron_sim.solver.tgs.tgs_integrated_solve.static import BINDING, joint_groups
@@ -92,7 +95,26 @@ def _leaf(model, name, inputs, emit, auxiliary):
                         shapes[:count], dtypes, tuple(inputs), tuple(outputs))
 
 
-def _entry(cx, data, layout, limits, free=False):
+def _applied_acceleration(cx, model, data):
+    """M^-1 J^T xfrc_applied (nv, 1): the part of qacc_smooth that the world COM wrench xfrc_applied gives, the
+    map of the acceleration segment (``rigid.core.acceleration``): the wrench at ``xipos`` through the body
+    Jacobians, then the factored mass matrix ``qLD``, ``qLDiagInv``."""
+    force = cx.temp(model.nv, 1)
+    cx.issue('fill', force, force, 0.)
+    for body, dof, linear, angular in _math._point_directions(cx, model, data.cdof, data.subtree_com, data.xipos,
+                                                              range(model.nbody)):
+        for direction, start in ((linear, 0), (angular, 3)):
+            term = _math.emit_dot3(cx, direction, data.xfrc_applied.rows(body, 1).cols(start, 3))
+            target = force.rows(dof, 1)
+            cx.issue('add', target, target, term)
+            cx.release(term)
+    acceleration = cx.temp(model.nv, 1)
+    emit_solve(cx, data.qLD, data.qLDiagInv, force, acceleration)
+    cx.release(force)
+    return acceleration
+
+
+def _entry(cx, data, layout, limits, free=False, loads=False):
     model = cx.model
     work = mixed._Work(cx)
     records = {}
@@ -111,8 +133,14 @@ def _entry(cx, data, layout, limits, free=False):
     angular = data.cvel.cols(0, 3)
     linear = work.add(data.cvel.cols(3, 3), work.cross(angular, offset))
     if free:
-        # the free velocity: the smooth kick of the frame through the body Jacobians at the COM
-        kick = integrated._free_kick(cx, model, data.cdof, data.subtree_com, data.xipos, data.qacc_smooth)
+        # the free velocity: the smooth kick of the frame through the body Jacobians at the COM. With load steps
+        # the load substeps apply xfrc_applied, so the kick takes qacc_smooth without its xfrc_applied part.
+        smooth = data.qacc_smooth
+        if loads:
+            applied = _applied_acceleration(cx, model, data)
+            smooth = work.sub(smooth, applied)
+            cx.release(applied)
+        kick = integrated._free_kick(cx, model, data.cdof, data.subtree_com, data.xipos, smooth)
         linear, angular = work.add(linear, kick[0]), work.add(angular, kick[1])
         _math._release(cx, *kick)
     result = dict(inv_mass=mass, inv_inertia=world, motion=work.join(linear, angular),
@@ -262,7 +290,9 @@ def _exit(cx, fields, rounds, nefc):
 
 def build(model, G=1, *, substeps=1, iterations=1, load_steps=(), restitution=0., threshold=0., free=False):
     """Return a resident Plan. load_steps contains distinct zero-based kick indices. ``free=True`` reads
-    ``qacc_smooth`` and starts from the free velocity (see tgs_integrated_solve.kernel.build)."""
+    ``qacc_smooth`` and starts from the free velocity (see tgs_integrated_solve.kernel.build); with load_steps
+    as well it also reads ``xfrc_applied``, ``qLD`` and ``qLDiagInv`` and leaves the xfrc_applied part out of
+    the kick, since the load substeps apply that wrench (module notes)."""
     if G != 1 or any(type(count) is not int or count < 1 for count in (substeps, iterations)):
         raise ValueError('resident TGS requires G=1 and positive integer counts')
     if type(free) is not bool:
@@ -313,10 +343,13 @@ def build(model, G=1, *, substeps=1, iterations=1, load_steps=(), restitution=0.
                       'contact_dim', 'contact_friction'))
     if records:
         entry.extend(('cinert', 'xpos'))
+    loads = free and bool(load_steps)
     if free:
         entry.extend(('cdof', 'qacc_smooth'))
-    append('entry', _leaf(model, 'tgs_entry', entry, lambda cx, data: _entry(cx, data, layout, limits, free),
-                          auxiliary))
+    if loads:
+        entry.extend(('xfrc_applied', 'qLD', 'qLDiagInv'))
+    append('entry', _leaf(model, 'tgs_entry', entry,
+                          lambda cx, data: _entry(cx, data, layout, limits, free, loads), auxiliary))
     state['free_motion'] = state['motion']
     auxiliary['free_motion'] = auxiliary['motion']
     ports = [port for port in stages[0].outputs if port not in _RECORDS]

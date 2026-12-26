@@ -46,10 +46,15 @@ SBUF tiles (bytes per partition, times ``G``; ``nb = ceil(nefc_max / 128)``)
 ------------------------------------------------------------------------------
 - ``jacobian_rows``: ``(nb*128, nv)``, ``4 * nb * 128 * nv``; kept for the whole solve.
 - ``lower_mask``: ``(nv, nv)``, ``4 * nv * nv``; kept for the whole solve.
-- scratch per Hessian: ``wide`` ``(nb*128, nv)``, ``column`` ``(nb*128, 1)`` and
-  ``half`` ``(128, nv)``.
-Humanoid (``nv = 27``, ``nb = 1``): 13,824 B for each of ``jacobian_rows``, ``wide`` and
-``half``, 512 B for ``column`` and 2,916 B for ``lower_mask``. Every tile is a
+- scratch per Hessian: ``wide`` ``(nb*128, nv)`` and ``column`` ``(nb*128, 1)``. The
+  ``(128, nv)`` staging of step 3 (``half``, dof ``i`` on partitions ``:nv``) is the first
+  128 columns of ``wide``: the results of environments ``e0 .. e0+n`` are copied there only
+  after every row block of those environments has been multiplied, and no later matmul
+  reads those columns of block 0, so the staging needs no tile of its own. Without the
+  reuse the constraints test model (``nv = 48``, ``nb = 2``) needs 24,576 B more and does
+  not fit at ``G = 1``.
+Humanoid (``nv = 27``, ``nb = 1``): 13,824 B for each of ``jacobian_rows`` and ``wide``,
+512 B for ``column`` and 2,916 B for ``lower_mask``. Every tile is a
 ``Context.temp`` tile, so the usual capacity checks count it. ``nc_transpose`` also needs
 the shared fp32 identity, ``IDENTITY_BYTES = 128 * 4`` per partition, which is not a
 ``Context`` tile; ``sbuf_bound`` adds it to a kernel's bound when its stream has these ops.
@@ -208,12 +213,12 @@ def emit_hessian(cx, model, fields) -> _conv.Tile:
     weight = cx.select(fields['active'], fields['efc_D'], 0.)
     column = cx.temp(nb * _BLOCK, 1)
     wide = cx.temp(nb * _BLOCK, nv)
-    half = cx.temp(_BLOCK, nv)
-    cx.ops.append(('te_hessian', matrix.ref(), (weight.ref(), jt.slot, wide.slot, column.slot, half.slot),
+    # The back-transpose staging ("half") is the first 128 columns of wide; see the module notes.
+    cx.ops.append(('te_hessian', matrix.ref(), (weight.ref(), jt.slot, wide.slot, column.slot, wide.slot),
                    (rows, nv)))
     cx.instructions['Tensor'] += cx.G * (nb + _BLOCK * nb + nv)
     cx.instructions['Vector'] += cx.G * (nb + -(-_BLOCK // k) + -(-nv // k)) + nb
-    for tile in (column, wide, half, weight):
+    for tile in (column, wide, weight):
         cx.release(tile)
     cx.issue('mul', matrix, matrix, fields[MASK])
     cx.issue('add', matrix, matrix, fields['mass_lower'])
@@ -262,12 +267,13 @@ def _hessian(slots, dest, left, rows, nv):
                     env = _BLOCK * b + e0 + i
                     nisa.nc_matmul(dst=bank[:, i, :], stationary=jt[:pb, g, env, :], moving=wide[:pb, g, env, :],
                                    accumulate=b > 0)
+            # The envs e0 .. e0+n of every row block are multiplied; their columns of block 0 are free.
             nisa.tensor_copy(dst=half[:nv, g, e0:e0 + n, :], src=bank[:, :n, :], engine=nisa.vector_engine)
         for j0 in range(0, nv, k):
             n = min(k, nv - j0)
             back = nl.ndarray((_BLOCK, k, nv), nl.float32, buffer=nl.psum)
             for i in range(n):
-                nisa.nc_transpose(dst=back[:, i, :], data=half[:nv, g, :, j0 + i])
+                nisa.nc_transpose(dst=back[:, i, :], data=half[:nv, g, :_BLOCK, j0 + i])
             nisa.tensor_copy(dst=result[:, g, j0:j0 + n, :], src=back[:, :n, :], engine=nisa.vector_engine)
 
 

@@ -20,7 +20,14 @@ from tests.solver.tgs.test_tgs_integrated_solve import compare
 equal = np.testing.assert_array_equal
 OPTIONS = dict(substeps=SUBSTEPS, iterations=1, restitution=.25)
 MOTION = ('qpos', 'qvel', 'time')
-SOLVERS = {'P': pgs_solve.BINDING, 'T': tgs_integrated_solve.BINDING}
+# the TGS segment of a step also reads qacc_smooth: its sweeps start from the free velocity
+SOLVERS = {'P': pgs_solve.BINDING, 'T': step_tgs.tgs(**OPTIONS).binding}
+
+
+def _tgs(model, entry):
+    """The TGS frame of a step: the free velocity is the entry velocity plus timestep * qacc_smooth."""
+    free = entry.dtype.type(model.opt.timestep) * entry.qacc_smooth
+    return tgs_integrated_solve.run(model, entry, **OPTIONS, free=free)
 
 
 def _scene():
@@ -223,7 +230,7 @@ def trajectory(request, level, tmp_path_factory):
 def test_motion(trajectory):
     for index, (branch, model, entry, result, before, motion, _) in enumerate(trajectory):
         if branch == 'T':
-            expected = tgs_integrated_solve.run(model, entry, **OPTIONS)
+            expected = _tgs(model, entry)
             compare(result, expected, entry, DT)
             position, velocity = expected.qpos, expected.qvel
         else:
@@ -260,7 +267,7 @@ def test_row_boundary(trajectory):
             _compare(history['pgs_contact_impulse'][..., 0], load, 'normal impulse')
         else:
             assert not any(hasattr(entry, name) for name in HISTORY)
-            expected = tgs_integrated_solve.run(model, entry, **OPTIONS)
+            expected = _tgs(model, entry)
             _compare(result.efc_force, expected.efc_force, 'row forces')
             equal(result.qvel, motion['qvel'])
             equal(result.qpos, motion['qpos'])
