@@ -381,8 +381,9 @@ def read(data, name, ids, recorder):
 def writes(recorder, name):
     """How many host writes of field ``name`` went through ``recorder`` (``write``) so far.
 
-    A Sim keeps its recorder until its whole state is replaced (``Sim.restore``, ``Sim.set_state``, a full
-    ``Sim.reset``, a fork), which gives it a new one; so a host-held copy of resident rows is still the device
+    A Sim keeps its recorder until its resident batch is replaced (the first upload, ``Sim.restore``,
+    ``Sim.set_state``, ``ns.load``, a ``Sim.fork`` branch), which gives it a new one; ``Sim.reset`` and
+    ``Sim.clone`` write rows through this function. So a host-held copy of resident rows is still the device
     content while the recorder and this count of every field it covers are the same as when it was taken.
     """
     return _WRITES.get(recorder, {}).get(name, 0) if recorder is not None else 0

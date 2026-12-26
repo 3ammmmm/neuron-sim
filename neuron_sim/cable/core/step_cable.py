@@ -213,8 +213,8 @@ class Cable:
 
     def _witness(self):
         """What changes when a row of the bound frame may have changed on the device: the Sim's recorder (a new
-        one with each whole-state replacement and on a fork branch) and its count of host writes of each bound
-        field (``sim.write``, ``Sim.reset``, ``Sim.clone``)."""
+        one when the resident batch is replaced: restore, set_state, load, a fork branch) and its count of host
+        writes of each bound field (``sim.write``, ``Sim.reset``, ``Sim.clone``; ``device.writes``)."""
         from neuron_sim.runtime import device as _device
 
         recorder = self._sim._recorder
@@ -350,6 +350,9 @@ class Cable:
                 if bad.any():
                     schema.refuse_nonfinite_target(bad & ~schema.nonfinite_rows(self._snapshot(strict=False)))
                     target = schema.with_rows(target, self._last_target(), bad)
+            # Not held until the write is done: a bind or a write that stops leaves the frames' host target ahead
+            # of the device rows, so the next frame is read back from the device.
+            self._held = None
             self._sim.write(**{self._field(name): value
                                for name, value in self._frames.prepare(target, **controls).items()})
             self._hold()
