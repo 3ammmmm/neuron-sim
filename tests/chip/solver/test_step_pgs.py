@@ -85,9 +85,9 @@ def solve_reference(model, ports):
     values = {name: getattr(result, name) for name in BINDING.writes}
     rules = {name: dict(kind='float' if name in ('pgs_impulse', 'pgs_contact_impulse') else 'exact')
              for name in values}
-    # efc_force is the row impulse times 1/dt (exact: dt = 1/16), so it carries the impulse bound times 1/dt;
-    # the floor of one impulse unit is 1/dt force units (measured on the chip: an impulse at 0.41 of its
-    # bound came out as a force at 6.4 times the unscaled one).
+    # efc_force is the row impulse times 1/dt (exact: dt = 1/16; ``score`` checks it bit for bit against the
+    # impulses), so it carries the impulse bound times 1/dt: the floor of one impulse unit is 1/dt force units
+    # (measured on the chip: an impulse at 0.41 of its bound came out as a force at 6.4 of the unit floor).
     rules['efc_force'] = dict(kind='float', unit=float(1 / DT))
     rules['qfrc_constraint'] = dict(kind='sum', rounds=rounds, terms=forces)
     rules['qacc'] = dict(kind='sum', rounds=rounds, terms=terms)
@@ -118,12 +118,27 @@ def reference(entry, *, xml):
     return values, rules
 
 
+def row_forces(model, actual):
+    """efc_force rebuilt from the step's own row impulses: impulse / dt on the kept rows, zero on every other."""
+    inverse = np.float32(1) / DT
+    force = np.zeros_like(actual['efc_force'])
+    rows = actual['pgs_impulse'].shape[1]
+    force[:, :rows] = np.where(actual['pgs_valid'], actual['pgs_impulse'] * inverse, 0)
+    address = make_constraint_layout(model).contact_efc_address
+    live = address >= 0
+    assert force.shape[1] == rows + live.sum(), 'each contact slot is expected to have just its normal row'
+    force[:, address[live]] = np.where(actual['pgs_contact_valid'][:, live],
+                                       actual['pgs_contact_impulse'][:, live, 0] * inverse, 0)
+    return force
+
+
 def score(*, xml, level, frame, entry, actual):
     match = match_contacts(xml, entry, actual)
     model, ports = initial_ports(xml, entry)
     ports = ports.replace(**{name: actual[name] for name in BINDING.reads if name in actual and name not in entry})
     values, rules = solve_reference(model, ports)
     gate.compare({name: actual[name] for name in values}, values, rules, ports.nenv)
+    np.testing.assert_array_equal(actual['efc_force'], row_forces(model, actual))
     velocity = entry['qvel'] + DT * actual['qacc']
     np.testing.assert_array_equal(actual['qacc_warmstart'], actual['qacc'])
     np.testing.assert_array_equal(actual['qvel'], velocity)
