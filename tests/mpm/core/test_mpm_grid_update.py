@@ -57,6 +57,53 @@ def test_reference_empty_nodes_never_divide(dtype):
     np.testing.assert_array_equal(actual, np.zeros_like(momentum), strict=True)
 
 
+def test_reference_nodes_at_or_below_the_mass_floor_are_empty(dtype):
+    # the floor is a mass (kg): nodes at or below it get zero velocity, heavier ones the usual update
+    mass = np.array([[0, 1e-9, 0.25, 0.5, 2]], dtype=dtype)
+    momentum = np.ones((1, 5, 3), dtype=dtype)
+    force = np.full_like(momentum, 1e6)
+    gravity = np.array([0, 0, -8], dtype=dtype)
+    with np.errstate(divide='raise', invalid='raise'):
+        actual = mpm_grid_update(mass, momentum, force, gravity, dtype(0.25), 0.25)
+        free = mpm_grid_update(mass, momentum, force, gravity, dtype(0.25))
+    np.testing.assert_array_equal(actual[0, :3], np.zeros((3, 3), dtype=dtype), strict=True)
+    np.testing.assert_array_equal(actual[0, 3:], free[0, 3:], strict=True)
+    assert np.abs(free[0, 1]).max() > 1e14                                   # what the floor keeps out
+
+
+def test_static_floor_is_four_times_the_one_particle_stability_bound():
+    from neuron_sim.mpm.core.mpm_grid_update import static
+
+    # one particle: V = 1e-6 m^3, lambda = 2e5, mu = 1e5 Pa (M = 4e5), dt = 1e-4 s, h = 0.02 m
+    bound = (1e-4) ** 2 * 1e-6 * 4e5 / (4 * 0.02 ** 2)
+    assert static.floor([1e-6], [2e5], [1e5], [0.0], 1e-4, 0.02) == pytest.approx(static.MARGIN * bound, rel=1e-12)
+    # a liquid (lambda = mu = 0) takes its bulk modulus; the largest V M of the particles sets the floor
+    assert static.floor([1e-6, 2e-6], [0, 0], [0, 0], [4e5, 1e5], 1e-4, 0.02) == pytest.approx(
+        static.MARGIN * bound, rel=1e-12)
+    assert static.floor([], [], [], [], 1e-4, 0.02) == 0.0
+
+
+def test_static_mass_floor_reads_the_model_setting():
+    from neuron_sim.errors import SettingError
+    from neuron_sim.mpm.core.mpm_grid_update import static
+
+    assert static.mass_floor(SimpleNamespace(stat={})) == 0.0
+    assert static.mass_floor(SimpleNamespace(stat={static.MASS_FLOOR: 2.5e-4})) == 2.5e-4
+    for bad in (-1.0, float('nan'), True, 'x', (1.0, 2.0)):
+        with pytest.raises(SettingError, match=static.MASS_FLOOR):
+            static.mass_floor(SimpleNamespace(stat={static.MASS_FLOOR: bad}))
+
+
+def test_static_mass_floor_reads_the_model_numeric():
+    import mujoco
+    from neuron_sim.mpm.core.mpm_grid_update import static
+
+    model = mujoco.MjModel.from_xml_string(
+        '<mujoco><custom><numeric name="mpm_mass_floor" data="0.000125"/></custom><worldbody/></mujoco>')
+    assert static.mass_floor(model) == 0.000125
+    assert static.mass_floor(mujoco.MjModel.from_xml_string('<mujoco><worldbody/></mujoco>')) == 0.0
+
+
 def check_impulse(mass, momentum, force, gravity, dt):
     expected = np.zeros_like(momentum)
     impulse = np.zeros_like(momentum)
@@ -171,6 +218,28 @@ def test_kernel_empty_nodes_never_divide():
     momentum[:, 0] = 0
     actual = check(build(nnode=3), mass, momentum, momentum.copy(), np.ones(3, dtype=np.float32), np.float32(.5))
     np.testing.assert_array_equal(actual, np.zeros_like(momentum), strict=True)
+
+
+@pytest.mark.simulator
+@pytest.mark.filterwarnings("error::RuntimeWarning")
+def test_kernel_mass_floor_matches_the_reference():
+    from neuron_sim.mpm.core.mpm_grid_update.kernel import build
+
+    floor = 1e-3 / 3                                                         # rounded to float32 by both
+    mass = np.array([[0, 1e-9, np.float32(floor), 2e-3, 0.5, 2]], dtype=np.float32)
+    momentum = np.ones((1, 6, 3), dtype=np.float32)
+    force = np.full_like(momentum, 1e3)
+    gravity = np.array([0, 0, -8], dtype=np.float32)
+    kernel = build(nnode=6, mass_floor=floor)
+    inputs = SimpleNamespace(nenv=1, mass=mass, momentum=momentum, force=force,
+                             gravity=np.broadcast_to(gravity, (1, 3)), dt=np.broadcast_to(np.float32(.25), (1,)))
+    actual = np.concatenate([kernel.simulate_batch(*args) for args in kernel.batches(inputs)]).reshape(-1, 6, 3)[:1]
+    expected = mpm_grid_update(mass, momentum, force, gravity, np.float32(.25), floor)
+    np.testing.assert_array_equal(actual, expected, strict=True)
+    np.testing.assert_array_equal(actual[0, :3], np.zeros((3, 3), dtype=np.float32), strict=True)
+    assert np.abs(actual[0, 3:]).min() > 0
+    with pytest.raises(ValueError, match="mass_floor"):
+        build(nnode=6, mass_floor=-1.0)
 
 
 @pytest.mark.simulator

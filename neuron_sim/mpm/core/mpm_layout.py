@@ -57,8 +57,10 @@ P2G = Stage('mpm_particle_grid', (
 ), ('grid_mass', 'grid_momentum'))
 UPDATE = Stage('mpm_grid_update', (
     ('mass', 'grid_mass'), ('momentum', 'grid_momentum'), ('force', 'grid_force'),
-    ('gravity', None), ('dt', None),
+    ('gravity', None), ('dt', None), ('mass_floor', None),
 ), ('grid_velocity',))
+# Non-Data arguments a caller may leave out, with the value they then take.
+_DEFAULTS = MappingProxyType({'mass_floor': 0.0})
 G2P = Stage('mpm_grid_to_particle', (
     ('grid_velocity', 'grid_velocity'), ('node_index', 'node_index'), ('weight', 'weight'),
     ('particle_valid', 'particle_valid'), ('neighbor_valid', 'neighbor_valid'),
@@ -179,6 +181,7 @@ class Layout:
             'origin': (vector,), 'spacing': (scalar, vector), 'gravity': (vector,),
             'grid_shape': (Tensor(('axis',), (3,), np.dtype(int)),),
             'dt': (scalar, Tensor(('env',), (self.nenv,), real)) if stage == ADVECT else (scalar,),
+            'mass_floor': (scalar,),
         }
         return MappingProxyType({key: options[key] for key, name in stage.inputs if name is None})
 
@@ -231,7 +234,8 @@ class Layout:
             elif key == 'grid_shape':
                 args[key] = self.grid_shape
             else:
-                value = np.asarray(params.pop(key), dtype=self.dtype)
+                value = np.asarray(params.pop(key) if key in params or key not in _DEFAULTS else _DEFAULTS[key],
+                                   dtype=self.dtype)
                 if not any(value.shape == option.shape for option in parameters[key]):
                     raise ValueError(f'invalid {key} shape')
                 args[key] = value[()] if not value.ndim else value

@@ -48,6 +48,7 @@ from neuron_sim.mpm.core.mpm_batch_state import reference as mpm_batch_state
 from neuron_sim.mpm.core.mpm_deformation_update.reference import mpm_deformation_update
 from neuron_sim.mpm.core.mpm_grid_to_particle.reference import mpm_grid_to_particle
 from neuron_sim.mpm.core.mpm_grid_update.reference import mpm_grid_update
+from neuron_sim.mpm.core.mpm_grid_update.static import mass_floor
 from neuron_sim.mpm.core.mpm_particle_advection.reference import mpm_particle_advection
 from neuron_sim.mpm.core.mpm_spatial_step import host
 from neuron_sim.mpm.core.mpm_spatial_step import static
@@ -179,7 +180,8 @@ def _environment(model, frame, env, bricks, out):
     items = np.concatenate([share[..., None], share[..., None] * moving[:, None, :], slot_force[0]], axis=-1)
     grid, stray = particle_to_grid(bricks, index, neighbors, items)
     grid_mass, momentum, force = grid[:, 0], grid[:, 1:4], grid[:, 4:7]
-    free = mpm_grid_update(grid_mass[None], momentum[None], (force + frame.external_force[env])[None], gravity, dt)[0]
+    free = mpm_grid_update(grid_mass[None], momentum[None], (force + frame.external_force[env])[None], gravity, dt,
+                           mass_floor(model))[0]
     if frame.point.shape[1]:
         planes = [getattr(frame, name)[env:env + 1] for name in _PLANES]
         _, constrained, impulse, reaction = mpm_grid_boundary(

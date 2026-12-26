@@ -146,7 +146,7 @@ def test_binding_ownership():
                                           'particle_valid', 'neighbor_valid')
     assert state.ELASTIC.binding.writes == ('piola', 'tau', 'slot_force', 'grid_force', 'material_valid')
     assert set(plan.parameters(state.P2G)) == {'origin', 'spacing', 'grid_shape'}
-    assert set(plan.parameters(state.UPDATE)) == {'gravity', 'dt'}
+    assert set(plan.parameters(state.UPDATE)) == {'gravity', 'dt', 'mass_floor'}
 
 
 def test_equal_extents_and_rejected_inputs():

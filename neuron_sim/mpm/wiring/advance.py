@@ -43,6 +43,7 @@ from neuron_sim.mpm.core.mpm_deformation_update.reference import mpm_deformation
 from neuron_sim.mpm.core.mpm_fiber_step_entry.reference import _deposit
 from neuron_sim.mpm.core.mpm_grid_to_particle.reference import mpm_grid_to_particle
 from neuron_sim.mpm.core.mpm_grid_update.reference import mpm_grid_update
+from neuron_sim.mpm.core.mpm_grid_update.static import mass_floor
 from neuron_sim.mpm.core.mpm_particle_advection.reference import mpm_particle_advection
 from neuron_sim.mpm.domain.mpm_grid_boundary.reference import mpm_grid_boundary
 from neuron_sim.mpm.material.mpm_stress_scatter.reference import mpm_stress_scatter
@@ -279,7 +280,8 @@ def run(model, data, plan=Plan()):
     for term in plan.force_terms:
         term.call(step, **term.constants)
     force, frame = step.force, step.frame
-    free = mpm_grid_update(frame.grid_mass, frame.grid_momentum, force + frame.external_force, gravity, dt)
+    free = mpm_grid_update(frame.grid_mass, frame.grid_momentum, force + frame.external_force, gravity, dt,
+                           mass_floor(model))
     velocity = free.copy()
     if plan.grid_solve is not None:
         plan.grid_solve.call(step, **plan.grid_solve.constants)

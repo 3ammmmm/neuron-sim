@@ -111,6 +111,34 @@ Typical ones:
 
 The full list, with the status of each operator: [operator catalogue](../operators/mpm.md).
 
+## Nearly empty grid nodes
+
+The grid update divides each node's momentum and force by its mass. A node at the edge of a particle's stencil
+gets a share of the particle's mass that vanishes with the particle's weight, but the stress force it gets does
+not: the weight gradient stays about one over the grid spacing. Such a node is a tiny mass on a full-size spring.
+The explicit step cannot hold it, and its velocity grows without bound. A body whose particles sit on grid nodes
+showed this: about 1e19 m/s within 50 steps.
+
+So the grid update treats a light node as empty: zero velocity, the same as a node with no mass. It does this on
+every device, in the NumPy reference and in the kernels.
+
+- The floor is the numeric `mpm_mass_floor`, in kg. Nodes at or below it are empty. Without it only nodes with
+  no mass are empty.
+- `scene.build` declares it as `(dt / h)^2 * max(V_p * M_p)`. Here `h` is the grid spacing, `V_p` a particle's
+  volume and `M_p` its P-wave modulus: `lambda + 2 mu` for a solid, the bulk modulus for a liquid.
+- Where it comes from: one particle gives a node of mass `m` a stiffness of at most `V_p M / h^2`. The explicit
+  step holds that node only when `m >= dt^2 V_p M / (4 h^2)`. The floor is four times this bound, a margin for a
+  node at the stencil edge of the 2 x 2 particles of a cell layer.
+- As a fraction of the particle mass the floor is `(c dt / h)^2`, with `c` the material's P-wave speed: the square
+  of the particle's CFL number. A scene with `E = 1e5`, `nu = 0.2`, `dt = 1e-3` and `h = 0.05` gets 0.044
+  particle masses (the jelly above, at `h = 0.04`, gets 0.069). A step that resolves the material's waves keeps
+  the floor far below the mass a node gets from a particle it really carries.
+- A model made by hand (`ns.mpm.Options` with your own numerics) can declare `mpm_mass_floor` itself;
+  `neuron_sim.mpm.core.mpm_grid_update.static.floor` gives the value. The floor is fixed when the model is built: it
+  does not follow moduli or particle volumes written into the frame later.
+- The two-field grid solves (`mpm_multimaterial`, `mpm_phase_exchange`, `mpm_porosity_evolution`) empty every
+  phase at a node whose total mass is at or below the floor.
+
 ## Devices
 
 - The default step (trilinear PIC, StVK, `mpm_grid_update`, `mpm_deformation_update`) runs on cpu, the

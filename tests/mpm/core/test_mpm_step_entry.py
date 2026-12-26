@@ -25,8 +25,10 @@ ORIGIN = np.array([-.5, 0, -.25], 'f')
 SPACING = np.array([1, .5, 1], 'f')
 
 
-def _scene(nenv, fiber=False):
+def _scene(nenv, fiber=False, mass_floor=None):
     sizes = dict(nparticle=3, grid_shape='3 2 2', nneighbor=8, nplane=int(fiber))
+    if mass_floor is not None:
+        sizes.update(mass_floor=repr(float(mass_floor)))
     if fiber:
         sizes.update(ngroup=1, fiber_materials='1 0 0 1 1 2 0 1 0 .5 1 4')
     numeric = ''.join(f'<numeric name="mpm_{name}" data="{value}"/>' for name, value in sizes.items())
@@ -327,6 +329,33 @@ def _same_bits(actual, expected, name):
     assert actual.shape == expected.shape and actual.dtype == expected.dtype, name
     assert_array_equal(np.ascontiguousarray(actual).view(np.uint8), np.ascontiguousarray(expected).view(np.uint8),
                        err_msg=name)
+
+
+@pytest.mark.simulator
+@pytest.mark.parametrize('fiber', [False, True])
+def test_mass_floor_empties_light_nodes_as_the_reference_does(fiber):
+    """A model's ``mpm_mass_floor`` empties the nodes at or below it in the kernel exactly as in the reference."""
+    from neuron_sim.runtime import conv as _conv
+    from neuron_sim.mpm.core.mpm_fiber_step_entry import reference as fiber_step
+    from neuron_sim.mpm.core.mpm_step_entry import reference as plain_step
+    from tests.support.kernel_contract_checks import simulator_only
+
+    step = fiber_step if fiber else plain_step
+
+    model, plan, data = _scene(3, fiber)
+    mass = step.run(model, data).grid_mass
+    occupied = np.sort(mass[mass > 0])
+    floor = float(occupied[len(occupied) // 2])                         # about half the occupied nodes go empty
+    model, plan, data = _scene(3, fiber, floor)
+    expected = step.run(model, data)
+    light = (expected.grid_mass > 0) & (expected.grid_mass <= np.float32(floor))
+    assert light.any() and (expected.grid_mass > np.float32(floor)).any()
+    assert_array_equal(expected.free_velocity[light], 0)
+    with simulator_only():
+        actual, info = _conv.run_segment(model, data, 'mpm_step_entry')
+    assert info['executed'] == 'simulator'
+    assert_array_equal(actual.free_velocity[light], 0)
+    _check(plan, actual, expected)
 
 
 @pytest.mark.simulator

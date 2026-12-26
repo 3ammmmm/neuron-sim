@@ -5,13 +5,17 @@
 particles of the step). :func:`solve` gives each phase its free velocity with ``mpm_grid_update``:
 the node's force of the step (stress, force terms and ``external_force``) is shared between the
 phases in proportion to their mass at the node, and every phase gets gravity, so the phases at a
-node receive the same acceleration and their mass-weighted mean is the single-field free velocity.
+node receive the same acceleration and their mass-weighted mean is the single-field free velocity. A node whose
+total mass is at most the model's node mass floor (``mpm_grid_update.static.mass_floor``) is empty in every phase,
+as in the single-field update; a light phase at a heavier node is not, since its share of the force keeps its
+acceleration that of the node.
 :func:`mass_gradient` transfers each phase's particle mass with this step's ``weight_gradient``.
 """
 
 import numpy as np
 
 from neuron_sim import ops
+from neuron_sim.mpm.core.mpm_grid_update.static import mass_floor
 from neuron_sim.mpm.wiring import _thermal
 
 __all__ = ['deposit', 'mass_gradient', 'solve']
@@ -48,6 +52,7 @@ def solve(step, mass, momentum):
         velocity[..., phase, :] = update(np.ascontiguousarray(mass[..., phase]),
                                          np.ascontiguousarray(momentum[..., phase, :]),
                                          share[..., phase, None] * total, step.gravity, step.dt)
+    velocity[whole <= np.asarray(mass_floor(step.model), dtype=whole.dtype)] = 0
     return velocity
 
 

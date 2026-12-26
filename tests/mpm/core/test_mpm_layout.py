@@ -89,6 +89,7 @@ def test_real_handoffs_and_reused_layout(dtype, nenv, width):
         args = spec.arguments(layout.UPDATE, state, gravity=[0, 0, 2], dt=0.5)
         for key in ('mass', 'momentum', 'force'):
             assert args[key] is state['grid_' + key]
+        assert args['mass_floor'] == 0                                       # left out: no floor
         state.update(spec.outputs(layout.UPDATE, mpm_grid_update(**args)))
         grid = np.zeros_like(momentum)
         grid[:, 13] = [0, 3, -3]
@@ -229,7 +230,7 @@ def test_native_and_exchange(nenv, count, grid, width, dtype):
     cases = (
         (layout.P2G, run, (position, mass, velocity, valid, origin, spacing, grid),
          dict(grid_mass=grid_mass, grid_momentum=momentum)),
-        (layout.UPDATE, mpm_grid_update, (flat_mass, flat_momentum, force, gravity, step),
+        (layout.UPDATE, mpm_grid_update, (flat_mass, flat_momentum, force, gravity, step, dtype(0)),
          dict(grid_velocity=grid_velocity)),
         (layout.G2P, mpm_grid_to_particle, (grid_velocity, indices, weights, valid, neighbors),
          dict(particle_velocity_new=recovered)),

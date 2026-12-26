@@ -31,7 +31,7 @@ XML = """<mujoco>
 CLASH = XML.replace("<worldbody>", '<custom><numeric name="mpm_nparticle" data="1"/></custom><worldbody>')
 
 DOMAIN = ((-0.3, -0.3, 0.0), (0.3, 0.3, 0.6))
-MPM_NUMERICS = ("mpm_nparticle", "mpm_grid_shape", "mpm_nneighbor", "mpm_nplane")
+MPM_NUMERICS = ("mpm_nparticle", "mpm_grid_shape", "mpm_nneighbor", "mpm_nplane", "mpm_mass_floor")
 BOX = ("shape", shapes.Box((0.1, 0.1, 0.1)))
 FIRST = (((-1.0, -1.0, -1.0), (-0.19, 1.0, 1.0)))          # the -x end of a 0.4 m beam at the origin
 
