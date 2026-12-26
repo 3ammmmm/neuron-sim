@@ -153,7 +153,22 @@ def _near_surface(x, y, gap=5e-7):
 # The second center is off the z axis on purpose: exactly on it the pose is mirror symmetric in x, the EPA
 # polytope has two mirror nearest faces whose distances tie to rounding, and float32 and float64 runs pick
 # opposite ones (contact x of +3.6e-4 or -3.6e-4, normal x of -8.4e-3 or +8.4e-3), a tie and not an error.
+# MuJoCo's own pick there is rounding too: +3.6e-4 at zero margin, -4.4e-4 with a .02 margin, and a 1e-9 shift
+# of the sphere in x moves it to -4.9e-4. test_sphere_center_on_z_tip_matches_mujoco_in_float64 checks that
+# the cpu EPA follows MuJoCo's ties at MuJoCo's precision.
 NEAR_OFFSETS = [(-.5 - 5e-7, 0, 0), _near_surface(.01, .005), (-.65, 0, 0)]
+Z_TIP = (0, 0, -.2 - 5e-7)
+
+
+def test_sphere_center_on_z_tip_matches_mujoco_in_float64():
+    """On the mirror symmetric +z tip pose the EPA faces tie; in float64 cpu breaks the ties as MuJoCo does."""
+    model, data, states = _states(_model(SPHERE, OVAL, 0.), [Z_TIP], np.float64)
+    result = run_segment(model, data, 'narrowphase_sphere_ellipsoid', device='reference')
+    slot = _slot(model, 'sphere_ellipsoid')
+    contact, = states[0].contact
+    np.testing.assert_allclose(result.cand_dist[0, slot], contact.dist, atol=1e-6)
+    np.testing.assert_allclose(result.cand_pos[0, slot], contact.pos, atol=1e-6)
+    np.testing.assert_allclose(result.cand_frame[0, slot], contact.frame.reshape(3, 3), atol=1e-6)
 
 
 @pytest.mark.simulator
