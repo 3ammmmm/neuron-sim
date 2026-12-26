@@ -367,7 +367,7 @@ def emit_tangent_frame(work, n, t):
     perpendicular = tuple(work.op('sub', part, work.op('mul', along, normal))
                           for part, normal in zip(t, n, strict=True))
     length2 = work.dot(perpendicular, perpendicular)
-    usable = _not(work, work.op('le', length2, _TANGENT_TINY))
+    usable = work.op('gt', length2, _TANGENT_TINY)
     scale = work.select(usable, _rsqrt(work, _safe(work, usable, length2)), 0.)
     tangent = tuple(work.op('mul', part, scale) for part in perpendicular)
     return tangent, emit_cross(work, n, tangent)

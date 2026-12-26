@@ -238,7 +238,7 @@ def _unit_or_up(work, v):
 
 def _cone(work, r2, radius2):
     """``(outside, cos_max, one_minus)`` of a sphere seen at squared distance ``r2``, as ``reference._cone``."""
-    outside = _not(work, work.alu('gte', radius2, r2))
+    outside = work.op('greater', r2, radius2)
     s = work.select(outside, work.div(radius2, work.select(outside, r2, 1.)), 1.)
     cos_max = work.sqrt(_one_minus(work, s))
     return outside, cos_max, work.div(s, work.op('offset', cos_max, 1.))

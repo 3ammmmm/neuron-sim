@@ -182,10 +182,6 @@ def _table(scene, kind):
 # Emission helpers
 
 
-def _not(work, mask):
-    return work.op('lt', mask, 0.5)
-
-
 def _positive(work, value):
     """1 where ``value > 0``, else 0 (also 0 for NaN, as the reference's ``value > 0``)."""
     return work.op('gt', value, 0.)

@@ -9,6 +9,7 @@ import math
 import numpy as np
 import pytest
 
+from neuron_sim.render.pathtrace.pathtrace_light_sample import reference as light_reference
 from neuron_sim.render.pathtrace.pathtrace_math import reference as pm
 
 AXES = np.array([[1., 0., 0.], [-1., 0., 0.], [0., 1., 0.], [0., -1., 0.], [0., 0., 1.], [0., 0., -1.]])
@@ -508,9 +509,13 @@ def nan_inputs():
 
 
 def nan_emit(work, x, y):
-    """Each module's ``_positive`` on both inputs, ``sqrt`` (after the engine's ``max(x, 0)``) and masked emitters."""
+    """Each module's ``_positive`` on both inputs, ``sqrt`` (after the engine's ``max(x, 0)``) and masked emitters.
+
+    Last come the light sampler's ``r2 > radius2`` cone mask both ways and its ``v . v > 0`` direction guard.
+    """
     import importlib
 
+    from neuron_sim.render.pathtrace.pathtrace_light_sample import kernel as light
     from neuron_sim.render.pathtrace.pathtrace_math import kernel as k
 
     masks = []
@@ -519,7 +524,8 @@ def nan_emit(work, x, y):
         masks += [module._positive(work, x), module._positive(work, y)]
     clipped = work.maximum(x, 0.), work.maximum(y, 0.)
     return (*masks, *clipped, *(work.sqrt(value) for value in clipped), k.emit_power_heuristic(work, x, y),
-            k.emit_power_heuristic(work, y, x), k.emit_normalize(work, (x, y, x)))
+            k.emit_power_heuristic(work, y, x), k.emit_normalize(work, (x, y, x)),
+            light._cone(work, x, y)[0], light._cone(work, y, x)[0], light._unit_or_up(work, (x, y, x)))
 
 
 def nan_expected(x, y, clipped):
@@ -530,10 +536,13 @@ def nan_expected(x, y, clipped):
     """
     with np.errstate(invalid='ignore'):
         masks = [(x > 0).astype(np.float32), (y > 0).astype(np.float32)] * len(POSITIVE_MODULES)
-        bounds = [np.where(np.isnan(value), engine, np.maximum(value, 0.)) for value, engine in zip((x, y), clipped)]
+        bounds = [np.where(np.isnan(value), engine, np.maximum(value, 0.))
+                  for value, engine in zip((x, y), clipped, strict=True)]
         normal = _split(pm.normalize(np.stack([x, y, x], axis=-1)))
+        cones = (light_reference._cone(x, y)[0], light_reference._cone(y, x)[0])
+        up = _split(light_reference._unit_or_up(np.stack([x, y, x], axis=-1)))
         return (*masks, *bounds, *(np.sqrt(value) for value in clipped), pm.power_heuristic(x, y),
-                pm.power_heuristic(y, x), *normal)
+                pm.power_heuristic(y, x), *normal, *(cone.astype(np.float32) for cone in cones), *up)
 
 
 def check_nan(got, inputs):
