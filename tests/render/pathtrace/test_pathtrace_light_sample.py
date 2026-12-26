@@ -91,7 +91,7 @@ def draws(rng, count, light, nlight=NLIGHT):
 
 
 def shadow_reach(scene, s):
-    """Distance from the shading point to the light point a sample aimed at: ``distance + 2 epsilon``, ``(..., 1)``."""
+    """Distance from the shadow ray's origin to the light surface along it: ``distance + 2 epsilon``, ``(..., 1)``."""
     return s.distance[..., None] + 2 * scene.epsilon
 
 
@@ -226,7 +226,8 @@ def test_samples_lie_on_emitter(light):
         x = np.asarray(x)
         s = sample(scene, frames, np.tile(x, (500, 1)), (0., 0., 1.), draws(rng, 500, light))
         assert not s.delta.any() and s.castshadow.all()
-        point = x + shadow_reach(scene, s)[0] * s.direction[0]
+        # The shadow ray, from its origin (epsilon off the surface at x), meets the light at distance + 2 epsilon.
+        point = s.origin[0] + shadow_reach(scene, s)[0] * s.direction[0]
         local = (point - center) @ rotation
         if light == BALL:
             np.testing.assert_allclose(np.linalg.norm(point - center, axis=-1), size[0], rtol=1e-8)
@@ -237,10 +238,12 @@ def test_samples_lie_on_emitter(light):
             assert (np.abs(local[:, :2]) <= size[:2] + 1e-9).all()
             assert (s.pdf > 0).all()
         else:
-            assert (np.abs(local) <= size + 1e-9).all()
-            np.testing.assert_allclose(np.max(np.abs(local) / size, axis=-1), 1, rtol=1e-8)
+            # Only the faces turned toward x cast a shadow ray; a sample on a back face has radiance and pdf 0 and
+            # no shadow length to check.
             facing = s.pdf[0] > 0
             assert facing.any() and (~facing).any()
+            assert (np.abs(local[facing]) <= size + 1e-9).all()
+            np.testing.assert_allclose(np.max(np.abs(local[facing]) / size, axis=-1), 1, rtol=1e-8)
             np.testing.assert_array_equal(s.radiance[0, ~facing], 0)
 
 
@@ -254,9 +257,15 @@ def test_sample_pdf_equals_light_pdf(light):
         x = np.asarray(x)
         count = 400
         s = sample(scene, frames, np.tile(x, (count, 1)), (0., 0., 1.), draws(rng, count, light))
-        point = x + shadow_reach(scene, s)[0] * s.direction[0]
+        point = s.origin[0] + shadow_reach(scene, s)[0] * s.direction[0]
         local = (point - center) @ rotation
         normal = surface_normal(light, local, rotation, size, point, center)
+        if light != BALL:
+            # The point the sample aimed at from x: the same ray from x meets the same light plane there (the
+            # shadow ray starts epsilon off the surface, so it meets the plane a little to the side).
+            with np.errstate(divide='ignore', invalid='ignore'):
+                reach = np.sum((point - x) * normal, axis=-1) / np.sum(s.direction[0] * normal, axis=-1)
+            point = x + reach[:, None] * s.direction[0]
         pdf = ls.light_pdf(scene, *frames, np.tile(x, (1, count, 1)), point[None], np.ascontiguousarray(normal)[None],
                            np.full((1, count), light), np.ones((1, count), dtype=bool))
         used = s.pdf[0] > 0

@@ -4,6 +4,8 @@ The plain tests check the NumPy functions. The simulator tests emit each formula
 through ``runtime.conv.Kernel.simulate_batch`` and compare with the NumPy function on random float32 inputs.
 """
 
+import math
+
 import numpy as np
 import pytest
 
@@ -173,7 +175,16 @@ def test_ggx_sample_visible(alpha):
     assert (h[:, 2] >= 0).all()
     assert (np.sum(h * wo, axis=-1) >= -1e-9).all()
     if alpha <= 0.01:
-        assert (h[:, 2] > 0.99).all()
+        # GGX has heavy tails, so a few half vectors lie far from the normal even at alpha = 0.01. Seen along the
+        # normal, visible normals have density D(h) cos_h, whose mass beyond tan^2 = T is alpha^2 / (alpha^2 + T):
+        # 0.49 % below h.z = 0.99. Oblique views weight tilted normals up by (wo . h) / cos_o, so the mixed batch
+        # above sees more of them, but still only a small share.
+        assert (h[:, 2] > 0.99).mean() > 0.98
+        n = 200_000
+        v1, v2 = rng.random((2, n))
+        z = pm.ggx_sample_visible(np.array([0., 0., 1.]), alpha, v1, v2)[:, 2]
+        tail = alpha ** 2 / (alpha ** 2 + (1 - 0.99 ** 2) / 0.99 ** 2)
+        assert abs((z <= 0.99).mean() - tail) < 5 * math.sqrt(tail * (1 - tail) / n)
 
 
 def test_ggx_visible_normal_mean():

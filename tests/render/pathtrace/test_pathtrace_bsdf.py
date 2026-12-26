@@ -283,7 +283,45 @@ def test_default_dielectric_albedo_at_most_one(theta):
     albedo = float(np.mean(weights))
     spread = 4 * float(np.std(weights)) / np.sqrt(count)
     assert albedo <= 1. + spread
-    assert albedo > 0.85
+    # The diffuse base receives 1 - F_s(cos_o) and the white Lambert base returns all of it; the GGX layer returns
+    # its single-scattering share. Near grazing F_s(cos_o) goes to 1 while the tilted microfacets reflect far less
+    # than that (F_s(wo.h) with wo.h >> cos_o, times G2 / G1), so a single-scattering surface loses much of the
+    # light there: about 35 % at theta = 1.45 and 68 % at 1.55. Check the sum against the two shares computed apart.
+    f0 = 0.08 * 0.5
+    eta = (1 - np.sqrt(f0)) / (1 + np.sqrt(f0))
+    diffuse = 1 - float(pm.fresnel_dielectric(np.array(np.cos(theta)), np.array(eta))[0])
+    layer, layer_spread = single_scatter_albedo(polar(theta), 0.25, eta, count, np.random.default_rng(14),
+                                                transmit=False)
+    assert abs(albedo - (diffuse + layer)) < spread + layer_spread
+    if theta <= 1.2:
+        assert albedo > 0.85
+
+
+def single_scatter_albedo(wo, alpha, eta, count, rng, transmit):
+    """Single-scattering albedo of a white GGX dielectric interface seen from ``wo`` (local frame, +z normal on the
+    side of ``wo``) and its 4-sigma spread, from the visible normals of ``pm.ggx_sample_visible``.
+
+    ``eta`` is the index on the side of ``wo`` over the other side. Each microfacet reflects ``F(wo.h)`` of the light.
+    With ``transmit`` the rest refracts through it (glass); without, the rest is lost (the specular layer over a
+    base). A path that leaves on the wrong side of the surface returns nothing; the others return ``G2 / G1``.
+    """
+    cos_o = np.full(count, wo[2])
+    u1, u2, u3 = rng.random((3, count))
+    h = pm.ggx_sample_visible(np.asarray(wo), alpha, u1, u2)
+    cos_oh = h @ wo
+    fresnel, cos_t = pm.fresnel_dielectric(cos_oh, np.full(count, eta))
+    reflected = 2 * cos_oh[:, None] * h - wo
+    refracted = pm.refract(np.broadcast_to(wo, (count, 3)), h, np.full(count, eta), cos_t)
+    if transmit:
+        reflects = u3 < fresnel
+        share = np.ones(count)
+    else:
+        reflects = np.ones(count, bool)
+        share = fresnel
+    wi = np.where(reflects[:, None], reflected, refracted)
+    kept = np.where(reflects, wi[:, 2] > 0, wi[:, 2] < 0)
+    weight = np.where(kept, share * pm.ggx_g2(cos_o, np.abs(wi[:, 2]), alpha) / pm.ggx_g1(cos_o, alpha), 0.)
+    return float(np.mean(weight)), 4 * float(np.std(weight)) / np.sqrt(count)
 
 
 def test_estimators_agree():
@@ -672,7 +710,15 @@ def test_rough_glass_white_furnace(roughness, theta, inside):
     albedo = float(np.mean(weights))
     spread = 4 * float(np.std(weights)) / np.sqrt(count)
     assert albedo <= 1. + spread
-    assert albedo > 0.85
+    # A single-scattering microfacet glass loses the light that would scatter again between microfacets; the loss
+    # grows with roughness and obliquity, and is largest from inside beyond the critical angle (about 17 % at
+    # roughness 0.5, theta = 1.0). Check against the single-scattering albedo computed apart, and that the loss
+    # stays small elsewhere.
+    local = np.array([np.sin(theta), 0., np.cos(theta)])
+    expected, expected_spread = single_scatter_albedo(local, roughness ** 2, 1.5 if inside else 1 / 1.5, count,
+                                                      np.random.default_rng(30), transmit=True)
+    assert abs(albedo - expected) < spread + expected_spread
+    assert albedo > (0.8 if inside and theta >= 1.0 else 0.9)
     side = np.sign(pm.dot(UP, wo))
     cos_i = drawn.wi[..., 2]
     assert np.all(cos_i[drawn.transmit] * side < 0)
@@ -778,7 +824,15 @@ def test_only_rough_glass_reaches_the_other_side():
         value = bsdf.evaluate(rows, normal, wo, wi, valid(shape[1]))
         assert not np.any(value.value) and not np.any(value.pdf)
     value = bsdf.evaluate(white_glass(shape[1], 0.6), normal, wo, wi, valid(shape[1]))
-    assert np.count_nonzero(value.pdf > 0) > 500 and np.all(value.value >= 0)
+    # Refraction links wo and wi only through a microfacet that both see from their own side: h along -(wo + ior wi)
+    # turned to the side of wo, with wo.h > 0 and wi.h < 0. Entering glass bends rays toward the normal, so only
+    # about a fifth of random pairs qualify; exactly those get a density.
+    half = -(wo + 1.5 * wi)
+    half = half / np.linalg.norm(half, axis=-1, keepdims=True)
+    half = np.where((np.sum(half * normal, axis=-1) < 0)[..., None], -half, half)
+    linked = (np.sum(wo * half, axis=-1) > 0) & (np.sum(wi * half, axis=-1) < 0)
+    np.testing.assert_array_equal(value.pdf > 0, linked)
+    assert np.count_nonzero(linked) > 300 and np.all(value.value >= 0)
 
 
 @pytest.mark.parametrize('dtype', [np.float32, np.float64])

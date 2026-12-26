@@ -40,8 +40,8 @@ def test_two_sided_material_options():
 
 
 @pytest.mark.parametrize('key, value, message', [
-    ('two_sided', np.array([.5, 0.]), 'two_sided two_sided is a bool mask'),
-    ('two_sided', 'no', 'two_sided two_sided is a bool mask'),
+    ('two_sided', np.array([.5, 0.]), 'two_sided is a bool mask'),
+    ('two_sided', 'no', 'two_sided is a bool mask'),
     ('back_rgb', np.array([[np.nan, 0, 0], [0, 0, 0]]), 'back_rgb is finite'),
     ('back_specular', np.array([1e39, 0]), 'back_specular is finite'),
     ('back_shininess', np.array([-1., 0]), 'back_shininess is finite and nonnegative'),

@@ -98,9 +98,13 @@ PRIMITIVES_ONLY = '''
 
 
 def build(body=SCENE, nenv=1, dtype=np.float64):
-    """Model, engine model, batch data and scene; environment e moves and turns every free body by e steps."""
+    """Model, engine model, batch data and scene; environment e moves and turns every free body by e steps.
+
+    Contact is off: the stages only read poses, and the scene pairs a cylinder with a box and meshes, which have
+    no contact routine (docs/known-limits.md)."""
     mjm = mujoco.MjModel.from_xml_string(
-        f'<mujoco><asset>{ASSETS}</asset><worldbody>{CAMERA}{body}</worldbody></mujoco>')
+        f'<mujoco><option><flag contact="disable"/></option><asset>{ASSETS}</asset>'
+        f'<worldbody>{CAMERA}{body}</worldbody></mujoco>')
     states = []
     for env in range(nenv):
         state = mujoco.MjData(mjm)

@@ -321,8 +321,12 @@ def test_light_sampling_matches_surface_sampling():
 
 
 def test_srgb_is_the_encoded_linear_image():
-    """The sRGB image is the film encoding of the linear image, with the settings attached as render options."""
-    settings = PathTrace(**{**SETTINGS, 'exposure': 4.})
+    """The sRGB image is the film encoding of the linear image, with the settings attached as render options.
+
+    The exposure clips the brightest pixels and leaves the others: the floor (rgba .5 decodes to .21 linear) under
+    the dim lamp and the blue background reaches at most about .09 linear before exposure.
+    """
+    settings = PathTrace(**{**SETTINGS, 'exposure': 16.})
     sim = slide_sim(options=(ns.render.Options(pathtrace=settings),))
     images = sim.query('pathtrace')
     assert images['srgb'].dtype == np.uint8

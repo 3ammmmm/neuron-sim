@@ -25,11 +25,14 @@ def lit(nenv=2, **options):
 
 def posed(sim):
     """The state at the start of the next step with its poses, as the raster pass of the step sees it."""
+    from neuron_sim.rigid.core.camlight import reference as camlight
     from neuron_sim.rigid.core.com_pos import reference as com_pos
     from neuron_sim.rigid.core.kinematics import reference as kinematics
 
-    model = sim._model
-    return com_pos.run(model, kinematics.run(model, sim._data))
+    # The step runs each stage on the model in the data's precision. camlight places the cameras: before the
+    # first step the state holds no camera poses yet.
+    model = sim._model.cast(sim._data.dtype)
+    return camlight.run(model, com_pos.run(model, kinematics.run(model, sim._data)))
 
 
 def test_raster_clip_step():

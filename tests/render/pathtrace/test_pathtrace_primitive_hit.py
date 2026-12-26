@@ -41,8 +41,12 @@ DOWN, UP, NORTH, WEST = (0., 0., -1.), (0., 0., 1.), (0., 1., 0.), (-1., 0., 0.)
 
 
 def build(body=SHAPES, nenv=1, dtype=np.float64):
-    """Model, engine model, batch data and scene; environment e moves and turns every free body by e steps."""
-    mjm = mujoco.MjModel.from_xml_string(f'<mujoco><worldbody>{CAMERA}{body}</worldbody></mujoco>')
+    """Model, engine model, batch data and scene; environment e moves and turns every free body by e steps.
+
+    Contact is off: the stage only reads poses, and the scene pairs a cylinder and an ellipsoid with boxes, which
+    have no contact routine (docs/known-limits.md)."""
+    mjm = mujoco.MjModel.from_xml_string(
+        f'<mujoco><option><flag contact="disable"/></option><worldbody>{CAMERA}{body}</worldbody></mujoco>')
     states = []
     for env in range(nenv):
         state = mujoco.MjData(mjm)

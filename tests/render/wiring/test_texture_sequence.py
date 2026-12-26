@@ -37,7 +37,7 @@ def test_texture_sequence_options():
     (dict(frame_time=np.array([.1, .2, .5])), 'frame_time increases strictly from zero'),
     (dict(frame_time=np.array([0., .5, .2])), 'frame_time increases strictly from zero'),
     (dict(period=.5), 'period is finite and longer'),
-    (dict(period='long'), 'period a float'),
+    (dict(period='long'), 'period is a float'),
     (dict(rate=[1., 2., 3.]), r'rate is a scalar or one per environment \(2\)'),
     (dict(offset=np.nan), 'offset is finite'),
     (dict(loop=[True, False, True]), 'loop is a scalar or one per environment'),

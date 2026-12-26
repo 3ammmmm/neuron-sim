@@ -42,7 +42,8 @@ def frame(sim):
     from neuron_sim.rigid.core.kinematics import reference as kinematics
     from neuron_sim.render.lighting.render_shadow_step import reference as render_shadow_step
 
-    model, data = sim._model, sim._data
+    data = sim._data
+    model = sim._model.cast(data.dtype)  # the step runs each stage on the model in the data's precision
     return render_shadow_step.run(model, com_pos.run(model, kinematics.run(model, data)))
 
 

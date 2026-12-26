@@ -362,17 +362,14 @@ def emit(cx, scene):
         outside, cos_max, one_minus = _cone(work, r2, radius2)
         local = _math.emit_uniform_cone(work, u[1], u[2], cos_max)
         sphere_dir = _math.emit_to_world(work, local, toward)
-        b = _math.emit_dot(work, sphere_dir, d)
-        chord = work.sqrt(work.op('sub', radius2, work.op('sub', r2, work.op('mul', b, b))))
         sphere_pdf, sphere_ok = _sphere_pdf(work, pmf, outside, one_minus)
         direction = _select3(work, mask, sphere_dir, direction)
-        distance = work.select(mask, work.op('sub', b, chord), distance)
         radiance = _select3(work, mask, color, radiance)
         pdf = work.select(mask, sphere_pdf, pdf)
         ok = work.select(mask, sphere_ok, ok)
 
     if kinds & {RECT, BOX}:
-        mask = _any(work, [is_kind[kind] for kind in (RECT, BOX) if kind in kinds])
+        mask = mask_surface = _any(work, [is_kind[kind] for kind in (RECT, BOX) if kind in kinds])
         point, surface_normal = _surface_point(work, k, c, axes, u, kinds)
         e = tuple(work.op('sub', point[axis], x[axis]) for axis in range(3))
         e2 = _math.emit_dot(work, e, e)
@@ -415,6 +412,16 @@ def emit(cx, scene):
 
     epsilon = float(scene.epsilon)
     origin = _math.emit_offset_origin(work, x, normal, direction, epsilon)
+    # Area lights: the length to the light surface along the shadow ray from its own origin, as the reference.
+    if SPHERE in kinds:
+        d_o = tuple(work.op('sub', c[axis], origin[axis]) for axis in range(3))
+        b_o = _math.emit_dot(work, sphere_dir, d_o)
+        reach = work.op('sub', radius2, work.op('sub', _math.emit_dot(work, d_o, d_o), work.op('mul', b_o, b_o)))
+        distance = work.select(is_kind[SPHERE], work.op('sub', b_o, work.sqrt(reach)), distance)
+    if kinds & {RECT, BOX}:
+        across = tuple(work.op('sub', origin[axis], point[axis]) for axis in range(3))
+        plane = work.div(_math.emit_dot(work, across, surface_normal), work.select(facing, cos_l, 1.))
+        distance = work.select(work.op('mul', mask_surface, facing), plane, distance)
     distance = work.maximum(work.op('offset', distance, -2. * epsilon), 0.)
     for kind in (DIRECTIONAL, SUN, ENVIRONMENT):
         if kind in kinds:
