@@ -383,6 +383,35 @@ def _manifold(cx, features, matrices, vertices, axis, point, depth, margin, dete
     return result
 
 
+def _face_axis(work, vertices, axis, ids):
+    """The unit normal of EPA's final Minkowski face, oriented like the witness axis (reference._face_axis).
+
+    vertices are both hulls' (3, n) vertex tables in the second body's translated world frame, axis the (1, 3)
+    witness axis and ids the support indices of the face's three corners on the first body, then the second.
+    The witness axis is the difference of two world points a contact depth apart and inherits their rounding
+    (6e-5 at 2 m and 2 mm); the face's edges span the hulls. A face whose corners are collinear keeps axis.
+    """
+    scratch = _convex._Work(work.cx)
+    op = scratch.op
+    ramps = [scratch.ramp(table.shape[1]) for table in vertices]
+    corners = []
+    for corner in range(3):
+        picks = []
+        for side in range(2):
+            pick = _convex._Work(work.cx)
+            picks.append(scratch.own(pick.point(vertices[side], ids[3 * side + corner], ramps[side])))
+            pick.keep(picks[-1])
+        corners.append(op('sub', *picks))
+    normal = scratch.cross(op('sub', corners[1], corners[0]), op('sub', corners[2], corners[0]))
+    usable = op('ge', scratch.dot(normal, normal), 2.**-100)
+    unit, _ = map(scratch.own, emit_normalize3(work.cx, _transpose(scratch, normal)))
+    product = op('mul', unit, axis)
+    facing = op('ge', op('add', op('add', product.cols(0), product.cols(1)), product.cols(2)), 0.)
+    result = scratch.choose(usable, scratch.choose(facing, unit, op('neg', unit)), axis)
+    scratch.keep(result)
+    return work.own(result)
+
+
 def _pair(cx, first, second, slots, hulls, features, margin, scale, iterations, trace):
     work = _convex._Work(cx)
     xpos, xmat = cx.fields['geom_xpos'], cx.fields['geom_xmat']
@@ -399,6 +428,7 @@ def _pair(cx, first, second, slots, hulls, features, margin, scale, iterations, 
     if margin == 0 and all(feature is not None for feature in features):
         poses = ((xpos.rows(first, 1), matrices[0]), (origin, matrices[1]))
         simplex = tuple(map(work.own, penetration.emit(cx, hulls, poses, center, detected, iterations)))
+        simplex = (*simplex[:2], _face_axis(work, vertices, simplex[2], simplex[4:]), *simplex[3:])
         point, axis, depth = (work.choose(simplex[0], value, old) for value, old in
                               zip(simplex[1:4], (point, axis, depth), strict=True))
     if margin > 0:

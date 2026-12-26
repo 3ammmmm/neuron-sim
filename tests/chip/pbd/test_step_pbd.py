@@ -16,7 +16,6 @@ from neuron_sim.pbd.scheduling.pbd_mixed_schedule.reference import ScheduleFamil
 from tests.support.cases.pbd_compare_frames import compare_frames, replay
 from tests.support.cases.pbd_cycle_reference import distance_frame, mixed_rounds
 from tests.runtime.test_step_extension_behaviour import XML
-from tests.pbd.core.test_step_pbd_behaviour import _trajectory
 from tests.pbd.core.test_pbd_step_state import FRAME, MIXED, edges, scene
 from tests.pbd.core.test_pbd_step_state import frame as solve_frame
 from tests.support import extension_case_runner as gate
@@ -117,6 +116,44 @@ def cases(capability, seed):
         yield _case(129, mode, seed)
 
 
+_CHAINED = ('position', 'velocity', 'history_multiplier', 'distance_multiplier', 'area_multiplier', 'angle_multiplier')
+
+
+def _chained(snapshot, independent, replayed, rules):
+    """The chip's state after a frame against the independent trajectory of compare_frames.
+
+    The chip state S, the replay R of the frame from the chip's own entry and the independent state I satisfy
+    S - I = (S - R) + (R - I). S - R is the chip's rounding in this frame, which gate.compare holds to the
+    frame's rule (for a mixed-mode position, the 'sum' bound of its group terms: up to 3.7 times the
+    single-value bound 16 eps (1 + |I|) in frame 0). R - I is the exact reference step carrying the chip's
+    in-rule rounding of the earlier frames: the five-frame ladder (time step .5) amplifies it, so that a
+    random two-ulp difference per frame in every written value grows to 6 (frame mode) and 18 (mixed mode)
+    times the single-value bound by the last frame, measured on the reference with 129 environments. Each
+    state field must stay within the larger of the single-value bound and this frame's rule bound, plus
+    |R - I|.
+    """
+    eps = 16 * np.finfo(np.float32).eps
+    for name in _CHAINED:
+        target = independent.data[name].astype(float)
+        scale = abs(target)
+        if name == 'velocity':
+            scale = (abs(independent.data['original_position'].astype(float))
+                     + abs(independent.data['position'].astype(float))) / .5
+        bound = eps * (1 + scale)
+        rule = rules.get('pbd_' + name)
+        if rule is not None and rule['kind'] in ('float', 'sum'):
+            want = np.asarray(replayed['pbd_' + name], float)
+            if rule['kind'] == 'float':
+                contract = gate.EPS * (abs(want) + 1)
+            else:
+                contract = gate.EPS * rule['rounds'] * (abs(np.asarray(rule['terms'], float)).sum(axis=0) + 1)
+            bound = np.maximum(bound, contract)
+        carried = abs(np.asarray(replayed['pbd_' + name], float) - target) if 'pbd_' + name in replayed else 0.
+        error = abs(snapshot[name].astype(float) - target)
+        ratio = float((error / (bound + carried)).max(initial=0.))
+        assert ratio <= 1, (name, ratio)
+
+
 def _continuous(case, trajectory):
     count = case['nenv']
     before = {}
@@ -137,7 +174,7 @@ def _continuous(case, trajectory):
         np.testing.assert_array_equal(actual['pbd_velocity'][:, 0], 0)
         before = sim.read(*before)
         snapshot = {name: before['pbd_' + name] for name in ports.AXES}
-        _trajectory(snapshot, step.expected, slice(None))
+        _chained(snapshot, step.expected, expected, rules)
         for name, target in expected.items():
             if name.endswith(('_multiplier', '_residual')):
                 np.testing.assert_array_equal(actual[name][target == 0], 0, err_msg=name)
