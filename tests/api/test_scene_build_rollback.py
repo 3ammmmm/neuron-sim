@@ -139,10 +139,15 @@ def test_a_failed_compile_keeps_the_source_keyframes():
             scene.build()
     assert not any("keyframe" in str(item.message) for item in caught)
     assert len(scene.spec.keys) == 1
+    assert list(scene.spec.keys[0].qpos) == [0, 0, 2, 1, 0, 0, 0]
     scene.spec.delete(sensor)
-    with pytest.warns(UserWarning, match="keyframe"):
+    # MuJoCo 4.1 pads a keyframe shorter than the state with qpos0 of the rest, so the key compiles and stays.
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
         sim = scene.build()
-    assert sim.mjmodel.nkey == 0
+    assert not any("keyframe" in str(item.message) for item in caught)
+    assert sim.mjmodel.nkey == 1
+    np.testing.assert_array_equal(sim.mjmodel.key_qpos[0], [0, 0, 2, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0])
 
 
 # ------------------------------------------------------------------------------------------------ tuples

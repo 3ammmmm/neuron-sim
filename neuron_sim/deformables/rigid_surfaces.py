@@ -421,11 +421,17 @@ def _cylinder_local(q: np.ndarray, radius: float, half: float):
     radial = _unit(radial, np.array([1.0, 0.0, 0.0]))
     sign = np.where(q[:, 2] < 0.0, -1.0, 1.0)
     outside = (rho > radius) | (np.abs(q[:, 2]) > half)
-    # Outside: clamp radially and along the axis; the clamped point is the closest surface point.
+    # Outside: clamp radially and along the axis; the clamped point is the closest surface point. The offset
+    # from it is built from the radial and axial excesses along their unit directions, not as q - clamped:
+    # for a point on the side wall that rounding puts a hair outside, q - clamped is pure rounding noise
+    # and its direction would be meaningless, while the radial excess keeps the exact wall normal.
     clamped = q.copy()
     clamped[:, :2] = np.where((rho > radius)[:, None], radial[:, :2] * radius, q[:, :2])
     clamped[:, 2] = np.clip(q[:, 2], -half, half)
-    diff = q - clamped
+    radial_excess = np.maximum(rho - radius, 0.0)
+    axial_excess = np.maximum(np.abs(q[:, 2]) - half, 0.0)
+    diff = radial * radial_excess[:, None]
+    diff[:, 2] = sign * axial_excess
     # Inside: the nearer of the side wall and the cap.
     side_gap = radius - rho
     cap_gap = half - np.abs(q[:, 2])

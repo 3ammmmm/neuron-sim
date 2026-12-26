@@ -971,6 +971,40 @@ class VideoWriter:
 # ---------------------------------------------------------------------------------------------------------
 # Debug preview
 
+# Why MuJoCo's renderer cannot run in this process, once that is known. MuJoCo raises FatalError when it makes
+# its render context without a current OpenGL context, and that failure leaves it unable to try again: the
+# next attempt aborts the whole process. So the first failure is remembered and never retried.
+_OPENGL_FAILURE: list[str] = []
+
+
+def _opengl_problem(width: int, height: int) -> str | None:
+    """Why no OpenGL context can be made for MuJoCo's renderer, or None when one can (as far as can be told).
+
+    The GLFW backend (MuJoCo's default without ``MUJOCO_GL``) does not raise when it has no display: it
+    leaves MuJoCo without a context, and MuJoCo then fails fatally. So that backend is probed here with an
+    invisible window of the image size; the EGL and OSMesa backends raise by themselves.
+    """
+    if _OPENGL_FAILURE:
+        return _OPENGL_FAILURE[0]
+    context = getattr(loader.mujoco, "GLContext", None)
+    if context is None:
+        return "MuJoCo has no OpenGL backend (MUJOCO_GL disables it, or its dependencies are not installed)"
+    if getattr(context, "__module__", "") != "mujoco.glfw":
+        return None
+    import glfw
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")              # glfw reports a missing display as a warning too
+        if not glfw.init():
+            return "GLFW cannot start (no display)"
+        glfw.window_hint(glfw.VISIBLE, 0)
+        window = glfw.create_window(int(width), int(height), "probe", None, None)
+    if not window:
+        return "GLFW cannot open a window (no display or no OpenGL driver)"
+    glfw.destroy_window(window)
+    return None
+
+
 class Preview:
     """MuJoCo's own offscreen renderer, for debugging: draws one environment of a Sim with MuJoCo's visuals.
 
@@ -1013,6 +1047,17 @@ class Preview:
         self._mjm = mjm
         self._renderer = None
         self._data = mj.MjData(mjm)
+        remedy = ("on a machine without a display set MUJOCO_GL=egl or MUJOCO_GL=osmesa before MuJoCo is "
+                  "imported")
+        offscreen = mjm.vis.global_
+        if int(width) > int(offscreen.offwidth) or int(height) > int(offscreen.offheight):
+            raise CameraError(f"preview image {int(width)}x{int(height)} does not fit the model's offscreen "
+                              f"buffer ({int(offscreen.offwidth)}x{int(offscreen.offheight)}); make it smaller "
+                              f'or set <visual><global offwidth="{int(width)}" offheight="{int(height)}"/>'
+                              "</visual> in the model")
+        problem = _opengl_problem(int(width), int(height))
+        if problem is not None:
+            raise DependencyError(f"could not create an OpenGL context for the preview ({problem}); {remedy}")
         try:
             self._renderer = mj.Renderer(mjm, int(height), int(width))
         except ValueError as error:
@@ -1021,9 +1066,9 @@ class Preview:
                               f'<visual><global offwidth="{int(width)}" offheight="{int(height)}"/></visual> '
                               "in the model") from None
         except Exception as error:  # noqa: BLE001 - every OpenGL setup failure has the same remedy
-            raise DependencyError(f"could not create an OpenGL context for the preview ({error}); on a machine "
-                                  "without a display set MUJOCO_GL=egl or MUJOCO_GL=osmesa before MuJoCo is "
-                                  "imported") from error
+            _OPENGL_FAILURE.append(str(error))
+            raise DependencyError(f"could not create an OpenGL context for the preview ({error}); {remedy}") \
+                from error
 
     def render(self, env: int = 0, camera: str | int | None = None) -> np.ndarray:
         """Draw environment ``env`` and return the image.

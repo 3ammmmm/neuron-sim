@@ -20,6 +20,7 @@ from neuron_sim.errors import (
 
 SCENE = """
 <mujoco>
+  <compiler angle="radian"/>
   <option timestep="0.01"/>
   <worldbody>
     <geom type="plane" size="2 2 0.1"/>

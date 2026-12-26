@@ -128,7 +128,9 @@ def _function_case(function):
 def _class_case(cls):
     doc = _class_doc(cls)
     init = cls.__dict__.get("__init__")
-    if not inspect.isfunction(init):
+    # typing.Protocol puts its own placeholder __init__ (typing._no_init_or_replace_init) into every protocol
+    # class; that one is not defined by the package and takes no documented parameters.
+    if not inspect.isfunction(init) or not (init.__module__ or "").startswith(PACKAGE):
         return Case(doc=doc, parameter_doc=doc)
     init_doc = inspect.cleandoc(init.__doc__) if init.__doc__ else ""
     return Case(doc=doc, parameter_doc=f"{doc}\n{init_doc}", parameters=_parameters(init))

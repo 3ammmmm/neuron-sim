@@ -247,7 +247,10 @@ def drone_spec(rotor=None, *, file=None):
             raise SceneError("the drone model has no rotor site: " + unknown("site", site, available))
 
     on_site = mujoco.mjtTrn.mjTRN_SITE
+    from neuron_sim.scene import _retarget_actuator_sensors, _take_tuples
+
     deleted = {}                              # name of a removed file actuator -> its rotor site
+    tuples = _take_tuples(spec)               # MuJoCo would delete a tuple that names a removed actuator
     for actuator in list(spec.actuators):
         if actuator.trntype == on_site and str(actuator.target) in rotor.sites:
             if actuator.name:
@@ -277,10 +280,8 @@ def drone_spec(rotor=None, *, file=None):
         else:
             actuator.dyntype = mujoco.mjtDyn.mjDYN_FILTEREXACT
             actuator.dynprm = _parameters(actuator.dynprm, rotor.motor_time_constant)
-    # Sensors of the file that read a removed actuator now read the new actuator on the same rotor site.
-    from neuron_sim.scene import _retarget_actuator_sensors
-
-    _retarget_actuator_sensors(spec, deleted, {site: site for site in rotor.sites})
+    # Sensors and tuples of the file that name a removed actuator now name the new actuator on the same site.
+    _retarget_actuator_sensors(spec, deleted, {site: site for site in rotor.sites}, tuples)
     return spec
 
 

@@ -950,7 +950,8 @@ def stream(seed: int, env_ids: Any, episodes: Any, *, channel: int = 0, size: in
         kind = np.dtype(dtype)
     except TypeError:
         kind = None
-    if kind not in (np.dtype(np.float32), np.dtype(np.float64)):
+    # ``kind is None`` first: numpy compares None equal to float64 (``np.dtype(None)`` is float64).
+    if kind is None or kind not in (np.dtype(np.float32), np.dtype(np.float64)):
         raise InvalidTypeError('stream: dtype must be float32 or float64')
     ids = np.asarray(env_ids)
     if ids.ndim != 1 or (ids.size and (ids.dtype.kind not in 'iu')):

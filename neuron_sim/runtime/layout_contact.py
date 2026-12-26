@@ -182,19 +182,17 @@ def _ro(values, *shape):
 
 
 def _single(value):
-    """``value`` rounded to float32, as a Python float."""
+    """``value`` rounded to float32, as a Python float.
+
+    The window sizes the candidate buffer, which the data of a model is allocated with, while the steps run
+    on ``model.cast(dtype)``: computed from float32-rounded sizes, the window is the same for a model and
+    every cast of it. From float64 sizes a sphere of radius 0.05 over cells of 0.05 m gets 3 cells and its
+    float32 cast 4 (float32(0.05) is a little above 0.05), and the float32 step overruns the buffer.
+    """
     return float(np.float32(value))
 
 
 def hfield_window(model, hill, geom, pair):
-    """Rows and columns of height-field cells that the bounding sphere of ``geom`` (with margin and gap) can meet.
-
-    The window sizes the candidate buffer, so it is the same for every precision of a model: the sizes are rounded
-    to float32 (the float32 cast holds exactly those values) before the float64 arithmetic. Otherwise a ratio of
-    diameter to cell size that is a whole number in float64 (0.2 m on 0.1 m cells) is a hair above it in float32,
-    the two casts get windows one cell apart, and the cast that runs the narrowphase overruns the buffer the other
-    one allocated.
-    """
     asset = model.geom_dataid[hill]
     if pair >= 0:
         margin, gap = _single(model.pair_margin[pair]), _single(model.pair_gap[pair])

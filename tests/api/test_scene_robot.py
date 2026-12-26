@@ -39,12 +39,14 @@ TWO_LINK = """<mujoco model="twolink">
 WITH_KEYFRAME = TWO_LINK.replace(
     "</actuator>", "</actuator>\n  <keyframe><key name='bent' qpos='0.5 -0.5'/></keyframe>")
 
+# The base collides with the arm (a fixed base is part of the world body, which the parent filter does not
+# cover), so it is a sphere: a cylinder against a box has no contact routine (docs/known-limits.md).
 URDF = """<?xml version="1.0"?>
 <robot name="bot">
   <link name="base">
     <inertial><origin xyz="0 0 0"/><mass value="1"/>
       <inertia ixx="0.01" ixy="0" ixz="0" iyy="0.01" iyz="0" izz="0.01"/></inertial>
-    <collision><geometry><box size="0.1 0.1 0.1"/></geometry></collision>
+    <collision><geometry><sphere radius="0.05"/></geometry></collision>
   </link>
   <link name="arm">
     <inertial><origin xyz="0 0 0.15"/><mass value="0.5"/>

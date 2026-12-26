@@ -16,8 +16,13 @@ The grid
     The node spacing is the ``grid_spacing`` option or, by default, twice the smallest particle spacing, so
     about two particles per cell and axis. The domain is the union of the bodies' ``domain=`` boxes; a body
     without one adds its own bounds grown on every side by half its extent or four grid spacings, whichever
-    is larger. The domain is rounded up to a whole number of cells, and the grid reaches one cell beyond it
-    on every side, so particles stopped at a wall never leave the grid.
+    is larger. A body's bounds are those of the volume its particles stand for: the particle centres grown by
+    half a particle spacing. With the default grid spacing the nodes then lie on the body's surface and its
+    outer particles a quarter cell inside it, never on a node: a particle on a node that moves outward by
+    any amount enters a cell whose outer node gets a vanishing mass but the full weight gradient, and the
+    stress on that node gives it an unbounded velocity (the step blows up on the first contact). The domain
+    is rounded up to a whole number of cells, and the grid reaches one cell beyond it on every side, so
+    particles stopped at a wall never leave the grid.
 
 Boundaries
     The six faces of the domain are walls with Coulomb friction ``wall_friction`` (default 0.3). Every plane
@@ -500,8 +505,9 @@ def grid_of(bodies):
     -------
     Grid
         Spacing: ``grid_spacing`` or twice the smallest particle spacing. Domain: the union of the bodies'
-        ``domain`` boxes, or of their bounds grown by ``max(0.5 x extent, 4 x spacing)`` per side for bodies
-        without one, rounded up to whole cells. The nodes reach one cell beyond the domain on every side.
+        ``domain`` boxes, or of their bounds (particle centres grown by half the body's particle spacing)
+        grown by ``max(0.5 x extent, 4 x spacing)`` per side for bodies without one, rounded up to whole
+        cells. The nodes reach one cell beyond the domain on every side.
 
     Raises
     ------
@@ -518,7 +524,10 @@ def grid_of(bodies):
             lower, upper = (np.asarray(corner, dtype=np.float64) for corner in body.domain)
         else:
             points = np.asarray(body.geometry.points, dtype=np.float64)
-            low, high = points.min(axis=0), points.max(axis=0)
+            # The volume the particles stand for, not their centres: the outer particles then sit a quarter
+            # cell inside the grid's cells instead of on its nodes (see the module docstring, "The grid").
+            half = 0.5 * float(body.geometry.spacing)
+            low, high = points.min(axis=0) - half, points.max(axis=0) + half
             margin = np.maximum(_MARGIN_FRACTION * (high - low), _MARGIN_CELLS * spacing)
             lower, upper = low - margin, high + margin
         lowers.append(lower)

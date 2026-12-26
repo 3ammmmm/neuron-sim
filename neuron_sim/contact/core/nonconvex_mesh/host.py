@@ -17,9 +17,13 @@ _PAIR = ('condim', 'friction', 'gap', 'margin', 'solref', 'solreffriction', 'sol
 
 
 def _surface(mesh, source):
-    if len(mesh.uservert) and not len(mesh.userface):
-        raise ValueError('nonconvex inline mesh requires explicit triangles')
-    if len(mesh.uservert) and not mesh.refpos.any() and np.array_equal(mesh.refquat, [1, 0, 0, 0]):
+    """The closed triangle surface of ``mesh`` in its geom's mesh frame: ``(vertices, faces)``.
+
+    Inline triangles are used as given. Any other mesh is read from the compiled ``source``: for an inline
+    mesh with vertices only that is its convex hull, which is what MuJoCo collides it as.
+    """
+    if len(mesh.uservert) and len(mesh.userface) and not mesh.refpos.any() \
+            and np.array_equal(mesh.refquat, [1, 0, 0, 0]):
         return (np.asarray(mesh.uservert).reshape(-1, 3) * mesh.scale,
                 np.asarray(mesh.userface).reshape(-1, 3))
     asset = mesh.id
