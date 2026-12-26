@@ -269,15 +269,14 @@ def read_state(sim):
     return _unpack(sim._data, slice(None))
 
 
-def _advance(plan, data, execute, item=None, device='reference'):
-    rows = np.flatnonzero(data.pbd_enabled)
-    if not len(rows):
-        return data
-    if plan.schedule:
-        schedule = tuple(tuple(tuple(name for bit, name in enumerate(ports.FAMILIES) if code & (1 << bit))
-                               for code in sweep) for sweep in data.pbd_groups[0])
-        plan = replace(plan, schedule=schedule)
-    values = _unpack(data, rows)
+def _frame_input(plan, values):
+    """The uncommitted step input the advance builds from committed node state ``values`` (a mapping of the
+    ``pbd_step_state.AXES`` arrays, as :func:`read_state` returns them; changed in place).
+
+    The step starts where the last one ended (``original_position`` is the current position), its scratch is
+    cleared, and it keeps a distance history only on a valid constraint of a plan that warm starts (or batches)
+    with iterations.
+    """
     for name in ports.SCRATCH:
         values[name].fill(-1 if name.endswith('_slot') else 0)
     values['original_position'][:] = values['position']
@@ -287,7 +286,18 @@ def _advance(plan, data, execute, item=None, device='reference'):
     values['history_valid'][:] = keep
     for name in ('history_slot', 'history_multiplier', 'history_compliance'):
         values[name][~keep] = -1 if name == 'history_slot' else 0
-    state = ports.StepState(plan, values)
+    return ports.StepState(plan, values)
+
+
+def _advance(plan, data, execute, item=None, device='reference'):
+    rows = np.flatnonzero(data.pbd_enabled)
+    if not len(rows):
+        return data
+    if plan.schedule:
+        schedule = tuple(tuple(tuple(name for bit, name in enumerate(ports.FAMILIES) if code & (1 << bit))
+                               for code in sweep) for sweep in data.pbd_groups[0])
+        plan = replace(plan, schedule=schedule)
+    state = _frame_input(plan, _unpack(data, rows))
     state.validate()
     changed = {}
     if item is None or item.variant is None:

@@ -23,6 +23,10 @@ def slider(count):
 def test_cable_rigid_slider(monkeypatch):
     calls, original = record(monkeypatch, 'cable_rigid_slider')
     table = slider(3)
+    # Body 1 turns on a z hinge through its centre of mass: a slider anchored at the centre of mass pushes
+    # through the hinge axis and has no moment about it (zero generalized force). Anchored off the axis, its
+    # in-plane push turns the body, so qfrc_coupling differs from the link without the slider.
+    table['anchor'] = np.array([[.25, 0., 0.]], np.float32)
     plain = _sim(3)
     sliding = _sim(3, slider=table)
     plain.step()

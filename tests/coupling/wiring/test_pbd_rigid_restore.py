@@ -9,6 +9,7 @@ import neuron_sim as ns
 from neuron_sim.coupling.pbd_rigid import pbd_rigid_step as coupled
 from neuron_sim.coupling.pbd_rigid.pbd_rigid_exchange.static import History
 from neuron_sim.coupling.pbd_rigid.pbd_rigid_restore import restore
+from neuron_sim.pbd.core import pbd_step_state
 from neuron_sim.pbd.core.pbd_step_state import StepState
 from neuron_sim.runtime import step_extension
 from tests.coupling.pbd_rigid.test_pbd_rigid_step_behaviour import _start
@@ -51,7 +52,12 @@ def test_pbd_rigid_restore_tool(monkeypatch):
     before = step_extension.read_state(sim)
     key = coupled._key
     config = coupled._config(sim._model)
-    nodes = {name: np.ascontiguousarray(value) for name, value in coupled.read_state(sim)['nodes'].items()}
+    nodes = {name: np.array(value, order='C') for name, value in coupled.read_state(sim)['nodes'].items()}
+    # The link holds the committed node state of the last step; the current frame is the input the next step
+    # builds from it: it starts where the last step ended, with its scratch cleared.
+    for name in pbd_step_state.SCRATCH:
+        nodes[name].fill(-1 if name.endswith('_slot') else 0)
+    nodes['original_position'][:] = nodes['position']
     links = History(before[key('link_id')][0], before[key('generation')], before[key('link_nodes')][0],
                     before[key('link_bodies')][0], before[key('weights')], before[key('local_anchor')],
                     before[key('compliance')], before[key('constraint_valid')],

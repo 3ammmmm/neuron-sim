@@ -40,9 +40,14 @@ def _scene(options=()):
     return scene
 
 
-def _stepped(options=(), steps=20):
+def _stepped(options=(), steps=20, speed=0.0):
+    """``qpos`` after ``steps`` steps, the box starting at ``speed`` (m/s) along +x."""
     scene = _scene(options)
     scene.build(nenv=2, device='cpu')
+    if speed:
+        qvel = scene.sim.read('qvel')['qvel']
+        qvel[:, 0] = speed
+        scene.sim.write(qvel=qvel)
     scene.step(steps)
     return scene.sim.read('qpos')['qpos']
 
@@ -84,8 +89,11 @@ def test_records_equal_to_the_model_change_nothing():
 
 
 def test_record_mass_reaches_the_ties():
-    plain = _stepped()
-    heavy = _stepped([ns.randomize.Options(mass=(3.0, 3.0))])
+    # At rest the box and the sheet fall together under gravity and the ties carry no load, so no mass shows.
+    # Moving off along +x, the box drags the sheet: the ties pull back on it and the record mass sets how much
+    # that slows the box.
+    plain = _stepped(speed=0.5)
+    heavy = _stepped([ns.randomize.Options(mass=(3.0, 3.0))], speed=0.5)
     assert np.abs(heavy - plain).max() > 1e-6
 
 

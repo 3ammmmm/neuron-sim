@@ -22,10 +22,10 @@ def test_sph_cloth_heat():
         cloth['position'], held, np.full(held.shape, 2., np.float32), np.zeros(held.shape, bool),
         SAMPLES['triangles'], SAMPLES['sample_face'], SAMPLES['barycentric'], .25, .5, np.float32(case.DT),
         particle_fixed=np.zeros(fluid['temperature'].shape, bool))
-    assert not np.array_equal(expected.temperature, fluid['temperature'])
-    assert_allclose(heated.solver('sph').read('temperature')['temperature'], expected.temperature)
+    assert not np.array_equal(expected['temperature'], fluid['temperature'])
+    assert_allclose(heated.solver('sph').read('temperature')['temperature'], expected['temperature'])
     assert_allclose(heated.solver('cloth').read('cloth_temperature')['cloth_temperature'],
-                    expected.node_temperature)
+                    expected['node_temperature'])
 
 
 def test_frozen_particle_leaves_only_itself_out():
@@ -53,9 +53,9 @@ def test_frozen_particle_leaves_only_itself_out():
         SAMPLES['triangles'], SAMPLES['sample_face'], SAMPLES['barycentric'], .25, .5, np.float32(case.DT),
         particle_fixed=np.zeros(fluid['temperature'].shape, bool))
     wiring.entry(sim, 'reference', **CONSTANTS)
-    temperature = np.asarray(expected.temperature, fluid['temperature'].dtype).copy()
+    temperature = np.asarray(expected['temperature'], fluid['temperature'].dtype).copy()
     temperature[slot] = fluid['temperature'][slot]
     assert_allclose(solver.read('temperature')['temperature'], temperature)
     node = sim.solver('cloth').read('cloth_temperature')['cloth_temperature']
-    assert_allclose(node, expected.node_temperature)
+    assert_allclose(node, expected['node_temperature'])
     assert not np.array_equal(node[1], held[1])

@@ -35,15 +35,17 @@ def test_mpm_fem_surface_heat():
 
 
 def _operator(sim, valid=None):
-    """The operator on the state of ``sim``, with the MPM particles ``valid`` (by default the frame's) exchanging and
-    the temperature of the others set to zero."""
+    """The operator on the state of ``sim``, with the MPM particles ``valid`` (by default the frame's) exchanging;
+    the mass and temperature of a frame particle ``valid`` takes out are zero, as the wiring gives them (a particle
+    the frame does not hold valid passes as it is)."""
     frame = sim.solver('mpm').read('particle_mass', 'particle_valid', 'temperature')
     solid = sim.solver('fem').read('position', 'temperature')
     mass = frame['particle_mass']
     valid = frame['particle_valid'] if valid is None else valid
+    out = frame['particle_valid'] & ~valid
     held = solid['temperature']
     return ops.reference('mpm_fem_surface_heat')(
-        np.where(valid, mass, 0).astype(np.float32), np.where(valid, frame['temperature'], 0).astype(np.float32),
+        np.where(out, 0, mass).astype(np.float32), np.where(out, 0, frame['temperature']).astype(np.float32),
         np.zeros(mass.shape, np.int32), valid, CURVES['knot_temperature'], CURVES['specific_heat'],
         CURVES['reference_temperature'], CURVES['reference_enthalpy'], solid['position'].astype(np.float32),
         held.astype(np.float32), np.full(held.shape, 2, np.float32), FACES, SAMPLES, BARYCENTRIC, .5, 2., DT)
@@ -57,7 +59,8 @@ def test_nan_mpm_temperature_leaves_only_that_particle_out():
 
     sim = joined(fem_options(), link=('mpm', 'fem'))
     sim.step()
-    slot = (1, 2)
+    # the sample names particle 0; particle 2 of the frame is not valid
+    slot = (1, 1)
     temperature = sim.solver('mpm').read('temperature')['temperature']
     temperature[slot] = np.nan
     sim.solver('mpm').write(temperature=temperature)

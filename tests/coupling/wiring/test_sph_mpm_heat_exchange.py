@@ -59,7 +59,9 @@ def test_nan_mpm_temperature_does_not_spread():
 
     sim = joined(ns.sph.Options(CONFIG, state(nenv=NENV)), link=('mpm', 'sph'))
     sim.step()
-    slot = (1, 2)
+    # particles 0 and 1 of the frame are valid, particle 2 is not; particle 0, the one inside the grid, goes on
+    # exchanging in environment 1
+    slot = (1, 1)
     temperature = sim.solver('mpm').read('temperature')['temperature']
     temperature[slot] = np.nan
     sim.solver('mpm').write(temperature=temperature)
@@ -69,8 +71,11 @@ def test_nan_mpm_temperature_does_not_spread():
     valid = frame['particle_valid'].copy()
     assert valid[slot]
     valid[slot] = False
-    mass = np.where(valid, frame['particle_mass'], 0).astype(np.float32)
-    held = np.where(valid, frame['temperature'], 0).astype(np.float32)
+    # the wiring zeroes the values of the particle it takes out; a particle that is not valid passes as it is
+    mass = frame['particle_mass'].astype(np.float32)
+    mass[slot] = 0
+    held = frame['temperature'].astype(np.float32)
+    held[slot] = 0
     heat = np.full(mass.shape, 2, np.float32)
     origin, spacing = grid(frame)
     node, weight, _, _ = _stencil(frame['particle_position'], valid, origin, spacing, GRID_SHAPE)

@@ -781,12 +781,8 @@ def _pbd_rigid(sim, plan, *, bodies, rigid_id, iterations, body_inv_mass, inv_in
     initial['pbd_enabled'] = np.ones(count, bool) if enabled is None else enabled
     for name, value in values.items():
         initial[key(name)] = value
-    for name in pbd_rigid_step._HISTORY:
-        if name in ('valid', 'multiplier'):
-            value = np.zeros_like(values['constraint_valid' if name == 'valid' else 'local_anchor'])
-        else:
-            value = values[{'node_id': 'link_nodes', 'rigid_id': 'link_bodies'}.get(name, name)]
-        initial[key('old_' + name)] = value
+    # the kept link history starts as the links themselves, in the node order the exchange writes it
+    initial.update(pbd_rigid_step._history_start(values))
     kinds = {'f': 'real', 'i': 'int', 'b': 'bool', 'u': 'uint64'}
     fields = [FieldSpec(name, value.shape[1:], kinds[value.dtype.kind], 'pbd', name)
               for name, value in initial.items()]

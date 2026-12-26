@@ -82,7 +82,9 @@ def test_nan_mpm_temperature_leaves_only_that_particle_out():
 
     sim = joined(fem_options(), link=('mpm', 'fem'))
     sim.step()
-    slot = (1, 2)
+    # particles 0 and 1 of the frame are valid, particle 2 is not; particle 0, the one inside the grid, goes on
+    # exchanging in environment 1
+    slot = (1, 1)
     temperature = sim.solver('mpm').read('temperature')['temperature']
     temperature[slot] = np.nan
     sim.solver('mpm').write(temperature=temperature)
@@ -92,13 +94,17 @@ def test_nan_mpm_temperature_leaves_only_that_particle_out():
     valid = frame['particle_valid'].copy()
     assert valid[slot]
     valid[slot] = False
-    mass = frame['particle_mass']
+    # the wiring zeroes the values of the particle it takes out; a particle that is not valid passes as it is
+    mass = frame['particle_mass'].copy()
+    mass[slot] = 0
+    taken = frame['temperature'].copy()
+    taken[slot] = 0
     origin, spacing = grid(frame)
     node, weight, _, _ = _stencil(frame['particle_position'], valid, origin, spacing, GRID_SHAPE)
     held = solid['temperature']
     expected = ops.reference('mpm_fem_heat_exchange')(
-        np.where(valid, mass, 0).astype(np.float32), np.full(mass.shape, 2, np.float32),
-        np.where(valid, frame['temperature'], 0).astype(np.float32), valid, node.astype(np.int32), weight,
+        mass.astype(np.float32), np.full(mass.shape, 2, np.float32),
+        taken.astype(np.float32), valid, node.astype(np.int32), weight,
         weight > 0, frame['grid_position'], FACES, np.zeros((NENV, 1), np.int64),
         np.broadcast_to(BARYCENTRIC, (NENV, 1, 3)).copy(), solid['position'].astype(np.float32),
         np.full(held.shape, 2, np.float32), held.astype(np.float32), spacing, np.full((NENV, 1), 3, np.float32), DT,
