@@ -3,15 +3,9 @@
 from copy import deepcopy
 from types import SimpleNamespace
 
-import nki
-import nki.isa as nisa
-import nki.language as nl
 import numpy as np
 
 from neuron_sim.ops.operator import Operator
-from neuron_sim.runtime import conv as _conv
-from neuron_sim.runtime import resident_plan as resident
-from neuron_sim.cable.core import cable_step_entry as entry
 from neuron_sim.cable.core import cable_step_state as schema
 from neuron_sim.types import Binding
 
@@ -33,7 +27,15 @@ _HISTORY = ('old_ids', 'restored', 'diagnostics', 'masks')
 BINDING = Binding('cable_resident', (*_FRAME, 'keys', 'materials', 'dt', *_HISTORY), _HISTORY)
 
 
+# The kernel builders import the toolchain (nki, the kernel runtime, cable_step_entry) when they run, so the
+# frame owner and its row helpers import on every device: Sim.fork and Sim.clone use them without the toolchain.
 def _handoff(cables, size):
+    import nki
+    import nki.isa as nisa
+    import nki.language as nl
+
+    from neuron_sim.runtime import conv as _conv
+
     count = cables * size
     context = _conv.Context(1)
     context.temp(count, 14)
@@ -84,6 +86,9 @@ def _handoff(cables, size):
 
 def build_resident(model, G=1):
     """Declare the two leaves in the launcher's extension field scope."""
+    from neuron_sim.runtime import resident_plan as resident
+    from neuron_sim.cable.core import cable_step_entry as entry
+
     if G != 1:
         raise ValueError('cable resident batches require G=1')
     advance = entry.build(model)
@@ -118,6 +123,8 @@ def build_resident(model, G=1):
 
 def build(model):
     """Build a standalone Program without an extension field scope."""
+    from neuron_sim.runtime import resident_plan as resident
+
     plan = build_resident(model)
     specs = plan.inputs | plan.values
     leaves = []
@@ -197,6 +204,8 @@ class Frames:
             raise ValueError('cable environment count changed')
         if 'previous' in controls:
             raise ValueError('previous is resident history, not a control')
+        from neuron_sim.cable.core import cable_step_entry as entry
+
         settings = self._controls | deepcopy(controls)
         packed = entry.bind(self.model, target, self.bindings, self.model.opt.timestep, **settings)
         fields = {name: getattr(packed, name).copy() for name in _FRAME}
@@ -210,4 +219,6 @@ class Frames:
         return fields
 
     def read(self, restored, diagnostics):
+        from neuron_sim.cable.core import cable_step_entry as entry
+
         return entry.unpack(self.model, self._target, SimpleNamespace(restored=restored, diagnostics=diagnostics))

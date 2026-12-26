@@ -175,11 +175,29 @@ def pytest_make_collect_report(collector):
     finder = finders[0]
     entries = finder.hidden()
     finder.collecting = True
+    report = None
     try:
-        return (yield)
+        report = yield
+        return report
     finally:
         finder.collecting = False
         sys.modules.update(entries)
+        if report is None or not report.passed:
+            _forget_partial(collector.path)
+
+
+def _forget_partial(path):
+    """Remove the half-run module of a test file whose import stopped (a skip from the finder, or an error).
+
+    pytest's importlib mode puts the module in ``sys.modules`` before it runs it and leaves it there when it
+    raises, unlike the import system. Another test file that imports a name from it would then get the
+    half-run module and fail with an ImportError instead of reaching the finder and being skipped with the
+    reason.
+    """
+    path = str(path)
+    for name, module in list(sys.modules.items()):
+        if getattr(module, '__file__', None) == path:
+            del sys.modules[name]
 
 
 def _toolchain_versions():

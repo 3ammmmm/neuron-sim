@@ -14,6 +14,9 @@ from neuron_sim.coupling.wiring import _keep
 from neuron_sim.runtime import conv as _conv
 from neuron_sim.runtime.resident_plan import Tensor
 
+# The keep leaf is an NKI kernel: building it (every test here) needs the nki package.
+pytestmark = pytest.mark.simulator
+
 ROWS = 128
 TENSORS = (Tensor((4, 3)), Tensor((4, 2), np.int32), Tensor((3,)), Tensor((), np.int32), Tensor((2, 2, 3)))
 FALLBACKS = (None, None, 0., -1, None)
@@ -74,7 +77,6 @@ def test_stages_name_the_ports():
     assert values == {'keep_a': 'a', 'keep_b': 'b'} and outputs == {'a': 'keep_a', 'b': 'keep_b'}
 
 
-@pytest.mark.simulator
 def test_held_rows_keep_and_stepping_rows_pass_through():
     leaf = _keep.leaf('test_keep', TENSORS, FALLBACKS)
     rng = np.random.default_rng(0)

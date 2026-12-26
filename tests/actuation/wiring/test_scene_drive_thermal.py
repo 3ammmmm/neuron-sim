@@ -44,7 +44,9 @@ def test_scene_drive_thermal_names_the_problem_with_a_key():
         sim.tool('scene_drive_thermal', records={'elbow': RECORD})
     with pytest.raises(ValueError, match='arm/elbow'):
         sim.tool('scene_drive_thermal', records={'knee': RECORD})
+    # 'elbow' is ambiguous in the scene above, so the full and the short key of one actuator need the scene where
+    # exactly one actuator ends with it
     with pytest.raises(ValueError, match='more than one record'):
-        sim.tool('scene_drive_thermal', records={'arm/elbow': RECORD, 'elbow': RECORD})
+        Sim(SCENE_XML, 2, 'reference').tool('scene_drive_thermal', records={'arm/elbow': RECORD, 'elbow': RECORD})
     with pytest.raises(ValueError, match="unknown actuator 'actuator1'"):
         sim.tool('scene_drive_thermal', records={'actuator1': RECORD})

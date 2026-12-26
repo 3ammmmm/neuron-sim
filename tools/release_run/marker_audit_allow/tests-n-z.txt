@@ -26,10 +26,6 @@ device-literal tests/runtime/test_step_settings.py::test_trn_packed_forward_refu
 device-literal tests/runtime/test_step_settings.py::test_trn_refuses_a_different_count  # a stand-in for packed device state is refused for another count before any launch; dispatch is mocked
 
 # tests/sensors
-device-literal tests/sensors/wiring/test_actuator_work_view.py::test_actuator_work_view_has_no_device_entry  # a Sim on 'sim' with no step; the host-only query is refused with DeviceUnavailable
-device-literal tests/sensors/wiring/test_drive_tracking_view.py::test_drive_tracking_view_has_no_device_entry  # a Sim on 'sim' with no step; the host-only query is refused with DeviceUnavailable
-device-literal tests/sensors/wiring/test_joint_load_envelope.py::test_joint_load_envelope_has_no_device_entry  # a Sim on 'sim' with no step; the host-only query is refused with DeviceUnavailable
-device-literal tests/sensors/wiring/test_support_phase_view.py::test_support_phase_view_has_no_device_entry  # a Sim on 'sim' with no step; the host-only query is refused with DeviceUnavailable
 
 # tests/sph
 device-literal tests/sph/core/test_sph_shard_layout.py::test_all_formal_offsets_and_inverse  # builds the shard address map of a Sim on 'sim'; enable only registers the kernel, no step runs

@@ -181,18 +181,31 @@ def _ro(values, *shape):
     return array
 
 
+def _single(value):
+    """``value`` rounded to float32, as a Python float."""
+    return float(np.float32(value))
+
+
 def hfield_window(model, hill, geom, pair):
+    """Rows and columns of height-field cells that the bounding sphere of ``geom`` (with margin and gap) can meet.
+
+    The window sizes the candidate buffer, so it is the same for every precision of a model: the sizes are rounded
+    to float32 (the float32 cast holds exactly those values) before the float64 arithmetic. Otherwise a ratio of
+    diameter to cell size that is a whole number in float64 (0.2 m on 0.1 m cells) is a hair above it in float32,
+    the two casts get windows one cell apart, and the cast that runs the narrowphase overruns the buffer the other
+    one allocated.
+    """
     asset = model.geom_dataid[hill]
     if pair >= 0:
-        margin, gap = model.pair_margin[pair].item(), model.pair_gap[pair].item()
+        margin, gap = _single(model.pair_margin[pair]), _single(model.pair_gap[pair])
     else:
-        margin = model.geom_margin[hill].item() + model.geom_margin[geom].item()
-        gap = model.geom_gap[hill].item() + model.geom_gap[geom].item()
-    diameter = 2 * (model.geom_rbound[geom].item() + margin + gap)
+        margin = _single(model.geom_margin[hill]) + _single(model.geom_margin[geom])
+        gap = _single(model.geom_gap[hill]) + _single(model.geom_gap[geom])
+    diameter = 2 * (_single(model.geom_rbound[geom]) + margin + gap)
 
     def cells(samples, half):
         count = int(samples) - 1
-        return min(count, max(2, ceil(diameter / (2 * half.item() / count)) + 1))
+        return min(count, max(2, ceil(diameter / (2 * _single(half) / count)) + 1))
 
     half_x, half_y = model.hfield_size[asset, :2]
     return cells(model.hfield_nrow[asset], half_y), cells(model.hfield_ncol[asset], half_x)

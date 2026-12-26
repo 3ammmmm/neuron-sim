@@ -413,6 +413,7 @@ def test_build_from_engine_model(launch):
     assert not bad.any()
 
 
+@pytest.mark.simulator
 def test_build_refuses_missing_capacity():
     pytest.importorskip('nki')
     import mujoco

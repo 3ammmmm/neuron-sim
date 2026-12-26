@@ -202,6 +202,7 @@ def test_repeated_contour_reference():
     assert len(np.unique(points[selected], axis=0)) == 3
 
 
+@pytest.mark.simulator
 def test_face_reduce_keeps_repeats():
     """The convex face reduction asks for the walk without deduplication."""
     import nki.language as nl

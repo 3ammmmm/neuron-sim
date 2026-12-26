@@ -614,10 +614,15 @@ def test_streamed_environments_beyond_hbm_are_refused(model, device):
     assert "(84,465,152 per environment and 19,660,800 of mesh tables)" in message
     assert "more than the 12,884,901,888 bytes of HBM of one NeuronCore (est.); at most 152 environments fit" in message
     assert "fewer environments" in message and "resolution" in message and "'cpu'" in message
-    # step_fem.enable refuses the same environments before any kernel is built
-    pytest.importorskip("nki")
+
+
+@pytest.mark.simulator
+def test_streamed_environments_beyond_hbm_are_refused_by_step_fem():
+    """step_fem.enable refuses the environments test_streamed_environments_beyond_hbm_are_refused counts, before
+    any kernel is built (the refusal is the kernel runtime's CapacityError)."""
     from neuron_sim.runtime.conv import CapacityError
 
+    body = _large_beam(0.00625)
     mesh = SimpleNamespace(ntet=98_304, nnode=18_785, tets=body.geometry.tets)
     with pytest.raises(CapacityError, match="at most 152 environments fit"):
         step_fem._stream_blocks(mesh, 153)
@@ -672,9 +677,17 @@ def test_streamed_mesh_in_a_scattered_order_is_refused(device, monkeypatch):
     assert f"its largest stage ({build_fem._STREAM_STAGES[largest]}) needs {stages[largest]:,} bytes" in message
     assert "more than 100,000" in message and "neighbours get close numbers" in message
     assert "fewer environments" not in message
-    pytest.importorskip("nki")
+
+
+@pytest.mark.simulator
+def test_streamed_mesh_in_a_scattered_order_is_refused_by_step_fem(monkeypatch):
+    """step_fem refuses the scattered box of test_streamed_mesh_in_a_scattered_order_is_refused the same way (the
+    refusal is the kernel runtime's CapacityError)."""
     from neuron_sim.runtime.conv import CapacityError
 
+    body = _large_beam(0.00625)
+    monkeypatch.setattr(build_fem, "_PARTITION_BYTES", 100_000)
+    shuffled = np.random.default_rng(0).permutation(body.count)[np.asarray(body.geometry.tets)]
     with pytest.raises(CapacityError, match="neighbours get close numbers"):
         step_fem._stream_blocks(SimpleNamespace(ntet=98_304, nnode=body.count, tets=shuffled), 1)
 

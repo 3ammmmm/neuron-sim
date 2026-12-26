@@ -398,14 +398,26 @@ def test_invalid_arguments(reference_model, field, value):
 
 
 @pytest.mark.parametrize('field,value', [('contact_geom', [-1, 1]), ('contact_geom', [1, 4]),
-                                         ('contact_geom', [1, 1]), ('contact_frame', 0),
-                                         ('contact_pos', np.inf), ('local_force', np.nan), ('cvel', np.nan)])
+                                         ('contact_geom', [1, 1]), ('contact_frame', 0)])
 def test_invalid_active_data(reference_model, field, value):
     args = inputs(reference_model, np.float32)
     target = args[field] if field in args else getattr(args['data'], field)
     target[:] = value
     with pytest.raises(ValueError):
         contact_slip_view(**args)
+
+
+@pytest.mark.parametrize('field,value', [('contact_pos', np.inf), ('local_force', np.nan), ('cvel', np.nan)])
+def test_non_finite_active_data_holds_the_environment(reference_model, field, value):
+    """Non-finite inputs of an active slot are a diverged environment, not a caller error: the operator holds it
+    (its docstring and ``hold_rows``): every slot inactive and zero, no pair record."""
+    args = inputs(reference_model, np.float32)
+    target = args[field] if field in args else getattr(args['data'], field)
+    target[:] = value
+    result = contact_slip_view(**args)
+    for values in result[:-1]:
+        np.testing.assert_array_equal(values, 0)
+    assert result.pairs.key.shape == (0, 3)
 
 
 def test_body_table_names_other_ids(reference_model, dtype):

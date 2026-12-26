@@ -129,7 +129,9 @@ def test_to_mjcf_text():
     text = hf.to_mjcf(tg.from_heights([[0.0, 1.0], [2.0, 4.0]], 0.5), name="patch")
     assert text.startswith('<mujoco model="terrain">')
     assert '<hfield name="patch" nrow="2" ncol="2"' in text
-    assert 'elevation="0 0.25 0.5 1"' in text
+    # last row (largest y) first: MuJoCo reads the attribute top row first and flips it into hfield_data
+    assert 'elevation="0.5 1 0 0.25"' in text
+    np.testing.assert_array_equal(mujoco.MjModel.from_xml_string(text).hfield_data, [0, 0.25, 0.5, 1])
     assert '<geom name="patch" type="hfield" hfield="patch" pos="0.0 0.0 0.0"' in text
 
 
