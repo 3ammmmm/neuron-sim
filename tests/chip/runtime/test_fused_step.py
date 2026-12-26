@@ -415,6 +415,32 @@ def run():
     sys.stdout.flush()
 
 
+def release_cores():
+    """Close this process's Neuron runtime so a child process can open the same NeuronCores.
+
+    Earlier tests of this module run on the chip in this process, and the runtime they opened holds every
+    visible core until it is closed: a child started at another LNC size is refused with "cores busy". After
+    the reset the next chip call here reopens the runtime. Programs loaded before it are invalid, so the
+    process-wide build cache is dropped with it; the Sims of earlier tests (their models keep their own
+    loaded programs) are not used again.
+    """
+    import gc
+    import warnings
+
+    from neuron_sim.runtime import device as _device, executor
+
+    nrtpy = sys.modules.get('nrtpy')
+    if nrtpy is None or _device._runtime.cache_info().currsize == 0:
+        return
+    gc.collect()        # free the HBM tensors of finished tests while the runtime that owns them is open
+    with executor._LOCK:
+        executor._COMPILED.clear()
+    with warnings.catch_warnings():
+        warnings.filterwarnings('ignore', 'nrtpy.reset', UserWarning)     # the invalidation it warns of is intended
+        nrtpy.reset()
+    _device._runtime.cache_clear()
+
+
 @pytest.fixture(scope='module', params=(1, 2))
 def result(request):
     allocation = os.environ.get('NEURON_RT_VISIBLE_CORES', '')
@@ -425,6 +451,7 @@ def result(request):
     lnc = request.param
     env = dict(os.environ, NEURON_LOGICAL_NC_CONFIG=str(lnc),
                NEURON_RT_VISIBLE_CORES=f'{start // lnc}-{end // lnc}')
+    release_cores()
     with subprocess.Popen([sys.executable, '-c', 'from tests.chip.runtime.test_fused_step import run; run()'],
                           env=env, stdout=subprocess.PIPE, text=True) as process:
         report = None
