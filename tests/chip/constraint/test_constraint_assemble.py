@@ -58,16 +58,19 @@ def bind(probe, inputs):
     size = len(inputs[0])
     assert size % 128 == 0
     # Inputs are partition rows (size, G, ...); partition p holds environments p * G .. p * G + G - 1, so
-    # they are staged as size * G environment rows under envs_per_partition=G. Probe.read restores the rows.
+    # with G > 1 they are staged as size * G environment rows under envs_per_partition=G and Probe.read
+    # restores the partition rows. Probe.read leaves a G = 1 state as staged, so there the G axis stays in
+    # the field shape (as Probe.bind stages it) and reads come back as (size, 1, ...).
     state = _device.DeviceData(size * group, np.float32, {}, {}, {}, envs_per_partition=group)
+    axis = 2 if group > 1 else 1
     for name, array in zip(kernel.reads, inputs, strict=True):
         assert array.shape[1] == group, (name, array.shape)
-        rows = array.reshape(size * group, *array.shape[2:])
+        rows = array.reshape(size * group, *array.shape[axis:])
         state.fields[name] = (rows.shape[1:], rows.dtype)
         state.tensors[name] = [_device._upload_batch(batch, name, None) for batch in np.split(rows, size // 128)]
     for name, shape in zip(kernel.writes, probe.shapes, strict=True):
         assert shape[:2] == (128, group), (name, shape)
-        state.fields[name] = (shape[2:], np.dtype('f'))
+        state.fields[name] = (shape[axis:], np.dtype('f'))
         state.tensors[name] = [None] * (size // 128)
     probe.view = _testing.resident_view(probe, state)
 
