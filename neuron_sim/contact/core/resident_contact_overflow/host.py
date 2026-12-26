@@ -52,7 +52,9 @@ def build(model):
 
     binding = _contact_compact.BINDING
     final = steps[-1]
-    if final.target.regions[-1] != binding.segment:
+    # A fused leaf names compaction by its unit ('contact_compact'), the streamed leaf by its segment
+    # ('_contact_compact'); the registry drops leading underscores, so both are the same unit.
+    if final.target.regions[-1].lstrip('_') != binding.segment.lstrip('_'):
         raise ValueError('assembly does not end in contact compaction')
     commits = {port: final.outputs[port] for port in binding.writes if port in final.outputs}
     bit = flags.bit('CONTACT_OVERFLOW') if 'flags' in commits else None
