@@ -27,6 +27,10 @@
 # Environment (default after the name):
 #   CORES                    8                    NeuronCores the speed measurements use
 #   NEURON_RT_VISIBLE_CORES  0-(CORES-1)          NeuronCores the runtime may use
+#   NEURON_LOGICAL_NC_CONFIG always 1             set by the script: the kernels are built for one physical core
+#                                                 each, so one Trainium2 chip has 8 cores (trn2.3xlarge too)
+#   NEURON_SIM_COMMIT        empty                commit recorded in run.env when the tree has no .git
+#                                                 (a `git archive` copy)
 #   NEURON_PINS              empty                exact toolchain pins added to the install line,
 #                                                 for example "nki==X neuronx-cc==Y nrtpy==Z"
 #   G2_NODE                  G2_DEFAULT below     node id of the first G=2 test
@@ -127,6 +131,18 @@ if [[ ! $CORES =~ ^[1-9][0-9]*$ ]]; then
     exit 2
 fi
 export NEURON_RT_VISIBLE_CORES=${NEURON_RT_VISIBLE_CORES:-0-$((CORES - 1))}
+# neuron_sim compiles every kernel with logical core config 1 (neuron_sim/runtime/conv.py) and counts 8 cores per
+# chip from it. The runtime's own default on trn2 is 2 (4 cores per chip), so a value of 2 inherited from the shell
+# would leave cores 4-7 missing on a trn2.3xlarge and fail every --cores 8 measurement.
+export NEURON_LOGICAL_NC_CONFIG=1
+# The Neuron AMI keeps neuron-ls and the runtime library under /opt/aws/neuron; a non-login shell (ssh host cmd)
+# may not have them on its paths.
+if [[ -d /opt/aws/neuron/bin && ":$PATH:" != *":/opt/aws/neuron/bin:"* ]]; then
+    export PATH="$PATH:/opt/aws/neuron/bin"
+fi
+if [[ -d /opt/aws/neuron/lib && ":${LD_LIBRARY_PATH:-}:" != *":/opt/aws/neuron/lib:"* ]]; then
+    export LD_LIBRARY_PATH="/opt/aws/neuron/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
 NEURON_PINS=${NEURON_PINS:-}
 read -r -a PINS <<<"$NEURON_PINS"
 G2_NODE=${G2_NODE:-$G2_DEFAULT}
@@ -173,11 +189,17 @@ preflight() {
     else
         echo "neuron-ls: not found; neuron-ls.txt not written"
     fi
+    # nrtpy from pip loads the system libnrt.so.1: a runtime older than the nrtpy pip picks needs NEURON_PINS.
+    if command -v dpkg-query >/dev/null 2>&1; then
+        echo "Neuron system packages:"
+        dpkg-query -W -f '  ${Package} ${Version}\n' 'aws-neuronx-*' 2>/dev/null || echo "  none found by dpkg-query"
+    fi
     echo "free disk space where the results go:"
     df -h "$RR_RESULTS" || true
-    echo "commit: $(git -C "$RR_ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
+    echo "commit: $RR_COMMIT (tree dirty: $RR_DIRTY)"
     echo "results: $RR_RESULTS"
-    echo "cores: $CORES; NEURON_RT_VISIBLE_CORES=$NEURON_RT_VISIBLE_CORES; pins: ${NEURON_PINS:-none}"
+    echo "cores: $CORES; NEURON_RT_VISIBLE_CORES=$NEURON_RT_VISIBLE_CORES;" \
+        "NEURON_LOGICAL_NC_CONFIG=$NEURON_LOGICAL_NC_CONFIG; pins: ${NEURON_PINS:-none}"
     echo "first G=2 test: $G2_NODE"
     echo "timeouts: simulator ${SIM_TIMEOUT} s, chip ${CHIP_TIMEOUT} s; jobs: $JOBS"
     echo "bench: nenv $BENCH_NENV, warm-up ${BENCH_WARMUP} s, record ${BENCH_RECORD} s, check $BENCH_CHECK steps," \
@@ -240,9 +262,10 @@ triage_chip() {
         --json "$RR_RESULTS/triage-chip.json" --failed-list "$RR_RESULTS/failed-chip.txt"
 }
 
-# True when the chip tier left at least one JUnit file to read.
+# True when the chip tier left something to triage: a JUnit file, or the .exit file of a shard that ended without
+# one (a crash or a timeout); triage.py then still reports the crashed shards and their tests to rerun.
 chip_junit_exists() {
-    compgen -G "$RR_RESULTS/chip/journals/*.xml" >/dev/null
+    compgen -G "$RR_RESULTS/chip/journals/*.xml" >/dev/null || compgen -G "$RR_RESULTS/chip/journals/*.exit" >/dev/null
 }
 
 # tools.bench.bench on the chip with the shared options; the step adds --nenv, the speed settings and --output.
@@ -313,7 +336,7 @@ rr_step chip continue chip_tier
 if chip_junit_exists; then
     rr_step triage-chip continue triage_chip
 else
-    rr_skip triage-chip "no JUnit file in chip/journals"
+    rr_skip triage-chip "no JUnit or .exit file in chip/journals"
 fi
 rr_step bench-default continue bench_run --nenv 128,1024 --output "$RR_RESULTS/bench/default.json"
 rr_step bench-fused continue bench_run --nenv "$BENCH_NENV" --fused --output "$RR_RESULTS/bench/fused.json"

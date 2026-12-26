@@ -160,6 +160,9 @@ def _tier_facts(path, data):
         })
     facts = {'tier': tier, 'file': path.name}
     facts.update({key: _count(totals.get(key)) for key in TIER_COUNTS})
+    # Tests of a crashed chip shard or of an unreadable JUnit file are not in the counts: say so next to them.
+    facts['crashed_shards'] = len(_list(data.get('crashed_shards')))
+    facts['unreadable'] = len(_list(data.get('unreadable')))
     facts['causes'] = causes
     return facts
 
@@ -376,6 +379,11 @@ def _section_tiers(facts):
     rows = [(tier.get('tier'), tier.get('tests'), tier.get('passed'), tier.get('failed'), tier.get('error'),
              tier.get('skipped')) for tier in tiers]
     lines += _table(('tier', 'tests', 'passed', 'failed', 'errors', 'skipped'), rows)
+    for tier in tiers:
+        crashed, unreadable = _count(tier.get('crashed_shards')), _count(tier.get('unreadable'))
+        if crashed or unreadable:
+            lines += ['', f'{tier.get("tier")} tier: {crashed} crashed shard(s) and {unreadable} unreadable JUnit '
+                          f'file(s); their tests are not in the counts above (triage-{tier.get("tier")}.md).']
     for tier in tiers:
         causes = _list(tier.get('causes'))
         if not causes:

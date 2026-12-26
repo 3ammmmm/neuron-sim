@@ -11,7 +11,10 @@ writes the same numbers; ``--failed-list`` writes the failing node ids, one per 
 ``python -m pytest $(cat FILE.txt)`` reruns them.
 
 Exit status: 0; 2 when no JUnit file is found or a file is not valid XML; with ``--require-pass``, 1 unless at
-least one case was read and every case passed (a skip counts as not passed).
+least one case was read and every case passed (a skip counts as not passed). A file that is not valid XML is
+listed in the report and the other files are still read; with ``--chip-journals`` the report is written even when
+no JUnit file is found, so that the crashed shards are reported. The rerun list (``--failed-list``) also holds the
+tests of crashed shards that never finished.
 
 Tracebacks are parsed in the ``--tb=short`` form (``path:line: in function``). Standard library only; this file
 never imports ``neuron_sim``. It runs as ``python3 -B tools/release_run/triage.py`` and as
@@ -269,13 +272,54 @@ def _last_started(journal):
     return max(started, key=started.get)
 
 
+def _events(journal):
+    """The well-formed list events of a journal (``[]`` when it cannot be read)."""
+    try:
+        lines = journal.read_text(encoding='utf-8', errors='replace').splitlines()
+    except OSError:
+        return []
+    events = []
+    for line in lines:
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(event, list) and event:
+            events.append(event)
+    return events
+
+
+def _failed_normally(journal):
+    """True when pytest returned 1 (some tests failed) to the shard's worker: the shard finished, its JUnit is whole."""
+    return ['returned', 1] in _events(journal)
+
+
+def unfinished_nodes(journals_dir):
+    """Node ids of the crashed shards (see :func:`crashed_shards`) that never reached their ``end`` event.
+
+    These tests have no JUnit record: the test that was running when the shard stopped and the tests of the shard
+    that never started. They go into the rerun list next to the failures.
+    """
+    nodes = set()
+    for row in crashed_shards(journals_dir):
+        events = _events(Path(journals_dir) / f"{row['shard']}.jsonl")
+        collected = next((event[1] for event in events if event[0] == 'collected' and len(event) > 1
+                          and isinstance(event[1], list)), [])
+        ended = {event[1] for event in events if event[0] == 'end' and len(event) > 1}
+        nodes.update(node for node in collected if isinstance(node, str) and node not in ended)
+        if row['last_started']:
+            nodes.add(row['last_started'])
+    return nodes
+
+
 def crashed_shards(journals_dir):
-    """Chip shards whose child process exited with a non-zero code.
+    """Chip shards whose child process stopped before pytest finished, or exited with an unexpected code.
 
     Reads every ``<label>.exit`` file of ``journals_dir`` (the label ``collect`` is left out) and, for a
     non-zero code, the ``<label>.jsonl`` journal written by ``tools/run_chip_suite.py`` to find the test that
-    was running. Returns ``[{"shard", "exit", "last_started"}]`` sorted by label; unreadable files and lines are
-    skipped.
+    was running. A shard that exited 1 after pytest returned 1 only had failing tests (they are in its JUnit file)
+    and is not listed. Returns ``[{"shard", "exit", "last_started"}]`` sorted by label; unreadable files and
+    lines are skipped.
     """
     folder = Path(journals_dir)
     if not folder.is_dir():
@@ -289,7 +333,7 @@ def crashed_shards(journals_dir):
             code = int(exit_file.read_text(encoding='utf-8').strip())
         except (OSError, ValueError):
             continue
-        if code:
+        if code and not (code == 1 and _failed_normally(folder / f'{label}.jsonl')):
             rows.append({'shard': label, 'exit': code, 'last_started': _last_started(folder / f'{label}.jsonl')})
     return rows
 
@@ -317,7 +361,8 @@ def build(cases, *, title='Test triage', inputs=(), top=TOP, chip_journals=None)
         'slowest': [{'nodeid': case.nodeid, 'seconds': case.seconds} for case in slowest],
         'chip_journals': str(chip_journals) if chip_journals is not None else None,
         'crashed_shards': crashed_shards(chip_journals) if chip_journals is not None else [],
-        'failed_nodes': sorted({case.nodeid for case in failed}),
+        'failed_nodes': sorted({case.nodeid for case in failed}
+                               | (unfinished_nodes(chip_journals) if chip_journals is not None else set())),
     }
 
 
@@ -419,6 +464,11 @@ def render(report):
         out.append('No test cases.')
     out.append('')
 
+    if report.get('unreadable'):
+        out.extend(['## Unreadable JUnit files', '', 'Their test cases are not counted above:', ''])
+        out.extend(f'- `{item}`' for item in report['unreadable'])
+        out.append('')
+
     out.extend(['## Crashed chip shards', ''])
     if report.get('chip_journals') is None:
         out.append('No chip journals were given.')
@@ -461,14 +511,21 @@ def main(argv=None):
     found = junit.files(args.junit)
     if not found:
         print(f"triage: no JUnit XML file found in: {' '.join(args.junit)}", file=sys.stderr)
-        return 2
-    try:
-        cases = junit.read(found, root=args.root)
-    except ValueError as error:
-        print(f'triage: {error}', file=sys.stderr)
-        return 2
-    report = build(cases, title=args.title, inputs=[str(path) for path in found], top=args.top,
-                   chip_journals=args.chip_journals)
+        if args.chip_journals is None:
+            return 2
+    # One file at a time: a JUnit file cut short (a shard killed while pytest wrote it) must not lose the report of
+    # every other file. Unreadable files are listed in the report and make the exit status 2.
+    cases, read, unreadable = [], [], []
+    for path in found:
+        try:
+            cases.extend(junit.read([path], root=args.root))
+        except ValueError as error:
+            print(f'triage: {error}', file=sys.stderr)
+            unreadable.append(str(path))
+            continue
+        read.append(str(path))
+    report = build(cases, title=args.title, inputs=read, top=args.top, chip_journals=args.chip_journals)
+    report['unreadable'] = unreadable
     _write(args.output, render(report))
     if args.json:
         _write(args.json, json.dumps(report, indent=2) + '\n')
@@ -478,6 +535,8 @@ def main(argv=None):
     print(f"triage: tests={totals_row['tests']} passed={totals_row['passed']} failed={totals_row['failed']} "
           f"errors={totals_row['error']} skipped={totals_row['skipped']} xfailed={totals_row['xfailed']}",
           file=sys.stderr)
+    if not found or unreadable:
+        return 2
     if args.require_pass and (not cases or totals_row['passed'] != totals_row['tests']):
         return 1
     return 0

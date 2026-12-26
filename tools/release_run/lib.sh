@@ -20,7 +20,9 @@
 #                          array RR_ARGS; everything from a `--` on is kept there untouched, the `--` included.
 #   rr_init KIND           Set RR_ROOT and RR_KIND, create the results folder RR_RESULTS (default
 #                          $HOME/neuron_sim-release-runs/<UTC stamp>-KIND; a folder that is not empty is refused
-#                          with exit 2), create logs/ and junit/, write run.env and the steps.tsv header.
+#                          with exit 2), create logs/ and junit/, write run.env and the steps.tsv header. Sets
+#                          RR_COMMIT (from git; in a tree without .git, such as a `git archive` copy, from
+#                          $NEURON_SIM_COMMIT, else unknown) and RR_DIRTY (1, 0 or unknown).
 #   rr_selected NAME       True when step NAME runs: listed in --only (when given), not listed in --skip, and at
 #                          or after the step named by --from.
 #   rr_step NAME POLICY CMD...
@@ -43,8 +45,8 @@
 #   rr_finish              Record finished_utc, write the summary, print its path, and set RR_STATUS: 0 when every
 #                          step that ran passed, else 1 (also 1 when --from named no step).
 #
-# Variables: RR_ROOT, RR_RESULTS, RR_KIND, RR_ONLY, RR_SKIP, RR_FROM, RR_ARGS, RR_HELP, RR_STATUS, and PYTHON
-# (default python3.12) and JOBS (default auto), both read from the environment when set.
+# Variables: RR_ROOT, RR_RESULTS, RR_KIND, RR_COMMIT, RR_DIRTY, RR_ONLY, RR_SKIP, RR_FROM, RR_ARGS, RR_HELP,
+# RR_STATUS, and PYTHON (default python3.12) and JOBS (default auto), both read from the environment when set.
 #
 # Results folder: run.env (key=value lines; when a key appears twice the last line wins), steps.tsv (tab
 # separated, header row first), logs/NN-<step>.log, junit/, and whatever the steps write.
@@ -65,6 +67,8 @@ _RR_CURRENT=''
 RR_ROOT="$(cd "$_RR_LIB_DIR/../.." && pwd -P)"
 RR_RESULTS=''
 RR_KIND=''
+RR_COMMIT=unknown
+RR_DIRTY=unknown
 RR_ONLY=''
 RR_SKIP=''
 RR_FROM=''
@@ -221,14 +225,17 @@ rr_init() {
     fi
 
     # Read the state of the tree before the results folder exists, in case it lies inside the tree.
+    # A tree unpacked from `git archive` has no .git: then the commit comes from $NEURON_SIM_COMMIT when set.
     local commit dirty porcelain version
-    commit=$(git -C "$RR_ROOT" rev-parse HEAD 2>/dev/null) || commit=unknown
-    [[ -n $commit ]] || commit=unknown
+    commit=$(git -C "$RR_ROOT" rev-parse HEAD 2>/dev/null) || commit=''
+    [[ -n $commit ]] || commit=${NEURON_SIM_COMMIT:-unknown}
     if porcelain=$(git -C "$RR_ROOT" status --porcelain 2>/dev/null); then
         if [[ -n $porcelain ]]; then dirty=1; else dirty=0; fi
     else
         dirty=unknown
     fi
+    RR_COMMIT=$commit
+    RR_DIRTY=$dirty
     version=missing
     if command -v "$PYTHON" >/dev/null 2>&1; then
         version=$("$PYTHON" -c 'import platform; print(platform.python_version())' 2>/dev/null) || version=missing
