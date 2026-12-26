@@ -12,10 +12,11 @@ from neuron_sim.contact.core.contact_compact import kernel as compact
 from neuron_sim.contact.core.contact_params import make_contact_params
 from neuron_sim.contact.hfield import hfield_capsule_limit as _hfield_capsule_limit, hfield_interval_store as _hfield_interval_store
 from neuron_sim.contact.hfield import hfield_capsule_prism as prism
-from neuron_sim.contact.hfield.hfield_box_prism import _gather
+from neuron_sim.contact.hfield.hfield_box_prism import _columns, _gather, _unit
 from neuron_sim.contact.hfield.narrowphase_hfield_capsule.static import BINDING, tables
 from neuron_sim.contact.hfield.narrowphase_hfield_sphere import kernel as terrain
 from neuron_sim.contact.narrowphase.narrowphase_capsule_capsule.kernel import _weights
+from neuron_sim.contact.narrowphase.narrowphase_plane_ellipsoid.kernel import _frame
 from neuron_sim.contact.narrowphase.native_capsule_cylinder_pair import _closest, _Geometry
 from neuron_sim.primitives.prim_rsqrt import emit_rsqrt
 from neuron_sim.primitives.vector_math import kernel as _math
@@ -135,22 +136,57 @@ def _witness(cx, vertices, poses, sizes, dist, point, frame, opt):
     radius = sizes.rows(0, 1)
     gap = work.add(dist, radius)
     residual = work.sub(vector, work.mul(normal, gap))
-    on_edge = work.mul(work.op('le', work.dot(residual, residual), tolerance ** 2), work.op('ge', gap, tolerance))
+    separated = work.op('ge', gap, tolerance)
+    on_edge = work.mul(work.op('le', work.dot(residual, residual), tolerance ** 2), separated)
     square = work.dot(vector, vector)
-    inverse = work.own(emit_rsqrt(cx, work.choose(on_edge, square, 1.)))
+    inverse = work.own(emit_rsqrt(cx, work.choose(work.op('ge', square, 1e-30), square, 1.)))
     length = work.mul(square, inverse)
     offset = work.op('scale', work.add(length, radius), .5)
     middle = work.add(center, work.sub(core, work.mul(normal, offset)))
     cx.issue('copy_if', dist, work.sub(length, radius), on_edge)
     cx.issue('copy_if', point, middle, work.expand(on_edge, point.shape))
-    work.keep(half, relative, normal, gap)
-    direction, core = (work.own(tile) for tile in _parallel_core(cx, relative, half, opt.ccd_iterations))
+    work.keep(half, relative, normal, gap, separated, on_edge, core, vector, inverse, length, offset)
+    direction, middle_core = (work.own(tile) for tile in _parallel_core(cx, relative, half, opt.ccd_iterations))
     parallel = work.op('le', work.abs(work.dot(normal, half)), tolerance)
     residual = work.add(direction, work.mul(normal, gap))
     agrees = work.op('le', work.dot(residual, residual), tolerance ** 2)
-    use = work.mul(parallel, work.mul(agrees, work.op('ge', gap, tolerance)))
+    use = work.mul(parallel, work.mul(agrees, separated))
     shift = work.mul(normal, work.op('scale', work.add(gap, radius), .5))
-    cx.issue('copy_if', point, work.add(center, work.sub(core, shift)), work.expand(use, point.shape))
+    cx.issue('copy_if', point, work.add(center, work.sub(middle_core, shift)), work.expand(use, point.shape))
+    # The SAT witness is the closest pair only when the SAT axis is the exact one, and the axes the closest pair
+    # competes with can score within float32 rounding of it (the gaps differ by the square of the normals'
+    # angle). Two cases give contacts that differ from the closest pair:
+    # - an axis normal to the core (vertex-to-core, edge-cross-core) puts the core witness at the midpoint of a
+    #   clipped interval: the two ends of a prism edge almost parallel to the core give gaps about 1e-8 apart
+    #   and normals about 7e-4 rad apart, and the wrong pick moves the contact by about 1e-4;
+    # - a face axis with a core end puts the contact at the end's foot on the face, though the foot may lie
+    #   just outside the prism (an end 1.5e-6 past an edge: gaps 4e-11 apart).
+    # Neither passes the agreement tests above. The closest edge pair is exact in both, and its distance is not
+    # above the SAT lower bound by more than the CCD tolerance: take its distance, normal and midpoint. The foot
+    # test skips the SAT face itself (its plane holds the foot); where the foot lies on another face's plane it
+    # lies on the shared edge, so both pairs are the same there and the sign test needs no margin.
+    slope = work.dot(normal, half)
+    tip = work.mul(half, work.choose(work.op('lt', slope, 0.), work.fill(slope, 1.), -1.))
+    foot = work.sub(tip, work.mul(normal, gap))
+    starts = _gather(work, relative, (0, 1, 2, 3, 4, 5, 0, 1, 2))
+    edges = work.sub(_gather(work, relative, (1, 2, 0, 4, 5, 3, 3, 4, 5)), starts)
+    faces, _ = _unit(work, _columns(work, work.cross(edges.cols(1), edges.cols(0)),
+                                    work.cross(edges.cols(3), edges.cols(4)),
+                                    work.cross(edges.cols(0, 3), edges.cols(6, 3))))
+    beyond = work.dot(faces, work.sub(work.expand(foot, faces.shape), _gather(work, relative, (0, 3, 0, 1, 2))))
+    other = work.op('lt', work.dot(faces, work.expand(normal, faces.shape)), 1. - 1e-4)
+    outside = work.op('ge', work.sum(work.mul(work.op('greater', beyond, work.fill(beyond, 0.)), other)), 1.)
+    near = work.op('le', work.sub(length, gap), tolerance)
+    neither = work.op('le', work.add(use, on_edge), 0.)
+    wrong = work.op('ge', work.add(parallel, outside), 1.)
+    exact = work.mul(work.mul(wrong, near), work.mul(neither, separated))
+    toward = work.mul(vector, inverse)
+    cx.issue('copy_if', point, work.add(center, work.sub(core, work.mul(toward, offset))),
+             work.expand(exact, point.shape))
+    cx.issue('copy_if', dist, work.sub(length, radius), exact)
+    witnessed = work.temp(1, 9)
+    _frame(cx, _columns(work, *(toward.rows(dim, 1) for dim in range(3))), witnessed)
+    cx.issue('copy_if', frame, witnessed, work.expand(exact, frame.shape))
     work.keep()
 
 

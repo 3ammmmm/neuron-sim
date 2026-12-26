@@ -61,7 +61,11 @@ def _fine(nenv, seed=3):
     poses = testing.staged(mjm, sources, 'mj_kinematics')
     model = loader.put_model(mjm)
     data = loader.put_data(mjm, poses, model, np.float32)
-    return model, data, testing.staged(mjm, poses, 'mj_collision')
+    refs = testing.staged(mjm, poses, 'mj_collision')
+    # The poses stop at mj_kinematics, so no broadphase has marked the pair: put_data leaves pair_hit false and
+    # compaction would drop every candidate. Mark it where MuJoCo C's collision finds the pair touching.
+    data.pair_hit[:] = np.array([[ref.ncon > 0] for ref in refs])
+    return model, data, refs
 
 
 def _outputs(model, data, group):

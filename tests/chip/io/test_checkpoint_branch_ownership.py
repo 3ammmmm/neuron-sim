@@ -307,7 +307,8 @@ def _checkpoint(case, model, values, path, tick):
     _same(model, writer.read(*RIGID) | step_extension.read_state(writer), values, slice(None))
     case.save(writer, path)
     original = path.read_bytes()
-    template = case.start()
+    # The branches hold the environments in reverse order; each row keeps its template's cloth env_id.
+    template = case.template(case.ids[::-1])
     left, right = restore_branches(template, path, env_ids=case.ids[::-1])
     snapshot = restart.snapshot(writer)
     for branch in (left, right):
