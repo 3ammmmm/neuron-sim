@@ -334,7 +334,7 @@ def assert_kernel_matches(m, got, want, vec, t_max):
 
 
 @pytest.mark.simulator
-@pytest.mark.parametrize('seed,nray', [(11, 45), (12, 130)])
+@pytest.mark.parametrize('seed,nray', [(11, 60), (12, 130)])
 def test_kernel_matches_reference(seed, nray):
     """Rows of several tables mixed, counts that are not a multiple of 128, invalid rows and finite limits."""
     from neuron_sim.render.pathtrace.pathtrace_triangle_hit import kernel
