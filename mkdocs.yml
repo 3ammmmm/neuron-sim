@@ -27,6 +27,8 @@ markdown_extensions:
   - pymdownx.superfences
 plugins:
   - search
+  - autorefs:
+      resolve_closest: true          # ns.Error and ns.DeformableEntity each have two generated API pages
   - mkdocstrings:
       default_handler: python
       handlers:
@@ -60,6 +62,17 @@ nav:
       - Quick start: quickstart.md
       - Concepts: concepts.md
       - Devices: devices.md
+  - Tutorials:
+      - tutorials/index.md
+      - 1. Hello neuron-sim: tutorials/01-hello.md
+      - 2. Look at a simulation: tutorials/02-visualize.md
+      - 3. Control a robot: tutorials/03-control.md
+      - 4. Parallel learning batch: tutorials/04-parallel-rl.md
+      - 5. Soft bodies: tutorials/05-soft-bodies.md
+      - 6. Sensors: tutorials/06-sensors.md
+      - 7. State and randomisation: tutorials/07-state-randomize.md
+      - 8. Running on Trainium: tutorials/08-trainium.md
+      - 9. Robotics tools: tutorials/09-robotics.md
   - Physics:
       - Rigid bodies: topics/rigid.md
       - Contact: topics/contact.md

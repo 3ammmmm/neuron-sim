@@ -1510,6 +1510,8 @@ class Solver(attach.Solver):
         **fields : object
             ``target``, a new cable grid (snapshot fields by name), and controls by name.
 
+        Notes
+        -----
         An environment whose last commit diverged (NaN or Inf in a live node or segment of the commit) does not
         stop the batch: it keeps its frame, its controls, its commit and its added fields until ``Sim.reset``
         recovers it. A ``target`` may hold that row as it is (a grid from :meth:`read`); the row's part of it is

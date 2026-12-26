@@ -2156,6 +2156,8 @@ class Solver(attach.Solver):
         **fields : ndarray
             New values by name; which names a link takes is listed in the class docstring.
 
+        Notes
+        -----
         The cloth-rigid ``moisture`` and the cable-rigid ``slider_arc_length`` are checked before the pair's write
         runs and stored after it, so a call the pair refuses (a cable-rigid control out of its range, a ``target``
         row that holds a NaN or an Inf while its environment did not diverge, a bad attachment table) leaves them as

@@ -4,9 +4,10 @@ The module reads files only: it imports neither ``neuron_sim`` nor ``pytest``, a
 as text or with ``ast``. Run it as a script, ``python3 -B tests/examples/docs_check.py``, or through
 tests/examples/test_docs_snippets.py, which runs one test per check.
 
-Pages read: README.md, examples/README.md, docs/*.md, docs/guide/*.md and docs/topics/*.md. The generated pages
-(docs/api, docs/operators, docs/examples.md) and docs/design are not read. A page has fenced blocks (the first
-word after the fence is the block's tag), code spans (inline code outside the blocks) and link targets.
+Pages read: README.md, examples/README.md, docs/*.md, docs/guide/*.md, docs/topics/*.md and docs/tutorials/*.md.
+The generated pages (docs/api, docs/operators, docs/examples.md) and docs/design are not read. A page has fenced
+blocks (the first word after the fence is the block's tag), code spans (inline code outside the blocks) and link
+targets.
 
     python_blocks_parse     every fenced block tagged ``python`` parses with ``ast.parse``
     shipped_assets_exist    every literal name given to ``ns.asset`` (or to ``assets.path``, ``assets.files``,
@@ -157,7 +158,7 @@ def _paragraphs(lines):
 def pages():
     """Return the pages the checks read, in a fixed order."""
     paths = [ROOT / 'README.md', EXAMPLES_DIR / 'README.md']
-    for pattern in ('docs/*.md', 'docs/guide/*.md', 'docs/topics/*.md'):
+    for pattern in ('docs/*.md', 'docs/guide/*.md', 'docs/topics/*.md', 'docs/tutorials/*.md'):
         paths.extend(sorted(ROOT.glob(pattern)))
     return tuple(Page(path) for path in paths if path.is_file() and path != ROOT / 'docs' / 'examples.md')
 

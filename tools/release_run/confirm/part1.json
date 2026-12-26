@@ -546,10 +546,10 @@
     {
       "id": "docs-snippets-cpu",
       "area": "docs",
-      "check": "The Python snippets of the README, the quick start and the topic pages run on the cpu device.",
+      "check": "The Python snippets of the README, the quick start, the topic pages and the tutorials run on the cpu device.",
       "tier": "manual",
       "nodes": [],
-      "command": "for f in README.md docs/quickstart.md docs/topics/*.md; do python -c \"import re, sys, pathlib; g = {'__name__': '__main__'}; [exec(compile(b, sys.argv[1], 'exec'), g) for b in re.findall(r'\\x60{3}python\\n(.*?)\\x60{3}', pathlib.Path(sys.argv[1]).read_text(), re.S)]\" \"$f\" || echo \"FAILED $f\"; done",
+      "command": "for f in README.md docs/quickstart.md docs/topics/*.md docs/tutorials/*.md; do python -c \"import re, sys, pathlib; g = {'__name__': '__main__'}; [exec(compile(b, sys.argv[1], 'exec'), g) for b in re.findall(r'\\x60{3}python\\n(.*?)\\x60{3}', pathlib.Path(sys.argv[1]).read_text(), re.S)]\" \"$f\" || echo \"FAILED $f\"; done",
       "watch": "The cable snippet needs the simulator, so docs/topics/cable.md is expected to fail on a plain install."
     },
     {

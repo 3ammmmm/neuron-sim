@@ -684,6 +684,8 @@ def surface_mesh(shape_or_arrays, spacing=None):
     spacing : float, optional
         Edge length in metres for sheets and primitives; not needed for a mesh.
 
+    Notes
+    -----
     Exactly equal vertices are merged, triangles with a repeated corner or no area are dropped, repeated
     triangles are kept once and unused vertices are removed.
 
