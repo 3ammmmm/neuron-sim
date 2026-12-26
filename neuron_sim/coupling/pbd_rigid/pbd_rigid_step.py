@@ -293,13 +293,22 @@ def _pack_links(count, inputs):
 
 def _history_start(values):
     """The kept link history (``joint_pbd_old_*``) of packed link inputs ``values``: the links themselves, with no
-    valid slot and zero multipliers."""
+    valid slot and zero multipliers.
+
+    The nodes of each link are in ascending ID order and its weights follow them, the order in which the exchange
+    writes its history (``pbd_rigid_exchange``): a held row compares its kept history with the step's by these
+    IDs, so a start in the given order would read as a changed link and drop the row's kept slots."""
+    order = np.argsort(values['link_nodes'], axis=-1)
+    sorted_as = {'link_nodes': np.take_along_axis(values['link_nodes'], order, axis=-1),
+                 'weights': np.take_along_axis(values['weights'], np.broadcast_to(order, values['weights'].shape),
+                                               axis=-1)}
     start = {}
     for name in _HISTORY:
         if name in ('valid', 'multiplier'):
             value = np.zeros_like(values['constraint_valid' if name == 'valid' else 'local_anchor'])
         else:
-            value = values[{'node_id': 'link_nodes', 'rigid_id': 'link_bodies'}.get(name, name)]
+            source = {'node_id': 'link_nodes', 'rigid_id': 'link_bodies'}.get(name, name)
+            value = sorted_as.get(source, values[source])
         start[_key('old_' + name)] = value
     return start
 
@@ -826,16 +835,27 @@ def diverged(snapshot):
     return rows
 
 
+def _kept_columns(width):
+    """``(columns, solved)`` of a kept link record of the trainium program (``pr_old``, packed by
+    ``pbd_rigid_resident._snapshot``) of ``width`` nodes per link: the real columns a kept link must hold finite
+    (the node weights, the local anchor, the compliance and the multiplier) and the column of its solved flag.
+
+    The record is identity (8), rigid_id (4), ``width`` times node_id (4) and weight (1), local_anchor (3),
+    compliance (1), solved (1) and multiplier (3). The identity words are exact small floats. Kept here, on the
+    host, so :func:`diverged` reads the program's state without the NKI toolchain."""
+    base = 12 + 5 * width
+    weights = tuple(12 + 5 * slot + 4 for slot in range(width))
+    return (*weights, base, base + 1, base + 2, base + 3, base + 5, base + 6, base + 7), base + 4
+
+
 def _resident_diverged(state):
     """(env,) bool: :func:`diverged` of the trainium program's link state ``state`` (a mapping of ``pr_*`` fields).
 
     The nodes are ``pr_valid``, ``pr_position``, ``pr_velocity`` and ``pr_inv_mass``; the PBD distance history is
     ``pr_distance_old_multiplier`` on ``pr_distance_old_valid``; the kept link history is ``pr_old``, one record
-    per link (pbd_rigid_resident._kept_columns): a link is kept where its solved flag is at least 0.5. A slot or
+    per link (:func:`_kept_columns`): a link is kept where its solved flag is at least 0.5. A slot or
     a link that is not valid does not count, as the program's hold leaf does not count it.
     """
-    from neuron_sim.coupling.pbd_rigid import pbd_rigid_resident
-
     def flag(name):
         value = np.asarray(state[name])
         return value.reshape(*value.shape[:2], -1)[..., 0] != 0
@@ -846,7 +866,7 @@ def _resident_diverged(state):
         rows |= _nonfinite(state[name], valid)
     rows |= _nonfinite(state['pr_distance_old_multiplier'], flag('pr_distance_old_valid'))
     old = np.asarray(state['pr_old'])
-    columns, solved = pbd_rigid_resident._kept_columns((old.shape[-1] - 20) // 5)
+    columns, solved = _kept_columns((old.shape[-1] - 20) // 5)
     rows |= _nonfinite(old[..., list(columns)], old[..., solved] >= .5)
     return rows
 

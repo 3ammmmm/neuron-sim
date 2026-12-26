@@ -19,7 +19,7 @@ from neuron_sim.coupling.pbd_rigid import pbd_rigid_step
 
 ROWS = 128
 PARTICLES, EDGES, LINKS, WIDTH = 3, 2, 2, 2
-# the columns of a kept link record (pbd_rigid_resident._kept_columns) for WIDTH nodes per link
+# the columns of a kept link record (pbd_rigid_step._kept_columns) for WIDTH nodes per link
 WEIGHT, ANCHOR, COMPLIANCE, SOLVED, MULTIPLIER = 16, 22, 25, 26, 27
 LOADS = dict(pr_link_impulse=(LINKS, 3), pr_link_angular_impulse=(LINKS, 3), pr_body_impulse=(1, 3),
              pr_angular_impulse=(1, 3), pr_load=(1, 6))
@@ -67,9 +67,8 @@ def _poison(state):
 
 
 def test_kept_columns_follow_the_snapshot_layout():
-    from neuron_sim.coupling.pbd_rigid import pbd_rigid_resident as resident
-
-    columns, solved = resident._kept_columns(WIDTH)
+    # the record layout lives on the host (pbd_rigid_step), so diverged() reads it without the toolchain
+    columns, solved = pbd_rigid_step._kept_columns(WIDTH)
     assert solved == SOLVED
     assert columns == (WEIGHT, WEIGHT + 5, ANCHOR, ANCHOR + 1, ANCHOR + 2, COMPLIANCE, MULTIPLIER, MULTIPLIER + 1,
                        MULTIPLIER + 2)
@@ -226,7 +225,9 @@ def test_build_resident_steps_a_held_row_as_a_disabled_one():
     assert any(step.kernel.segment == 'pbd_rigid_clear' for step in program.steps)
 
 
+@pytest.mark.simulator
 def test_cleared_outputs_are_those_the_next_step_does_not_read():
+    # _cleared belongs to the trainium program builder, a module of NKI kernels: it imports nki
     from neuron_sim.coupling.pbd_rigid import pbd_rigid_resident as resident
 
     names = ('pr_position', 'pr_velocity', 'pr_old', 'pr_distance_old_multiplier', 'pr_distance_old_valid',

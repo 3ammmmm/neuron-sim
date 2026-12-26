@@ -45,8 +45,9 @@ def _link():
 
 
 def _step(device, mass, inertia, options=()):
-    sim = ns.Sim(XML.format(mass=mass, inertia=inertia), NENV, device, options=list(options))
-    sim.attach(ns.coupling.Options(_link()))
+    # Options attach once: the drawn records and the link go in together
+    sim = ns.Sim(XML.format(mass=mass, inertia=inertia), NENV, device,
+                 options=[*options, ns.coupling.Options(_link())])
     speed = np.zeros((NENV, 6), np.float32)
     speed[:, 0] = .125 + np.arange(NENV) / 512
     speed[:, 5] = -.375
@@ -93,10 +94,7 @@ def test_trainium_refuses_body_records():
 def test_trainium_attach_refuses_randomize(first):
     randomize = ns.randomize.Options(friction=(-.1, .1))
     sim = ns.Sim(XML.format(mass=2, inertia=1), NENV, 'trainium')
+    coupling = ns.coupling.Options(_link())
+    # Options attach once, so the two go in one call, in either argument order
     with pytest.raises(UnsupportedSettingError, match='sph-rigid'):
-        if first == 'randomize':
-            sim.attach(randomize)
-            sim.attach(ns.coupling.Options(_link()))
-        else:
-            sim.attach(ns.coupling.Options(_link()))
-            sim.attach(randomize)
+        sim.attach(*((randomize, coupling) if first == 'randomize' else (coupling, randomize)))

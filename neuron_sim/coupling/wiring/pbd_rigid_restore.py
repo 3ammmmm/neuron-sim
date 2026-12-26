@@ -6,9 +6,10 @@
 start cold. The restored ledger becomes the link's committed history (``joint_pbd_old_*``), which the next
 step's exchange takes as its prior, and its ``claimed_slot`` is written to the link; environments in ``reset``
 keep no claim. The restored distance candidates are returned only: the step binds the distance port from the
-node state itself. ``reset`` is ``(nenv,)`` bools, an array or a list. ``previous`` must be a committed
-``pbd_step_state.StepState`` and ``history`` a ``History``; anything else (the bytes of ``pbd_restart``, the
-dict of another restart tool) is refused with ``ValueError``.
+node state itself. The current frame is the input the next step builds from the link's committed node state
+(it starts where the last step ended). ``reset`` is ``(nenv,)`` bools, an array or a list. ``previous`` must be
+a committed ``pbd_step_state.StepState`` and ``history`` a ``History``; anything else (the bytes of
+``pbd_restart``, the dict of another restart tool) is refused with ``ValueError``.
 """
 
 import numpy as np
@@ -67,9 +68,12 @@ def run(sim, previous=None, history=None, reset=None):
     reset = None if reset is None else np.asarray(reset)
     config = pbd_rigid_step._config(sim._model)
     key = pbd_rigid_step._key
+    from neuron_sim.pbd.core import step_pbd
+
+    # the current frame: the input the next step builds from the committed node state the link holds
     nodes = solver.read(*pbd_step_state.AXES)
-    current = pbd_step_state.StepState(config.topology, {name: np.ascontiguousarray(value)
-                                                         for name, value in nodes.items()})
+    current = step_pbd._frame_input(config.topology, {name: np.array(value, order='C')
+                                                     for name, value in nodes.items()})
     link = solver.read(*(key(name) for name in (*pbd_rigid_step._LINK, 'body_valid')))
     links = History(link_id=link[key('link_id')][0], generation=link[key('generation')],
                     node_id=link[key('link_nodes')][0], rigid_id=link[key('link_bodies')][0],

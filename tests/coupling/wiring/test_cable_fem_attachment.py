@@ -73,7 +73,9 @@ def test_cable_fem_attachment_hole_before_last_slot(monkeypatch):
     monkeypatch.setattr(wiring, 'ops', SimpleNamespace(run=run))
     monkeypatch.setattr(wiring, '_joined', SimpleNamespace(
         chain=_joined.chain, committed=lambda sim: snapshot, load=lambda sim, snapshot, force: loaded.append(force),
-        inverse_mass=lambda sim, snapshot: np.ones(node_id.shape, np.float32)))
+        inverse_mass=lambda sim, snapshot: np.ones(node_id.shape, np.float32),
+        # no environment diverged: the divergence helpers pass every row through
+        diverged=lambda sim: np.zeros(nenv, bool), stand_in=_joined.stand_in, keep=_joined.keep))
     wiring.entry(sim, 'reference', faces=np.array([[0, 1, 3]]), weights=np.array([.25, .25, .5], np.float32),
                  arc_length=np.array([.5], np.float32), stiffness=2., damping=.5)
     pos, rest = seen['args'][0], seen['args'][8]

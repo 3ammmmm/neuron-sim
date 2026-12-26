@@ -48,16 +48,17 @@ def _drawn_sim(heated):
     from tests.coupling.sph_rigid.test_sph_rigid_drawn_mass import XML
 
     _, data, local, owner = scene('reference', 3)
+    data.temperature[:] = temperatures(3, data.temperature.shape[1], 280)
+    terms = (ops.Use('sph_rigid_heat', **CONSTANTS),) if heated else ()
+    link = Options(Link('sph', 'rigid', config=CONFIG, initial=data, boundary_local=local, wall_body_id=owner),
+                   temperature=dict(body=temperatures(3, 2, 370)), terms=terms)
+    # Options attach once: the drawn centre of mass and the link go in together
     sim = ns.Sim(XML.format(mass=2, inertia=1), 3, 'reference',
-                 options=[ns.randomize.Options(com=(.02, .04), seed=3)])
+                 options=[ns.randomize.Options(com=(.02, .04), seed=3), link])
     speed = np.zeros((3, 6), np.float32)
     speed[:, 0] = .125 + np.arange(3) / 512
     speed[:, 5] = -.375
     sim.write(qvel=speed)
-    data.temperature[:] = temperatures(3, data.temperature.shape[1], 280)
-    terms = (ops.Use('sph_rigid_heat', **CONSTANTS),) if heated else ()
-    sim.attach(Options(Link('sph', 'rigid', config=CONFIG, initial=data, boundary_local=local, wall_body_id=owner),
-                       temperature=dict(body=temperatures(3, 2, 370)), terms=terms))
     return sim, local, owner
 
 

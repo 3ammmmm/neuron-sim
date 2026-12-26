@@ -49,11 +49,12 @@ def entry(sim, device, *, sph_capacity, mpm_conductivity, sph_conductivity, knot
 
 
 def live(valid, position, *fields):
-    """(env, particle) bool: the ``valid`` particles whose ``position`` (env, particle, 3) and every (env, particle)
-    field of ``fields`` are finite."""
+    """(env, particle) bool: the ``valid`` particles whose ``position`` (env, particle, 3) and every field of
+    ``fields`` (env, particle) or (env, particle, ...), such as a velocity, are finite in every component."""
     finite = np.asarray(valid, bool) & np.isfinite(position).all(axis=-1)
     for field in fields:
-        finite &= np.isfinite(field)
+        field = np.isfinite(field)
+        finite &= field.all(axis=tuple(range(finite.ndim, field.ndim)))
     return finite
 
 

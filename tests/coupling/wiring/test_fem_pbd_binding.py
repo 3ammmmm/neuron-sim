@@ -144,7 +144,9 @@ def test_diverged_row_is_not_tied(topic, field):
     node = int(CONSTANTS['particles'][0, 0]) if topic == 'pbd' else int(mesh.tets[0, 0])
     value = (pbd if topic == 'pbd' else fem)[field].copy()
     value[1, node] = np.nan
-    attach.write_state(sim, **attach.qualified(sim, topic, {field: value}))
+    # the pbd step extension declares its fields as pbd_<field>; the fem one by their plain names
+    declared = f'pbd_{field}' if topic == 'pbd' else field
+    attach.write_state(sim, **attach.qualified(sim, topic, {declared: value}))
     before = {name: sim.solver(name).read('position', 'velocity') for name in ('fem', 'pbd')}
     wiring.entry(sim, sim._model.opt, mesh.tets, 'reference', **CONSTANTS)
     tied = {'fem': (expected.fem_position, expected.fem_velocity),

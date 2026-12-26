@@ -16,6 +16,8 @@ from neuron_sim.rigid.integrators.integrate_euler import kernel as integrate_eul
 from neuron_sim.pbd.scheduling.pbd_frame_history import kernel as frame
 from neuron_sim.coupling.pbd_rigid.pbd_rigid_attachment import kernel as joint
 from neuron_sim.coupling.pbd_rigid.pbd_rigid_exchange import kernel as exchange
+# the layout of a kept link record is host knowledge: pbd_rigid_step.diverged reads it without the toolchain
+from neuron_sim.coupling.pbd_rigid.pbd_rigid_step import _kept_columns
 from neuron_sim.coupling.wiring import _finite
 from neuron_sim.runtime.resident_plan import Plan, Stage, Tensor
 from neuron_sim.primitives.prim_recip import emit_recip
@@ -449,18 +451,6 @@ def _cleared(outputs):
     (:data:`_HELD_LOADS`, which the hold leaf already zeroes), in the given order."""
     return tuple(name for name in outputs if name not in _KEPT and name not in _HELD_LOADS
                  and not name.startswith('pr_distance_old_'))
-
-
-def _kept_columns(width):
-    """``(columns, solved)`` of a kept link record (``pr_old``, packed by :func:`_snapshot`) of ``width`` nodes per
-    link: the real columns a kept link must hold finite (the node weights, the local anchor, the compliance and the
-    multiplier) and the column of its solved flag.
-
-    The record is identity (8), rigid_id (4), ``width`` times node_id (4) and weight (1), local_anchor (3),
-    compliance (1), solved (1) and multiplier (3). The identity words are exact small floats."""
-    base = 12 + 5 * width
-    weights = tuple(12 + 5 * slot + 4 for slot in range(width))
-    return (*weights, base, base + 1, base + 2, base + 3, base + 5, base + 6, base + 7), base + 4
 
 
 def _hold(tensors):

@@ -87,7 +87,8 @@ def test_a_diverged_pbd_row_keeps_both_sides_and_the_other_row_ties_on():
         sim = joined(*terms)
         value = sim.solver('pbd').read('position')['position'].copy()
         value[bad, 1] = np.nan
-        attach.write_state(sim, **attach.qualified(sim, 'pbd', {'position': value}))
+        # the pbd step extension declares its fields as pbd_<field>
+        attach.write_state(sim, **attach.qualified(sim, 'pbd', {'pbd_position': value}))
         return sim
 
     held, clean, plain = poisoned(ops.Use('pbd_fem_interface', **CONSTANTS)), \

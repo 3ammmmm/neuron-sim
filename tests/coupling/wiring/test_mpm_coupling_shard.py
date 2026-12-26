@@ -36,7 +36,10 @@ def test_recover_the_stepped_link():
     stepped = launcher.bind_batch(model, Data(3, np.float32), **target.solver('coupling').read(*names))
     assert (stepped.boundary_node != -1).any() or stepped.enabled.any()  # not a template as it stands
     current = _template(stepped)
-    origin = shard.Shard(before, *_labels(3).values())
+    # the Sim's step leaves contact_version naming the next interval; a completed exchange carries the version
+    # its contacts were consumed at, one lower
+    assert_array_equal(before.contact_version, before.particle_version + 1)
+    origin = shard.Shard(before.replace(contact_version=before.contact_version - 1), *_labels(3).values())
     commit = shard.Commit(origin, before.particle_version.copy(),
                           np.where(before.enabled, origin.source_id, -1).astype(np.int32))
     expected, = shard.migrate_coupling(model, (commit,), (shard.Shard(current, *_labels(3).values()),))

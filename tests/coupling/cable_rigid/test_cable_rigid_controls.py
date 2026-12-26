@@ -111,10 +111,11 @@ def _attached(**controls):
     mounts = tuple(cable_rigid_step.EndpointBinding(int(identity), 5, link + 1, tuple(data['anchor'][0, link]),
                                                     coordinate=float(data['coordinate'][0, link]))
                    for link, identity in enumerate(data['connection_id'][0]))
+    # a control given by the caller replaces the scene's own value of it
+    controls = {'link_stiffness': data['stiffness'] / 4, 'link_damping': data['damping'], **controls}
     sim = ns.Sim(XML, NENV, 'cpu')
     sim.attach(ns.coupling.Options(ns.coupling.Link(
-        'cable', 'rigid', target=target, bindings=MATERIALS, endpoints=mounts, link_stiffness=data['stiffness'] / 4,
-        link_damping=data['damping'], **controls)))
+        'cable', 'rigid', target=target, bindings=MATERIALS, endpoints=mounts, **controls)))
     sim.write(qpos=data['phase'], qvel=data['spin'])
     return sim
 

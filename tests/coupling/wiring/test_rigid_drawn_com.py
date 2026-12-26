@@ -172,7 +172,9 @@ def test_triple_bodies_take_the_record_mass_and_inertia():
 
 
 def test_triple_step_moves_the_cloth_with_the_record_mass():
-    """One step against the operator given the record masses; the model's mass gives another cloth motion."""
+    """One step against the operator given the record masses; the model's mass gives another body motion. (The
+    attachment spring-damper is explicit: in one step the cloth moves by the forces of the start of the step,
+    which no body mass changes; the bodies take those forces through their mass.)"""
     from neuron_sim import ops
     from neuron_sim.coupling.wiring import cloth_rigid_coupling
     from tests.coupling.wiring.test_sph_cable_body import fluid_density
@@ -197,4 +199,4 @@ def test_triple_step_moves_the_cloth_with_the_record_mass():
     recorded = expected(_record_mass(), np.asarray(sim._data.body_inertia, np.float32))
     assert_allclose(state['cloth_velocity'], recorded['node_vel'], rtol=1e-5, atol=1e-6)
     model = expected(*cloth_rigid_coupling.bodies(sim._model, np.dtype(np.float32)))
-    assert not np.allclose(model['node_vel'], recorded['node_vel'])
+    assert not np.allclose(model['body_velocity'], recorded['body_velocity'])

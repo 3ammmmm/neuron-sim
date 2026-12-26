@@ -2,12 +2,15 @@
 the diverged row as it is and puts no load on its body, the other environments step on, a write of a grid read
 from the link keeps the row, and Sim.reset recovers it. A body pose that is not finite holds the row the same way."""
 
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 from numpy.testing import assert_allclose
 from numpy.testing import assert_array_equal as equal
 
 from neuron_sim.runtime import step_extension
+from tests.coupling.cable_rigid.test_cable_rigid_controls import _attached
 from tests.coupling.cable_rigid.test_cable_rigid_step_fork import _scene
 
 BAD = 1
@@ -72,13 +75,24 @@ def test_write_refuses_a_nan_row_whose_environment_did_not_diverge():
     assert np.isfinite(handle.read('position')['position']).all()
 
 
+def _tied(device):
+    """``(scene, sim)``: a cable tied to rigid bodies. On the simulator the cable of ``_scene``. A cable body of
+    ``add_deformable`` runs on the simulator and on trainium only (docs/topics/cable.md), so on cpu the cable-rigid
+    link is attached directly (``ns.coupling.Link('cable', 'rigid', ...)``, which runs on the reference device);
+    ``scene.step`` is then ``sim.step``."""
+    if device == 'cpu':
+        sim = _attached()
+        return SimpleNamespace(step=sim.step), sim
+    return _scene(device)
+
+
 @pytest.mark.parametrize('device', ['cpu', pytest.param('simulator', marks=pytest.mark.simulator)])
 def test_body_pose_that_is_not_finite_holds_the_row(device):
     """A body velocity that is not finite in one environment does not stop the batch (the wrench merge refuses a
     non-finite body pose): the row keeps its cable grid and puts no load on its body, ``diverged()`` does not name
     it (it is the rigid state), the other environment steps as it would without it, and Sim.reset recovers it."""
-    scene, sim = _scene(device)
-    clean_scene, clean = _scene(device)
+    scene, sim = _tied(device)
+    clean_scene, clean = _tied(device)
     scene.step(2)
     clean_scene.step(2)
     speed = sim.read('qvel')['qvel']
