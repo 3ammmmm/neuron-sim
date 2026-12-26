@@ -102,6 +102,45 @@ def test_largest_fit_is_consistent():
 
 
 @pytest.mark.simulator
+def test_capsule_box_hand_fits_two_per_partition():
+    """The hand's capsule-box narrowphase ends its scratch lifetimes early enough for two environments per
+    partition (it peaked at 213,464 bytes before)."""
+    from neuron_sim.runtime import conv as _conv
+    from neuron_sim.runtime.fused import fused_step
+
+    model = loader.put_model(testing.model('arm')).cast(np.float32)
+    kernel = fused_step.build(model, G=2)
+    assert kernel.sbuf_peak <= 200_000
+    assert kernel.footprint['sbuf_bytes'] + kernel.footprint['identity_bytes'] <= _conv.CAPACITY
+
+
+@pytest.mark.simulator
+def test_unpacked_slots_retry_with_smaller_products():
+    """Boxstack with island Newton fits two per partition only after the packing retry: every temporary fits,
+    the first packing does not, and the matrix-vector scratch is held back on the next build."""
+    from neuron_sim.runtime import conv as _conv
+    from neuron_sim.runtime.fused import fused_step
+    from neuron_sim.solver.newton import hessian_matrix_engine
+
+    source = testing.model('boxstack')
+    source.opt.iterations, source.opt.ls_iterations = 2, 3
+    model = loader.put_model(source).cast(np.float32)
+    packings = []
+    allocate = hessian_matrix_engine.slot_allocation
+
+    def record(cx):
+        if isinstance(cx, fused_step._Step):
+            packings.append(cx.reserve)
+        return allocate(cx)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(hessian_matrix_engine, 'slot_allocation', record)
+        kernel = fused_step.build(model, G=2)
+    assert packings[0] == 0 and packings[-1] > 0
+    assert kernel.footprint['sbuf_bytes'] + kernel.footprint['identity_bytes'] <= _conv.CAPACITY
+
+
+@pytest.mark.simulator
 @pytest.mark.parametrize('limit', [0, -1, True, 2.0, None])
 def test_limit_must_be_positive_integer(limit):
     from neuron_sim.runtime.fused import fused_step

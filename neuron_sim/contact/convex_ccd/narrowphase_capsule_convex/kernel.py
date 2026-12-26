@@ -101,6 +101,7 @@ def _feature(work, center, half, length, box, bases):
                             work.choose(outside.cols(1), one, work.choose(outside.cols(2), work.fill(one, 2.), -1.)))
         best, param, face = (work.choose(wins, new, old) for new, old in
                              ((square, best), (work.fill(one, end), param), (index, face)))
+    work.keep(one, best, param, face, edge, edge_t, kind, corner)
     bb = work.mul(length, length)
     for dim in range(3):
         width = box.cols(dim)
@@ -127,6 +128,8 @@ def _feature(work, center, half, length, box, bases):
             bounded = work.clip(raw_edge, one)
             delta = work.add(work.sub(delta, work.mul(half, cap_t)), work.mul(bases[dim], work.mul(width, bounded)))
             square = work.dot(delta, delta)
+            work.keep(best, param, edge_t, edge, kind, corner, face, bb, one, aa, ab, usable, inv, inv_bb, inv_aa,
+                      square, initial, raw_edge, cap_t, bounded)
             wins = work.mul(usable, work.gt(work.op('offset', best, -1e-15), square))
             side = work.choose(work.gt(initial, one), work.fill(one, 2.), work.choose(work.op('lt', initial, -1.),
                                                                                      work.fill(one, 0.), one))
@@ -154,14 +157,17 @@ def _second(work, center, axis, half, box, param, face, edge, edge_t, kind, corn
     inv = work.recip(work.choose(nonzero, half, 1.))
     start = work.add(center, work.mul(param, half))
     limit = work.fill(param, 2.)
-    for side in (box, work.neg(box)):
+    sides = (box, work.neg(box))
+    for side in sides:
         bounds = work.mul(work.mul(work.sub(side, start), inv), work.neg(param))
         for dim in range(3):
             value = bounds.cols(dim)
             other_dim = work.sub(one, work.equal(face, work.fill(one, dim)))
             active = work.mul(nonzero.cols(dim), work.mul(work.gt(value, work.fill(one, 0.)), other_dim))
             limit = work.minimum(limit, work.choose(active, value, 2.))
+        work.keep(one, sign, relative, nonzero, inv, start, limit, sides[1])
     face_step = work.mul(work.neg(param), limit)
+    work.keep(one, sign, relative, nonzero, inv, face_step)
     span = work.choose(nonzero, work.mul(work.op('scale', box, 2.), work.abs(inv)), float('inf'))
     count = work.sum(relative)
     single = work.equal(count, one)
@@ -172,6 +178,7 @@ def _second(work, center, axis, half, box, param, face, edge, edge_t, kind, corn
     direction = work.choose(work.equal(single, along), one, -1.)
     limit = work.choose(along, work.coord(dim, span), work.minimum(work.coord(dim, span, 1), work.coord(dim, span, 2)))
     corner_step = work.mul(direction, work.minimum(work.sub(one, work.mul(direction, param)), limit))
+    work.keep(one, sign, relative, nonzero, inv, face_step, span, count, corner_step)
     left = work.gt(work.abs(work.coord(edge, axis, 1)), work.abs(work.coord(edge, axis, 2)))
     positive = work.choose(left, work.coord(edge, relative, 1), work.coord(edge, relative, 2))
     direction = work.choose(positive, one, -1.)
@@ -181,6 +188,7 @@ def _second(work, center, axis, half, box, param, face, edge, edge_t, kind, corn
     step = work.minimum(work.sub(one, work.mul(direction, param)),
                         work.choose(left, work.coord(edge, span, 1), work.coord(edge, span, 2)))
     edge_step = work.mul(direction, work.choose(work.gt(step, limit), limit, step))
+    work.keep(one, relative, face_step, count, corner_step, edge_step)
     is_face, is_edge = work.op('lt', kind, 0.), work.equal(kind, one)
     crossing = work.equal(work.sub(count, work.coord(edge, relative)), one)
     generate = work.choose(is_face, work.op('ge', face, 0.), work.choose(is_edge, crossing,
@@ -193,7 +201,10 @@ def _second(work, center, axis, half, box, param, face, edge, edge_t, kind, corn
 
 
 def _box(work, center, axis, radius, length, box, margin):
+    parent = work
+    work = _Work(parent.cx)
     bases = [work.join(*(work.fill(length, dim == index) for dim in range(3))) for index in range(3)]
+    work.keep(*bases)
     depth, outward = _exit(work, center, axis, length, box, bases)
     shift = work.choose(work.gt(depth, work.fill(depth, 0.)), work.add(depth, radius), 0.)
     offset = work.mul(shift, outward)
@@ -202,6 +213,7 @@ def _box(work, center, axis, radius, length, box, margin):
     second, generated = _second(work, center, axis, half, box, *feature)
     results = []
     for slot, param in enumerate((feature[0], work.add(feature[0], second))):
+        outer, work = work, _Work(work.cx)
         point = work.add(center, work.mul(param, half))
         delta = work.sub(work.clip(point, box), point)
         normal, distance = work.normalize(delta)
@@ -218,6 +230,11 @@ def _box(work, center, axis, radius, length, box, margin):
                        work.op('scale', offset, .5))
         dist = work.sub(work.sub(signed, radius), shift)
         results.append((work.choose(generated, dist, margin) if slot else dist, pos, normal))
+        work.keep(*results[-1])
+        outer.owned.extend(work.owned)
+        work = outer
+    work.keep(*(value for record in results for value in record))
+    parent.owned.extend(work.owned)
     return results
 
 
@@ -335,6 +352,7 @@ def _pairs(cx, pairs, box):
     rot, matrix = (poses('geom_xmat', index) for index in (1, 2))
     axis = work.join(*(rot.cols(3 * dim + 2) for dim in range(3)))
     axis, center = (work.own(_math.emit_mat_t_vec(cx, matrix, vector)) for vector in (axis, work.sub(cap, origin)))
+    work.keep(origin, matrix, axis, center)
     sizes = work.constant([pair[3] for pair in pairs])
     radius, length = sizes.cols(0), sizes.cols(1)
     empty = work.constant([[max(1., value) for value in pair[6]] for pair in pairs])
@@ -344,12 +362,14 @@ def _pairs(cx, pairs, box):
         results = emit_capsule_convex(cx, center, work.mul(axis, length), radius, pairs[0][5], empty)
         work.owned.extend(value for record in results for value in record)
     for slot, (distance, position, normal) in enumerate(results):
-        world = work.add(origin, work.mv(matrix, position))
-        frame = work.temp(len(pairs), 9)
-        _frame(cx, work.mv(matrix, normal), frame)
+        local = _Work(cx)
+        world = local.add(origin, local.mv(matrix, position))
+        frame = local.temp(len(pairs), 9)
+        _frame(cx, local.mv(matrix, normal), frame)
         indices = [pair[0].start + slot for pair in pairs]
         for name, value in (('cand_dist', distance), ('cand_pos', world), ('cand_frame', frame)):
             _conv.scatter_static(cx, cx.fields[name], indices, value)
+        local.keep()
     work.keep()
 
 

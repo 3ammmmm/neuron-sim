@@ -75,7 +75,9 @@ def _product(cx, matrix, vector, transpose):
         if rows:
             cx.issue('fill', result, result, 0.)
         return result
-    block = min(rows, max(1, (_conv.CAPACITY - cx.live) // (4 * cx.G * width)))
+    # ``reserve``: bytes a caller holds back so its slots still pack (``fused_step._build``).
+    room = _conv.CAPACITY - getattr(cx, 'reserve', 0) - cx.live
+    block = min(rows, max(1, room // (4 * cx.G * width)))
     products = cx.temp(block, width)
     for start in range(0, rows, block):
         count = min(block, rows - start)
