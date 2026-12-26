@@ -5,6 +5,7 @@ last bound with, and the batch steps on."""
 import numpy as np
 import pytest
 
+from neuron_sim.runtime import attach
 from tests.cable.test_solver_reset_fork import MOVING, _advance, attached
 
 pytestmark = pytest.mark.chip
@@ -42,7 +43,7 @@ def test_write_of_a_grid_read_from_a_diverged_row_keeps_that_row():
     ids = solver.committed('node_id')['node_id'][BAD]
     cable, slot = np.argwhere(ids >= 0)[0]
     restored[BAD, cable, slot, 1] = np.nan               # the commit of that row diverged
-    sim.write(**{field: restored})
+    attach.write_state(sim, **{field: restored})         # the commit is step-written state, not a sim.write input
     assert solver.diverged()[BAD]
 
     solver.write(target=solver.read())                   # the read holds the diverged row as it is

@@ -11,6 +11,7 @@ from math import prod
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
+from weakref import WeakKeyDictionary
 
 import numpy as np
 
@@ -25,6 +26,8 @@ _CORE = 0
 _DEVICE = Path('/dev/neuron0')
 _LAST_ALLOCATIONS = ContextVar('last_allocations', default=())
 _standalone_transfers = Recorder()
+# Host writes of each field, by the Recorder of the Sim they went through (``write``, ``writes``).
+_WRITES = WeakKeyDictionary()
 
 
 def topology():
@@ -375,11 +378,24 @@ def read(data, name, ids, recorder):
     return result
 
 
+def writes(recorder, name):
+    """How many host writes of field ``name`` went through ``recorder`` (``write``) so far.
+
+    A Sim keeps its recorder until its whole state is replaced (``Sim.restore``, ``Sim.set_state``, a full
+    ``Sim.reset``, a fork), which gives it a new one; so a host-held copy of resident rows is still the device
+    content while the recorder and this count of every field it covers are the same as when it was taken.
+    """
+    return _WRITES.get(recorder, {}).get(name, 0) if recorder is not None else 0
+
+
 def write(data, name, ids, values, recorder):
     from neuron_sim.sim import Sim
 
     if not values.size:
         return
+    if recorder is not None:
+        counts = _WRITES.setdefault(recorder, {})
+        counts[name] = counts.get(name, 0) + 1
     if data.shards:
         for shard, selected, local in _selections(data, ids):
             write(shard, name, local, values[selected], recorder)

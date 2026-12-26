@@ -128,6 +128,8 @@ class Cable:
 
     The bound frame is read back from the batch rows (``_bound``), not from the host-held target, so rows
     that ``Sim.clone``, ``Sim.set_state``, ``Sim.restore`` or ``ns.load`` replaced keep the grid they carry.
+    On trainium the host-held target of the resident frames is used instead while no row can have been
+    replaced since this owner bound it (``_held_target``), so binding a frame from it reads nothing back.
     """
 
     def __init__(self, sim, target, bindings, controls, frames=None):
@@ -136,6 +138,7 @@ class Cable:
         self._stored = step_extension.qualified_names(sim, 'cable')
         self._pending = self._commit()
         if frames is not None:
+            self._hold()
             return
         self._bindings = bindings
         self._controls = deepcopy(controls)
@@ -207,6 +210,33 @@ class Cable:
             return {name: values[self._field(name)] for name in names}
         data = self._sim._data
         return {name: getattr(data, self._field(name)) for name in names}
+
+    def _witness(self):
+        """What changes when a row of the bound frame may have changed on the device: the Sim's recorder (a new
+        one with each whole-state replacement and on a fork branch) and its count of host writes of each bound
+        field (``sim.write``, ``Sim.reset``, ``Sim.clone``)."""
+        from neuron_sim.runtime import device as _device
+
+        recorder = self._sim._recorder
+        return recorder, tuple(_device.writes(recorder, self._field(name)) for name in _BOUND)
+
+    def _hold(self):
+        """Note that the device rows of the bound frame are those bound from ``self._frames._target``."""
+        self._held = self._witness()
+
+    def _held_target(self):
+        """The host-held target of the resident frames while it is the bound frame of every row, else None."""
+        held = self.__dict__.get('_held')
+        if held is None or self._frames._target is None:
+            return None
+        recorder, counts = self._witness()
+        return self._frames._target if held[0] is recorder and held[1] == counts else None
+
+    def _last_target(self):
+        """The target every row was last bound with: the host-held one (``_held_target``), else decoded from the
+        batch rows (``_bound``, device reads)."""
+        held = self._held_target() if self._frames is not None else None
+        return held if held is not None else self._bound()
 
     def _bound(self, values=None, *, identities=False):
         """The target of the bound frame of every row, decoded from the batch (``_bound_target``): every field
@@ -310,7 +340,8 @@ class Cable:
         if self._frames is not None:
             self._require_advance()
             if target is None:
-                target = self._bound()
+                # The frame it was last bound with: read back only when a row may have been replaced since.
+                target = self._last_target()
             else:
                 # A row of the target that holds a NaN or an Inf on a live cable (the diverged row of a grid from
                 # read) is bound from the target it was last bound with, which is finite. The commit is read from
@@ -318,10 +349,10 @@ class Cable:
                 bad = schema.nonfinite_rows(target)
                 if bad.any():
                     schema.refuse_nonfinite_target(bad & ~schema.nonfinite_rows(self._snapshot(strict=False)))
-                    if self._frames._target is not None:
-                        target = schema.with_rows(target, self._frames._target, bad)
+                    target = schema.with_rows(target, self._last_target(), bad)
             self._sim.write(**{self._field(name): value
                                for name, value in self._frames.prepare(target, **controls).items()})
+            self._hold()
             self._pending = self._commit()
             return
         previous = self.read()
