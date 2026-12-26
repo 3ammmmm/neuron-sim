@@ -470,18 +470,28 @@ def test_solve(level, solver, tmp_path, monkeypatch):
 
 
 @pytest.mark.simulator
-def test_cg_empty_batch():
-    """The CG cone step on the simulator passes an empty batch (nenv=0) through as empty fields."""
+def test_cg_empty_batch(monkeypatch):
+    """The CG cone step on the simulator passes an empty batch (nenv=0) through as empty fields.
+
+    An empty batch needs no launch (``layout.batch_count(0) == 0``, as ``ops.registry`` and the device runner
+    treat it): no kernel runs in the simulator and the reference solve is not called either.
+    """
     from neuron_sim.runtime import conv as _conv
     from neuron_sim.runtime.layout_constraint import make_constraint_layout
-    from tests.support import kernel_contract_checks as _testing
+    from neuron_sim.solver.core.cone_step import reference as numpy_ref
+
+    def refuse(*args, **kwargs):
+        raise AssertionError('an empty batch reached a launch or the reference')
 
     mjm = _scene([3], solver='CG')
     model = loader.put_model(mjm)
     assert make_constraint_layout(model).nefc_max
     data = loader.put_data(mjm, [], model, np.float32)
     assert data.nenv == 0
-    with _testing.simulator_only():
-        result, _ = _conv.run_segment(model, data, BINDING.segment)
+    monkeypatch.setattr(_conv.Kernel, 'simulate_batch', refuse)
+    for name in ('run', 'cone_step'):
+        monkeypatch.setattr(numpy_ref, name, refuse)
+    result, info = _conv.run_segment(model, data, BINDING.segment)
+    assert info['steps'] == [] and info['instructions'] == {}
     for key in (*BINDING.reads, *BINDING.writes):
         assert getattr(result, key).shape == getattr(data, key).shape, key

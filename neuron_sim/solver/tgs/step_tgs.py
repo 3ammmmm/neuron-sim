@@ -28,7 +28,7 @@ def _resident(model, G=1):
     from neuron_sim.solver.tgs.tgs_resident_plan import build
 
     return build(model, G, load_steps=model.stat['tgs.load_steps'],
-                 **dict(model.stat['tgs.options']), **dict(model.stat['tgs.response']))
+                 **dict(model.stat['tgs.options']), **dict(model.stat['tgs.response']), free_velocity=True)
 
 
 def _unsupported(*args, **kwargs):

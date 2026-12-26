@@ -197,7 +197,7 @@ def _validate(model, extensions):
             raise ValueError('replacement acceleration requires applied and coupling loads')
         if item.phase == 'solve_integrate' and not plan.JOINT_OUTPUTS <= outputs:
             raise ValueError('missing solve_integrate outputs')
-        if binding.segment == plan.JOINT.segment and binding != plan.JOINT:
+        if binding.segment == plan.JOINT.segment and binding not in (plan.JOINT, plan.JOINT_STEP):
             raise ValueError('incomplete tgs_integrated_solve binding')
         if item.phase == 'post_assembly':
             targets = set(reads) & {'normal_velocity', 'restitution_target'}

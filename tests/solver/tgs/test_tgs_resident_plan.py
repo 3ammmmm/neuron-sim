@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from neuron_sim.primitives.support import reference as support
 from neuron_sim.solver.core.iterative_step_state import IterativeStepState
 from neuron_sim.solver.tgs.tgs_integrated_solve import reference as numpy_ref
 from tests.support.chip_probe import resources
@@ -100,10 +101,15 @@ def execute(request, monkeypatch, tmp_path_factory):
     return bind
 
 
-def verify(model, entry, result, substeps, iterations=1, **options):
+def verify(model, entry, result, substeps, iterations=1, free=None, **options):
+    """``free``: the free velocity increment of a plan built with ``free_velocity=True``, or None."""
     actual, stages = result
-    expected, end = numpy_ref.solve(model, entry, substeps, iterations, **options)
+    expected, end = numpy_ref.solve(model, entry, substeps, iterations, free=free, **options)
     args = IterativeStepState(model, entry).temporal(substeps, iterations, joints=True, **options)
+    if free is not None:
+        linear, angular = support.jac(model, entry, entry.xipos, np.arange(model.nbody))
+        args['angular'] += np.einsum('ebvi,ev->ebi', angular, free)
+        args['linear'] += np.einsum('ebvi,ev->ebi', linear, free)
     args.update(pair_ids=args['body'], motion=np.concatenate((args['linear'], args['angular']), axis=-1),
                 displacement=np.zeros_like(args['xpos']), closed=np.zeros_like(args['valid']))
     for name, value in stages[0].items():
@@ -180,6 +186,23 @@ def test_moving_contact(execute):
     second = assemble(model, first)
     final = verify(model, second, run(second), 2, restitution=.5)
     equal(final.time, data.time + .25)
+
+
+def test_free_velocity(execute):
+    """Built for a step (free_velocity=True), the entry adds the smooth kick timestep * qacc_smooth to the entry
+    twists; qacc stays the whole velocity difference of the frame."""
+    model, data = batch(FLOOR, 4)
+    data.qpos[:, 2] = [.2421875, .5, .234375, .75]
+    data.qvel[:, 2] = -1
+    data.qvel[:, 3] = [.5, .75, 1, 1.25]
+    data.qacc_smooth[:] = [.5, -.25, -9.8125, .75, -.5, .25]
+    entry = assemble(model, data)
+    run, _ = execute(model, entry, substeps=2, restitution=.5, free_velocity=True)
+    free = np.float32(model.opt.timestep) * entry.qacc_smooth
+    result = verify(model, entry, run(entry), 2, free=free, restitution=.5)
+    flying = numpy_ref.run(model, entry, 2, restitution=.5)
+    assert np.abs(result.qvel - flying.qvel)[[1, 3]].min() > .01
+    check(result.qvel[[1, 3]], entry.qvel[[1, 3]] + free[[1, 3]], 'no contact: the free velocity')
 
 
 def test_joint_and_contact(execute):

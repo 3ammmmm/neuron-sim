@@ -686,7 +686,7 @@ def _ports(model, data, binding, frame=None, *, whole=False):
         array.flags.writeable = False
         arrays[name] = array
     for name in ports:
-        if binding == plan.JOINT and name in ('efc_type', 'efc_id'):
+        if binding in (plan.JOINT, plan.JOINT_STEP) and name in ('efc_type', 'efc_id'):
             from neuron_sim.runtime.layout_constraint import make_constraint_layout
 
             source = np.broadcast_to(getattr(make_constraint_layout(model), name), getattr(data, name).shape)

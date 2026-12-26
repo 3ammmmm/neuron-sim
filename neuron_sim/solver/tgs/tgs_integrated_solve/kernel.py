@@ -16,6 +16,7 @@ from neuron_sim.rigid.integrators.integrate_euler import kernel as integrate_eul
 from neuron_sim.solver.tgs import tgs_step_entry
 from neuron_sim.solver.tgs.tgs_contact_joint import kernel as mixed
 from neuron_sim.primitives.prim_recip import emit_recip
+from neuron_sim.primitives.support.static import body_dof_mask
 from neuron_sim.rigid.integrators.integrate_euler.static import integration_tables
 from neuron_sim.solver.core.iterative_step_state import IterativeStepState, _records_declared
 from neuron_sim.solver.pgs import pgs_step_entry
@@ -121,6 +122,32 @@ def _generalized(cx, position, quat, spin, linear, ipos=None):
     return qpos, qvel
 
 
+def _free_twist(cx, model, cdof, qacc_smooth, xipos, subtree_com):
+    """COM twists ``(linear, angular)``, each (nbody, 3), of the free velocity ``timestep * qacc_smooth``.
+
+    This is the smooth kick of ``reference.solve(free=...)``: the generalized increment through the body
+    Jacobians at the centres of mass. The increment of a body's ``cvel`` is the sum of ``cdof * free`` over
+    the dofs that move it (``body_dof_mask``); its linear part is then moved from the subtree centre of
+    mass of the body's root to ``xipos``, as ``IterativeStepState`` moves ``cvel``.
+    """
+    free = cx.binary('scale', qacc_smooth, float(np.float32(model.opt.timestep)))
+    scaled = _math._scale(cx, free, cdof)
+    twist = cx.temp(model.nbody, 6)
+    cx.issue('fill', twist, twist, 0.)
+    mask = body_dof_mask(model)
+    for body in range(model.nbody):
+        target = twist.rows(body, 1)
+        for dof in np.flatnonzero(mask[body]):
+            cx.issue('add', target, target, scaled.rows(int(dof), 1))
+    root = _conv.gather_static(cx, subtree_com, model.body_rootid)
+    offset = cx.binary('sub', xipos, root)
+    angular = cx.binary('copy', twist.cols(0, 3))
+    turn = _math.emit_cross(cx, angular, offset)
+    linear = cx.binary('add', twist.cols(3, 3), turn)
+    _math._release(cx, free, scaled, twist, root, offset, turn)
+    return linear, angular
+
+
 def _impulse(cx, fields, spin, linear):
     """Generalized impulse of the frame; with ``record_mass`` and ``record_inertia`` fields (per-environment body
     records) the bodies take those, otherwise the model's mass and inertia."""
@@ -178,6 +205,12 @@ def emit(cx, fields, substeps, iterations, nefc):
     duration = float(np.float32(step) / np.float32(substeps))
     if not np.isfinite(duration) or duration <= 0:
         raise ValueError('expected a positive finite substep')
+    if hasattr(fields, 'qacc_smooth'):
+        # the sweeps start from the free velocity: the entry twists plus the smooth kick of the frame
+        for name, kick in zip(('linear', 'angular'), _free_twist(cx, model, fields.cdof, fields.qacc_smooth,
+                                                                   fields.xpos, fields.subtree_com), strict=True):
+            cx.issue('add', getattr(fields, name), getattr(fields, name), kick)
+            cx.release(kick)
     start, end, position, quat, motion, *trace = tgs_step_entry.emit(cx, fields, duration, substeps, iterations, True)
     trace = mixed.ContactJointTrace(*trace)
     inverse = emit_recip(cx, fields.timestep, seed=lambda ctx, tile: ctx.binary('recip_exact', tile), steps=0)
@@ -205,14 +238,27 @@ def emit(cx, fields, substeps, iterations, nefc):
     return outputs
 
 
-def build(m, G=1, *, substeps=1, iterations=1):
+def build(m, G=1, *, substeps=1, iterations=1, free_velocity=False):
+    """Build the frame for G environments per partition.
+
+    By default the entry velocities already hold the free velocity (the boundary of ``reference.solve``
+    with ``free=None``). ``free_velocity=True`` is the form of a simulation step, which reaches this
+    segment right after the smooth acceleration: the kernel also reads ``qacc_smooth`` and starts the
+    sweeps from the entry twists plus the kick ``timestep * qacc_smooth`` through the COM Jacobians, as
+    ``reference.solve(free=timestep * qacc_smooth)`` does.
+    """
     if any(type(count) is not int or count < 1 for count in (substeps, iterations)):
         raise ValueError('expected positive integer substeps and iterations')
+    if type(free_velocity) is not bool:
+        raise TypeError('free_velocity takes a boolean')
     model = m.cast(np.dtype(np.float32))
-    return model.cache((__name__, G, substeps, iterations), lambda: _build(model, G, substeps, iterations))
+    if not free_velocity:
+        return model.cache((__name__, G, substeps, iterations), lambda: _build(model, G, substeps, iterations))
+    return model.cache((__name__, G, substeps, iterations, 'free'),
+                       lambda: _build(model, G, substeps, iterations, free_velocity=True))
 
 
-def _build(model, groups, substeps, iterations):
+def _build(model, groups, substeps, iterations, free_velocity=False):
     joint_groups(model)
     layout = make_constraint_layout(model)
     limits = layout.efc_type == ConstraintType.LIMIT_JOINT
@@ -227,6 +273,8 @@ def _build(model, groups, substeps, iterations):
               (int(limits.sum()), mixed._JOINT), (1, {'timestep': 1, 'time': 1}),
               (model.nv, {'qvel': 1, 'cdof': 6}), (model.nbody, {'subtree_com': 3, 'ximat': 9}),
               (model.na, {'act': 1, 'act_dot': 1})]
+    if free_velocity and model.nv:
+        tables.append((model.nv, {'qacc_smooth': 1}))
     if contacts and layout.nefc_max and model.opt.cone == ConeType.PYRAMIDAL:
         tables.append((contacts, {'contact_friction': 5}))
     if _records_declared(model):
@@ -248,11 +296,13 @@ def _build(model, groups, substeps, iterations):
     def kernel(xpos, xquat, linear, angular, inv_mass, inv_inertia, body, anchor, frame, gap0, friction, valid,
                restitution, threshold, joint_body, local_anchor, local_axis, target, side, joint_valid, beta,
                max_impulse, timestep, time, qvel, cdof, subtree_com, ximat, act, act_dot, extra0=None, extra1=None,
-               extra2=None, extra3=None):
+               extra2=None, extra3=None, extra4=None):
+        # extra0 .. extra4: the optional inputs in the order of ``inputs`` (qacc_smooth, contact_friction,
+        # the three body records), those the build has
         args = (xpos, xquat, linear, angular, inv_mass, inv_inertia, body, anchor, frame, gap0, friction, valid,
                 restitution, threshold, joint_body, local_anchor, local_axis, target, side, joint_valid, beta,
                 max_impulse, timestep, time, qvel, cdof, subtree_com, ximat, act, act_dot, extra0, extra1, extra2,
-                extra3)
+                extra3, extra4)
         slots = [nl.ndarray(shape, types[index], buffer=nl.sbuf) for index, shape in enumerate(shapes)]
         for index in range(count):
             nisa.dma_copy(dst=slots[index], src=args[index])
@@ -265,5 +315,6 @@ def _build(model, groups, substeps, iterations):
         return tuple(results)
 
     dtypes = tuple(np.int32 if name in mixed._INTEGER else np.float32 for name in inputs)
-    return IntegratedKernel(BINDING.segment, BINDING.reads, BINDING.writes, groups, cx.instructions, cx.peak,
+    reads = (*BINDING.reads, 'qacc_smooth') if free_velocity else BINDING.reads
+    return IntegratedKernel(BINDING.segment, reads, BINDING.writes, groups, cx.instructions, cx.peak,
                             kernel, shapes[:len(inputs)], dtypes, tuple(inputs), names, model, substeps, iterations)
