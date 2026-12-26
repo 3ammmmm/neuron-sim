@@ -45,6 +45,7 @@ def test_diverged_row_is_not_tied(field):
     """A NaN on a tied node of environment 1 (cloth position or FEM velocity) neither stops the batch nor ties
     that row: both meshes of the row keep their velocities (the NaN stays where it was), and environments 0 and 2
     take the velocities the reference gives on the clean state."""
+    from neuron_sim.coupling.deformable import step_fem_cloth
     from neuron_sim.coupling.wiring import fem_cloth_coupling as wiring
 
     sim, snapshot = link_sim(3)
@@ -56,7 +57,10 @@ def test_diverged_row_is_not_tied(field):
     node = int(constants['cloth_nodes'][0, 0] if field == 'cloth_position' else constants['fem_nodes'][0, 0])
     value = clean[field].copy()
     value[1, node] = np.nan
-    sim.solver('coupling').write(**{field: value})
+    # A row diverges inside the step; the public load refuses to put a new non-finite value, so the NaN goes
+    # straight into the state, as a diverged step leaves it.
+    domain, _, key = field.partition('_')
+    sim._data = sim._data.replace(**{step_fem_cloth._ports(sim, domain).name(key): value})
     state = sim.solver('coupling').read(*names)
     corners = clean['cloth_position'][:, constants['cloth_nodes']]
     normal = np.cross(corners[:, :, 1] - corners[:, :, 0], corners[:, :, 2] - corners[:, :, 0])

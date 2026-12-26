@@ -122,8 +122,11 @@ def _run(execute, scene, edges, fault=None):
                 ports['active'] = ports['active'].copy()
                 ports['active'][:, :, -scene[2].nlink:] = 0
                 args = tuple(ports.values())
-        if fault == 'double' and leaf.segment == 'fem_rigid_add' and args[1].shape[2] == 1:
-            args = args[0], 2 * args[1]
+        if fault == 'double' and leaf.segment == 'coupled_acceleration':
+            # the rigid settlement applies the link load twice
+            ports = dict(zip(leaf.input_names, args, strict=True))
+            ports['qfrc_coupling'] = 2 * ports['qfrc_coupling']
+            args = tuple(ports.values())
         return execute(leaf, *args)
 
     with pytest.MonkeyPatch.context() as patch:
@@ -149,7 +152,7 @@ def test_partition(execute, edges, loaded):
 
 @pytest.mark.simulator
 @pytest.mark.compiled
-@pytest.mark.parametrize('fault,field', [('omit', 'impulse'), ('double', 'drive')])
+@pytest.mark.parametrize('fault,field', [('omit', 'impulse'), ('double', 'velocity')])
 def test_bad_settlement(execute, fault, field):
     edges = (0, 3, 7, 8)
     _run(execute, _scene(7, 'sim', False, edges), edges)

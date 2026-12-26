@@ -18,7 +18,10 @@ OPTIONS = ('moisture',)
 
 
 def run(model, inputs, mass, fixed, body_fixed, moisture, dt, constants, launch=None):
-    """(exchange outputs, committed cloth motion) for one step of the cloth-rigid link."""
+    """(exchange outputs, committed cloth fields) for one step of the cloth-rigid link.
+
+    The cloth fields are the committed motion and forces of ``ClothNodeStep`` and ``triangle_force``, the wet
+    membrane force of every face corner."""
     from neuron_sim.cloth.core.cloth_node_step.reference import ClothNodeStep
     from neuron_sim.coupling.cloth_rigid.cloth_rigid_exchange.reference import Exchange
 
@@ -40,6 +43,7 @@ def run(model, inputs, mass, fixed, body_fixed, moisture, dt, constants, launch=
     loads = {name: np.zeros_like(inputs['xpos']) for name in ('body_force', 'body_torque')}
     node_force = np.zeros_like(position)
     motion = {name: np.zeros_like(position) for name in ClothNodeStep._fields}
+    membrane = np.zeros((nenv, *inputs['faces'].shape[1:], 3), dtype)
     for env in range(nenv):
         row = slice(env, env + 1)
         faces = inputs['faces'][env].astype(np.int64)
@@ -62,7 +66,8 @@ def run(model, inputs, mass, fixed, body_fixed, moisture, dt, constants, launch=
         node_force[env] = attachment.node_force[0]
         loads['body_force'][env] = attachment.anchor_force[0]
         loads['body_torque'][env] = attachment.anchor_torque[0]
+        membrane[env] = result.wet.face_force[0]
         for name in ClothNodeStep._fields:
             motion[name][env] = getattr(result.cloth, name)[0]
     exchange = Exchange(active_id, **link, node_force=node_force, **loads)
-    return exchange, ClothNodeStep(**motion)
+    return exchange, dict(motion, triangle_force=membrane)
