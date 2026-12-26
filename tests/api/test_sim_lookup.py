@@ -11,6 +11,7 @@ from neuron_sim.errors import InvalidArgumentError, InvalidTypeError, OutOfRange
 from neuron_sim.sim import Sim, element_id
 
 IMU = """<mujoco model="imu">
+  <compiler angle="radian"/>
   <option timestep="0.005"/>
   <default><geom contype="0" conaffinity="0"/></default>
   <worldbody>
@@ -294,14 +295,13 @@ def test_last_run_is_per_sim():
 
 
 def test_last_run_counts_the_whole_call_when_terms_run_between_steps(monkeypatch):
-    from types import SimpleNamespace
-
     from neuron_sim.runtime import attach
 
     sim = _sim()
     calls = []
     monkeypatch.setattr(attach, "call", lambda sim, topic, name, stage, constants: calls.append(name))
-    sim._terms = (("test", "between", SimpleNamespace(mode="after"), None),)
+    # A real stage row: Sim.step also reads its reads and writes (to say which terms wrote when one fails).
+    sim._terms = (("test", "between", attach.Stage(mode="after"), None),)
     sim.step(3)
     assert calls == ["between"] * 3
     report = sim.last_run()
@@ -310,15 +310,13 @@ def test_last_run_counts_the_whole_call_when_terms_run_between_steps(monkeypatch
 
 
 def test_terms_run_each_step_without_substeps(monkeypatch):
-    from types import SimpleNamespace
-
     from neuron_sim.runtime import attach, plan
 
     sim = _sim()
     seen = []
     monkeypatch.setattr(attach, "call", lambda sim, topic, name, stage, constants: None)
     monkeypatch.setattr(sim, "_run_plan", lambda count: seen.append((count, plan.SUBSTEPS.get())))
-    sim._terms = (("test", "between", SimpleNamespace(mode="before"), None),)
+    sim._terms = (("test", "between", attach.Stage(mode="before"), None),)
     with ns.substeps(4):
         sim.step(2)
         assert plan.SUBSTEPS.get() == (4, False)      # the setting is back for the rest of the block

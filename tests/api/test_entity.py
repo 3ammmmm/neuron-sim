@@ -19,13 +19,14 @@ from neuron_sim.sim import Sim
 
 SCENE = """
 <mujoco>
+  <compiler angle="radian"/>
   <option timestep="0.005" integrator="implicitfast"/>
   <default><geom contype="0" conaffinity="0"/></default>
   <worldbody>
     <body name="cart" pos="0 0 1">
       <joint name="slider" type="slide" axis="1 0 0" range="-2 2" limited="true"/>
       <geom type="box" size="0.2 0.1 0.05" mass="1"/>
-      <body name="pole" pos="0.05 0 0.05" euler="0 0 30">
+      <body name="pole" pos="0.05 0 0.05" euler="0 0 0.5235987755982988">
         <joint name="hinge" type="hinge" axis="0 1 0"/>
         <geom type="capsule" fromto="0 0 0 0 0 0.6" size="0.03" mass="0.2"/>
       </body>
@@ -106,10 +107,13 @@ def _mujoco_state(qpos=QPOS, qvel=QVEL, xml=SCENE):
 
 
 def _object_velocity(model, data, body):
-    """``(angular, linear)`` world-frame velocity of a body origin, as MuJoCo computes it."""
+    """``(angular, linear)`` world-frame velocity of a body origin, as MuJoCo computes it.
+
+    ``mjOBJ_XBODY`` is the body frame (origin ``xpos``); ``mjOBJ_BODY`` would be the inertial frame at ``xipos``.
+    """
     result = np.zeros(6)
     body_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, body)
-    mujoco.mj_objectVelocity(model, data, mujoco.mjtObj.mjOBJ_BODY, body_id, result, 0)
+    mujoco.mj_objectVelocity(model, data, mujoco.mjtObj.mjOBJ_XBODY, body_id, result, 0)
     return result[:3], result[3:]
 
 

@@ -588,15 +588,34 @@ def _per_joint_kind(control: Any, joints: list[str], default: str) -> list[str]:
     return kinds
 
 
-def _retarget_actuator_sensors(spec: Any, deleted: dict[str, str], replacement: dict[str, str]) -> None:
+def _take_tuples(spec: Any) -> list[dict[str, Any]]:
+    """Copy the custom ``<tuple>`` elements of ``spec`` and remove them from it, in order.
+
+    MuJoCo deletes a whole tuple when an element it names is deleted, so a tuple that names an actuator
+    about to be replaced would be lost. Call this before deleting actuators and hand the copies to
+    :func:`_retarget_actuator_sensors`, which points them at the replacements and adds them back.
+    """
+    saved = []
+    for item in list(getattr(spec, "tuples", ())):
+        saved.append({"name": str(item.name or ""), "objtype": [int(kind) for kind in item.objtype],
+                      "objname": [str(name or "") for name in item.objname],
+                      "objprm": [float(value) for value in item.objprm], "info": str(item.info or "")})
+        spec.delete(item)
+    return saved
+
+
+def _retarget_actuator_sensors(spec: Any, deleted: dict[str, str], replacement: dict[str, str],
+                               tuples: list[dict[str, Any]] | None = None) -> None:
     """Point the sensors and custom tuples of ``spec`` that name a deleted actuator at its replacement.
 
-    Deleting an actuator from a specification leaves the sensors and ``<custom><tuple>`` entries that name
-    it in place, and the model then fails to compile. ``deleted`` maps each deleted actuator's name to its
-    target (a joint or a site); ``replacement`` maps a target to the name of the actuator added on it. A
-    sensor or tuple entry that names a deleted actuator moves to the new actuator on the same target. When
-    the file had several actuators on that target, which of them was meant cannot be kept, so this raises
-    instead, naming the sensor or tuple.
+    Deleting an actuator from a specification leaves the sensors that name it in place, and the model then
+    fails to compile; MuJoCo deletes the ``<custom><tuple>`` elements that name it. ``deleted`` maps each
+    deleted actuator's name to its target (a joint or a site); ``replacement`` maps a target to the name of
+    the actuator added on it. ``tuples`` are the tuples of ``spec`` as :func:`_take_tuples` copied them before
+    the actuators were deleted; they are added back in their order (``None``: the tuples still in ``spec``
+    are retargeted in place). A sensor or tuple entry that names a deleted actuator moves to the new actuator
+    on the same target. When the file had several actuators on that target, which of them was meant cannot
+    be kept, so this raises instead, naming the sensor or tuple.
 
     Raises
     ------
@@ -604,8 +623,6 @@ def _retarget_actuator_sensors(spec: Any, deleted: dict[str, str], replacement: 
         A sensor or tuple names a deleted actuator that shared its target with another deleted actuator,
         or whose target got no new actuator.
     """
-    if not deleted:
-        return
     actuator = int(_enum("mjtObj", "mjOBJ_ACTUATOR"))
     per_target: dict[str, list[str]] = {}
     for name, target in deleted.items():
@@ -633,16 +650,24 @@ def _retarget_actuator_sensors(spec: Any, deleted: dict[str, str], replacement: 
                 continue
             label = f"sensor {str(sensor.name)!r}" if sensor.name else "an unnamed sensor"
             setattr(sensor, name_field, new_name("sensor", label, "reads", name))
-    for item in getattr(spec, "tuples", ()):
-        entries = _tuple_entries(item)
-        if not any(kind == actuator and name in deleted for kind, name in entries):
-            continue
-        label = f"tuple {str(item.name)!r}" if item.name else "an unnamed tuple"
-        names = [str(name or "") for name in item.objname]
-        for index, (kind, name) in enumerate(entries):
-            if kind == actuator and name in deleted:
-                names[index] = new_name("tuple", label, "names", name)
-        item.objname = names
+    if tuples is None:
+        for item in getattr(spec, "tuples", ()):
+            entries = _tuple_entries(item)
+            if not any(kind == actuator and name in deleted for kind, name in entries):
+                continue
+            label = f"tuple {str(item.name)!r}" if item.name else "an unnamed tuple"
+            names = [str(name or "") for name in item.objname]
+            for index, (kind, name) in enumerate(entries):
+                if kind == actuator and name in deleted:
+                    names[index] = new_name("tuple", label, "names", name)
+            item.objname = names
+        return
+    for saved in tuples:
+        label = f"tuple {saved['name']!r}" if saved["name"] else "an unnamed tuple"
+        names = [new_name("tuple", label, "names", name) if kind == actuator and name in deleted else name
+                 for kind, name in zip(saved["objtype"], saved["objname"], strict=True)]
+        spec.add_tuple(name=saved["name"] or None, objtype=saved["objtype"], objname=names,
+                       objprm=saved["objprm"], info=saved["info"] or None)
 
 
 def _add_actuators(child: Any, *, kp: Any, kv: Any, control: Any, force_range: Any, joints: Any) -> None:
@@ -697,6 +722,7 @@ def _add_actuators(child: Any, *, kp: Any, kv: Any, control: Any, force_range: A
 
     on_joint = (_enum("mjtTrn", "mjTRN_JOINT"), _enum("mjtTrn", "mjTRN_JOINTINPARENT"))
     deleted: dict[str, str] = {}             # name of a removed file actuator -> its joint
+    tuples = _take_tuples(child)             # MuJoCo would delete a tuple that names a removed actuator
     for actuator in list(child.actuators):
         if actuator.trntype in on_joint and str(actuator.target) in names:
             if actuator.name:
@@ -734,7 +760,7 @@ def _add_actuators(child: Any, *, kp: Any, kv: Any, control: Any, force_range: A
                 actuator.forcerange = pair
                 actuator.forcelimited = limited
     # Sensors of the file that read a removed actuator now read the new actuator on the same joint.
-    _retarget_actuator_sensors(child, deleted, replacement)
+    _retarget_actuator_sensors(child, deleted, replacement, tuples)
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -1933,12 +1959,15 @@ class Scene:
                         "take (cameras without a resolution take it)")
 
     def _compile(self) -> Any:
-        """Compile the specification; keyframes of the source are dropped when added entities resize the state.
+        """Compile the specification; keyframes of the source are dropped only when they keep it from compiling.
 
-        When the first compile fails and entities were added to a source with keyframes, a copy without
-        keyframes is compiled first. Only when that copy compiles are the keyframes deleted from the scene's
-        specification (with a warning); otherwise the failure had another cause, the keyframes stay, and the
-        ``SceneError`` carries MuJoCo's message for the copy without keyframes.
+        MuJoCo 4.1 pads a keyframe shorter than the state with the default values of the rest (``qpos0`` for
+        the added bodies), so a source keyframe usually survives added entities. When the first compile fails
+        and entities were added to a source with keyframes, the specification is compiled once more without
+        its keyframes. Only when that compiles do the keyframes stay deleted (with a warning); otherwise the
+        failure had another cause, the keyframes are put back, and the ``SceneError`` carries MuJoCo's message
+        for the specification without keyframes. (The probe is not a ``spec.copy()``: MuJoCo leaves out of a
+        copy the sensors whose object it cannot find, so a copy can compile where the scene does not.)
         """
         try:
             return self._spec.compile()
@@ -1947,21 +1976,23 @@ class Scene:
             if not (self._resized and keys):
                 raise _fail(f"MuJoCo could not compile the scene: {error}") from None
             first = error
-        probe = self._spec.copy()
-        for key in list(probe.keys):
-            probe.delete(key)
-        try:
-            probe.compile()
-        except ValueError as error:
-            raise _fail(f"MuJoCo could not compile the scene: {error}") from None
+        fields = ("time", "qpos", "qvel", "act", "mpos", "mquat", "ctrl", "plastic")
+        saved = []
         for key in keys:
+            values = {field: getattr(key, field) for field in fields if hasattr(key, field)}
+            values = {field: (float(value) if field == "time" else [float(item) for item in value])
+                      for field, value in values.items()}
+            saved.append((str(key.name or "") or None, str(key.info or "") or None, values))
             self._spec.delete(key)
+        try:
+            model = self._spec.compile()
+        except ValueError as error:
+            for name, info, values in saved:
+                self._spec.add_key(name=name, info=info, **values)
+            raise _fail(f"MuJoCo could not compile the scene: {error}") from None
         warnings.warn(f"the {len(keys)} keyframe(s) of the scene source were dropped: the added entities change "
                       f"the size of the state (MuJoCo said: {first})", stacklevel=3)
-        try:
-            return self._spec.compile()
-        except ValueError as error:
-            raise _fail(f"MuJoCo could not compile the scene: {error}") from None
+        return model
 
     def build(self, nenv: int = 1, device: str = "cpu", dtype: DTypeLike = np.float32, *,
               warmup: bool | None = None) -> Sim:

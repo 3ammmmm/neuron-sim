@@ -181,18 +181,29 @@ def _ro(values, *shape):
     return array
 
 
+def _single(value):
+    """``value`` rounded to float32, as a Python float.
+
+    The window sizes the candidate buffer, which the data of a model is allocated with, while the steps run
+    on ``model.cast(dtype)``: computed from float32-rounded sizes, the window is the same for a model and
+    every cast of it. From float64 sizes a sphere of radius 0.05 over cells of 0.05 m gets 3 cells and its
+    float32 cast 4 (float32(0.05) is a little above 0.05), and the float32 step overruns the buffer.
+    """
+    return float(np.float32(value))
+
+
 def hfield_window(model, hill, geom, pair):
     asset = model.geom_dataid[hill]
     if pair >= 0:
-        margin, gap = model.pair_margin[pair].item(), model.pair_gap[pair].item()
+        margin, gap = _single(model.pair_margin[pair]), _single(model.pair_gap[pair])
     else:
-        margin = model.geom_margin[hill].item() + model.geom_margin[geom].item()
-        gap = model.geom_gap[hill].item() + model.geom_gap[geom].item()
-    diameter = 2 * (model.geom_rbound[geom].item() + margin + gap)
+        margin = _single(model.geom_margin[hill]) + _single(model.geom_margin[geom])
+        gap = _single(model.geom_gap[hill]) + _single(model.geom_gap[geom])
+    diameter = 2 * (_single(model.geom_rbound[geom]) + margin + gap)
 
     def cells(samples, half):
         count = int(samples) - 1
-        return min(count, max(2, ceil(diameter / (2 * half.item() / count)) + 1))
+        return min(count, max(2, ceil(diameter / (2 * _single(half) / count)) + 1))
 
     half_x, half_y = model.hfield_size[asset, :2]
     return cells(model.hfield_nrow[asset], half_y), cells(model.hfield_ncol[asset], half_x)

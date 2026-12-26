@@ -139,9 +139,14 @@ def test_grid_reaches_one_cell_beyond_the_domain():
 def test_default_domain_surrounds_the_body():
     body = _body(domain=None, pos=(0.0, 0.0, 1.0))
     grid = build_mpm.grid_of([body])
-    low, high = body.geometry.points.min(axis=0), body.geometry.points.max(axis=0)
+    # The body's bounds are the volume its particles stand for: centres grown by half a particle spacing.
+    half = 0.5 * body.geometry.spacing
+    low, high = body.geometry.points.min(axis=0) - half, body.geometry.points.max(axis=0) + half
     margin = np.maximum(0.5 * (high - low), 4 * grid.spacing)
     assert_allclose(grid.lower, low - margin)
+    # With the default spacing (two particle spacings) no particle lies on a node: all sit a quarter cell off.
+    offset = ((body.geometry.points - grid.origin) / grid.spacing) % 1.0
+    assert_allclose(np.minimum(offset, 1.0 - offset), 0.25, atol=1e-9)
     assert np.all(grid.upper >= high + margin - 1e-12)
 
 
