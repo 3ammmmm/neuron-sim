@@ -393,7 +393,7 @@ rr_wait_idle() {
     fi
     while :; do
         read -r load _ </proc/loadavg
-        if awk -v load="$load" -v limit="$threshold" 'BEGIN { exit !(load + 0 < limit + 0) }'; then
+        if awk -v current="$load" -v limit="$threshold" 'BEGIN { exit !(current + 0 < limit + 0) }'; then
             break
         fi
         if ((waited >= max_s)); then
