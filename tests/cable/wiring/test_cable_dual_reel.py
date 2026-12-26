@@ -27,7 +27,7 @@ def reeled(count, fields, **options):
     sim = Sim(XML, count, 'sim')
     sim.attach(ns.cable.Options(target, cases.MATERIALS, controls, **options))
     solver = sim.solver('cable')
-    before = solver.read(*fields)
+    before = solver.read(*fields) if fields else {}             # read() with no name reads every field
     sim.step()
     return state, target, controls, before, solver
 
