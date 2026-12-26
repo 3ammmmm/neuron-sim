@@ -101,6 +101,7 @@ from neuron_sim.pbd.wiring import (pbd_anchor_budget, pbd_arc_transmission, pbd_
 from neuron_sim.runtime import attach, step_extension
 from neuron_sim.runtime.attach import Attachment, Stage
 from neuron_sim.runtime.layout import FieldSpec, field_shapes
+from neuron_sim.runtime.plan import Implementation
 
 __all__ = ['OPERATORS', 'Options', 'Plan', 'Solver']
 
@@ -1031,8 +1032,13 @@ class Options:
         if variant is not None:
             fields = tuple(name for name in (*_CARRIED.get(self.advance, ()), *_PRODUCED.get(self.advance, ()))
                            if name in carried)
-            item = replace(item, variant=self.advance, variant_step=variant,
-                           variant_inputs=MappingProxyType(dict(self.advance_inputs or {})), variant_fields=fields)
+            # The launcher hands a segment only its declared ports, so the advance reads and writes the fields its
+            # operator carries or produces through its own binding, with the step code under that binding.
+            keys = tuple(map(step_pbd._key, fields))
+            binding = replace(item.binding, reads=(*item.binding.reads, *keys), writes=(*item.binding.writes, *keys))
+            item = replace(item, binding=binding, variant=self.advance, variant_step=variant,
+                           variant_inputs=MappingProxyType(dict(self.advance_inputs or {})), variant_fields=fields,
+                           implementation=Implementation(binding, step_pbd.run, step_pbd.build))
         initial.update({step_pbd._key(name): value for name, value in carried.items()})
         role = 'reference' if sim._device == 'reference' else 'kernel'
         this = ops.own_module(step_pbd.__name__)

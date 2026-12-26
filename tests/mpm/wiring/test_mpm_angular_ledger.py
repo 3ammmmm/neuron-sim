@@ -7,6 +7,7 @@ from numpy.testing import assert_allclose, assert_array_equal
 import neuron_sim as ns
 from neuron_sim import ops
 from tests.mpm.wiring.test_mpm_domain_transfer import _wide_sim, _wide_values
+from tests.mpm.wiring.test_mpm_grid_recenter import GRID as RECENTER_GRID
 from tests.mpm.wiring.test_mpm_volume_projection import scene_sim
 
 REFERENCE = np.array([.25, .5, 0], np.float32)
@@ -54,8 +55,9 @@ def test_start_is_required():
 
 
 def test_moved_grid_refused():
-    sim = _wide_sim(27)
-    sim.attach(ns.mpm.Options(state=_wide_values(27), transfer='mpm_grid_recenter'))
+    # The recentred window needs four nodes on axis 1 for these particles, as in test_mpm_grid_recenter.
+    sim = _wide_sim(27, RECENTER_GRID)
+    sim.attach(ns.mpm.Options(state=_wide_values(27, RECENTER_GRID), transfer='mpm_grid_recenter'))
     start = _start(sim)
     sim.step()
     with pytest.raises(NotImplementedError, match='mpm_grid_recenter'):

@@ -10,8 +10,8 @@ environment is one above its largest ``particle_id``.
 The result replaces the frame for subsequent steps (whole batch), with the operator's new ids, the
 per-particle fields carried as history and the particle-to-grid ``grid_mass`` and ``grid_momentum``
 of the new particles. With ``temperature`` attached, ``mpm_thermal_remesh`` carries it from the
-merged sources to their survivor and from each parent to its children; the material curves are then
-required keywords.
+merged sources to their survivor and from each parent to its children (it is then not merge history, so
+merged particles may differ in temperature); the material curves are then required keywords.
 
 Returns ``{'resample': <mpm_joint_resample Result>, 'thermal': <mpm_thermal_remesh Result or None>}``.
 """
@@ -42,6 +42,10 @@ def run(sim, merge_slot, parent_slot, count, fraction, offset, knot_temperature=
         knot_temperature=knot_temperature, specific_heat=specific_heat,
         reference_temperature=reference_temperature, reference_enthalpy=reference_enthalpy))
     particle_fraction, names = species(current)
+    if curves is not None:
+        # mpm_thermal_remesh carries the temperature to every merge survivor and child, so it is not merge
+        # history: merged particles may differ in it (the operator requires equal history columns).
+        names = tuple(name for name in names if name != 'temperature')
     particles = _resample.pack(current, names)
     dtype = particles.particle_mass.dtype
     particle_id = current.fields['particle_id']
@@ -61,6 +65,11 @@ def run(sim, merge_slot, parent_slot, count, fraction, offset, knot_temperature=
     fields['grid_momentum'] = result.grid_momentum.reshape(nenv, -1, 3)
     thermal = None
     if curves is not None:
+        # Every live slot keeps its temperature until the carry below replaces the targets; retired slots get
+        # zero, as the operator gives the history of a retired slot.
+        before = current.fields['temperature']
+        valid = result.particles.particle_valid.reshape(nenv, -1, *(1,) * (before.ndim - 2))
+        fields['temperature'] = np.where(valid, before, 0).astype(before.dtype)
         ok = ops.reference('mpm_joint_resample', 'OK')
         merged = (merge_slot >= 0) & (result.merge_reason == ok)[..., None]
         merge_target = np.broadcast_to(result.merge_target[..., None], merge_slot.shape)

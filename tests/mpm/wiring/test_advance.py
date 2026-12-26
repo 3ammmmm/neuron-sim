@@ -98,7 +98,7 @@ def _plastic(compression, expansion):
     (_plastic(1.2, .8), 'mpm Options.force_terms: mpm_volume_plastic compression_limit: expected values in \\(0, 1\\]'),
     (_plastic(0., 1.1), 'mpm_volume_plastic compression_limit'),
     (_plastic(.9, np.nan), 'mpm Options.force_terms: mpm_volume_plastic expansion_limit: expected finite values >= 1'),
-    (_plastic(.9, np.array([[1.1, 1.1, .5], [1.1, 1.1, 1.1]])), 'mpm_volume_plastic expansion_limit: .*row 0'),
+    (_plastic(.9, np.array([[1.1, .5, 1.1], [1.1, 1.1, 1.1]])), 'mpm_volume_plastic expansion_limit: .*row 0'),
     (_plastic(.9, np.ones(5)), 'expansion_limit: expected a value broadcastable to'),
     (dict(velocity_terms=(ops.Use('mpm_viscous_stress', bulk_viscosity=-1.),)),
      'mpm Options.velocity_terms: mpm_viscous_stress bulk_viscosity: expected finite values >= 0'),

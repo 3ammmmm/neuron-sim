@@ -299,13 +299,19 @@ def test_restore_refuses_what_is_not_a_pbd_checkpoint(snapshot, match):
 
 
 def test_a_diverged_row_stays_in_its_row():
-    """A row whose nodes went to NaN before the save is restored as NaN; the other rows continue as saved."""
+    """A row whose nodes went to NaN before the save is restored as NaN; the other rows continue as saved.
+
+    The step never moves a fixed node (zero inverse mass), so a diverged row has NaN on its dynamic nodes only;
+    a committed state whose fixed node moved is refused by ``StepState.validate`` ("fixed node moved")."""
     inputs = scene()
     state = ports.commit(ports.bind(FRAME, **inputs), advance(FRAME, inputs))
-    state.data['position'][1] = np.nan
-    state.data['velocity'][1] = np.nan
+    dynamic = ~state.data['fixed'][1]
+    assert dynamic.any() and not dynamic.all()
+    state.data['position'][1, dynamic] = np.nan
+    state.data['velocity'][1, dynamic] = np.nan
     snapshot = save(state)
     bound = restore(snapshot, FRAME, **scene())
     for name in ('position', 'velocity'):
-        assert np.isnan(bound.data[name][1]).all()
+        assert np.isnan(bound.data[name][1, dynamic]).all()
+        assert_array_equal(bound.data[name][1, ~dynamic], state.data[name][1, ~dynamic])
         assert_array_equal(bound.data[name][[0, 2]], state.data[name][[0, 2]])

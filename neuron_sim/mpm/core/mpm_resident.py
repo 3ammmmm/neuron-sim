@@ -1,11 +1,11 @@
 """One fixed-topology PIC frame over already resident MPM extension fields."""
 
+from dataclasses import replace
+
 import numpy as np
 
 from neuron_sim.mpm.core import mpm_step_state
-from neuron_sim.mpm.core.mpm_step_entry import kernel as mpm_step_entry
 from neuron_sim.ops.operator import Operator
-from neuron_sim.runtime import device as _device, resident_plan as _resident_plan
 
 OPERATOR = Operator(
     name="mpm_resident",
@@ -20,7 +20,9 @@ OPERATOR = Operator(
     pattern="resident",
 )
 
-BINDING = mpm_step_entry.BINDING
+# The binding of ``mpm_step_entry.kernel`` (the same value), built here so a host that only compares bindings
+# never imports the kernel, the resident plan or their NKI toolchain.
+BINDING = replace(mpm_step_state.BINDING, segment='mpm_step_entry')
 
 
 def build(model):
@@ -30,6 +32,9 @@ def build(model):
     returns it); every value then carries its port's placement and the program launches once per 128 / P
     environments. With one partition per environment the program is today's.
     """
+    from neuron_sim.mpm.core.mpm_step_entry import kernel as mpm_step_entry
+    from neuron_sim.runtime import device as _device, resident_plan as _resident_plan
+
     layout = mpm_step_state.build(model, 1, np.float32)
     if layout.materials is not None:
         raise NotImplementedError('resident PIC does not support fiber ports')
@@ -53,4 +58,6 @@ def build(model):
 
 def bind(model, data):
     """Bind once; repeated run() calls rotate history and replace all scratch."""
+    from neuron_sim.runtime import resident_plan as _resident_plan
+
     return _resident_plan.Bound(build(model), data)

@@ -6,7 +6,7 @@ import pytest
 from neuron_sim import ops
 from tests.pbd.wiring.test_pbd_axial_creep import advanced, attached, compare, rows, start
 
-CONSTANTS = dict(direction=rows([[1, 0]]), region=np.array([0]), growth_rate=rows([[[.25, 0]]]), lower=rows([.5]),
+CONSTANTS = dict(direction=rows([[1, 0]]), region=np.array([0]), growth_rate=rows([[.25, 0]]), lower=rows([.5]),
                  upper=rows([2]), triangles=np.array([[0, 1, 2]]), constraint_valid=rows([True], bool),
                  iterations=2)
 CARRIED = dict(growth_material=rows([[[0, 0], [2, 0], [0, 1]]]), growth_effective_time=rows([.5]))

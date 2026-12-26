@@ -118,12 +118,17 @@ def test_attach_refuses_invalid_dt(value):
 
 
 def test_zero_dt_holds_environment_still():
+    """dt = 0 holds every particle of the environment. The vacant slot is no particle: the step resets the state
+    of every invalid slot to zero (``step_sph.reference.run``), whatever dt is."""
     sim = _cloud('reference')
     solver = sim.solver('sph')
     solver.write(dt=np.array([0., 1.], np.float32))
-    before = solver.read('pos', 'vel')
+    before = solver.read('pos', 'vel', 'valid')
     sim.step()
     after = solver.read('pos', 'vel')
-    assert_array_equal(after['pos'][0], before['pos'][0])
-    assert_array_equal(after['vel'][0], before['vel'][0])
-    assert not np.array_equal(after['pos'][1], before['pos'][1])
+    particles = before['valid'][0]
+    assert particles.any() and not particles.all()
+    assert_array_equal(after['pos'][0, particles], before['pos'][0, particles])
+    assert_array_equal(after['vel'][0, particles], before['vel'][0, particles])
+    assert not after['pos'][0, ~particles].any() and not after['vel'][0, ~particles].any()
+    assert not np.array_equal(after['pos'][1, particles], before['pos'][1, particles])

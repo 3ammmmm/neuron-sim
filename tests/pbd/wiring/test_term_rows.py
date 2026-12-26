@@ -162,7 +162,7 @@ def test_chamber_valves_hold_a_row_whose_shell_is_inverted():
         ops.reference('pbd_chamber_valves')(**start(plain.solver('pbd').read()), **chamber_valves.CONSTANTS,
                                             inventory=chamber_valves.CARRIED['chamber_inventory'],
                                             opening=chamber_valves.CARRIED['valve_opening'])
-    check_rows(held, clean, plain, ('position', 'velocity', 'chamber_inventory'), chamber_valves.CARRIED)
+    check_rows(held, clean, plain, ('position', 'velocity', *chamber_valves.CARRIED), chamber_valves.CARRIED)
 
 
 def test_volume_relaxation_holds_a_diverged_row():
