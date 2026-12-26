@@ -267,7 +267,8 @@ def _contact_rows(cx, model, efc, impulse, valid, friction, inverse_dt):
     rolling; k <= 6, missing components are zero), valid (ncontact, 1) the live slots, friction the raw
     ``contact_friction`` (ncontact, 5) and inverse_dt a (1, 1) tile. An elliptic or frictionless row takes the
     component directly; a pyramidal cone splits each (normal, tangent) pair over the two edges of that direction,
-    (normal / (dim - 1) +/- tangent / friction) / 2. Rows of slots that are not live are left as they are.
+    (share +/- tangent / friction) / 2 with the normal share |t_k| / mu_k + (normal - sum_j |t_j| / mu_j) / (dim - 1).
+    Rows of slots that are not live are left as they are.
     """
     layout = make_constraint_layout(model)
     dims = make_contact_layout(model).contact_dim
@@ -285,24 +286,38 @@ def _contact_rows(cx, model, efc, impulse, valid, friction, inverse_dt):
             for k, value in enumerate(components):
                 cx.issue('copy_if', efc.rows(address + k, 1), value, live)
         else:
-            normal = cx.binary('scale', components[0], 1. / (dim - 1))
+            # tangent / friction of each direction, and the slack of the normal force beyond their magnitudes
+            tangents, magnitudes = [], []
+            slack = cx.binary('copy', components[0])
             for k in range(dim - 1):
-                tangent = None
-                if k + 1 < len(components):
-                    coefficient = friction.rows(slot, 1).cols(k)
-                    enabled = cx.binary('greater', coefficient, zero)
-                    reciprocal = _recip_or(cx, coefficient, enabled)
-                    tangent = cx.binary('mul', components[k + 1], reciprocal)
-                    cx.release(enabled)
-                    cx.release(reciprocal)
+                if k + 1 >= len(components):
+                    tangents.append(None)
+                    magnitudes.append(None)
+                    continue
+                coefficient = friction.rows(slot, 1).cols(k)
+                enabled = cx.binary('greater', coefficient, zero)
+                reciprocal = _recip_or(cx, coefficient, enabled)
+                tangent = cx.binary('mul', components[k + 1], reciprocal)
+                cx.release(enabled)
+                cx.release(reciprocal)
+                magnitude = cx.binary('abs', tangent)
+                cx.issue('sub', slack, slack, magnitude)
+                tangents.append(tangent)
+                magnitudes.append(magnitude)
+            cx.issue('scale', slack, slack, 1. / (dim - 1))
+            for k in range(dim - 1):
+                tangent, magnitude = tangents[k], magnitudes[k]
+                share = cx.binary('copy', slack) if magnitude is None else cx.binary('add', magnitude, slack)
                 for side, op in enumerate(('add', 'sub')):
-                    edge = cx.binary('copy', normal) if tangent is None else cx.binary(op, normal, tangent)
+                    edge = cx.binary('copy', share) if tangent is None else cx.binary(op, share, tangent)
                     cx.issue('scale', edge, edge, .5)
                     cx.issue('copy_if', efc.rows(address + 2 * k + side, 1), edge, live)
                     cx.release(edge)
+                cx.release(share)
                 if tangent is not None:
                     cx.release(tangent)
-            cx.release(normal)
+                    cx.release(magnitude)
+            cx.release(slack)
         for value in components:
             cx.release(value)
     cx.release(zero)

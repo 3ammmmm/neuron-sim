@@ -9,6 +9,7 @@ from neuron_sim.solver.noslip import noslip_restart as restart
 from neuron_sim.solver.noslip.noslip_step.static import BINDING, STAGES
 from neuron_sim.rigid.integrators.integrate_euler import reference as integrate_euler
 from neuron_sim.solver.noslip.noslip_step import reference as noslip_step
+from neuron_sim.types import ConstraintType
 from tests.support import fixtures as testing
 
 
@@ -117,9 +118,12 @@ def test_owner_even_for_identical_ids(frame):
         restart.restore(model, data, {}, contact_env=[[1], [0], [-1]])
 
 
+# A wrong row kind is a nonzero one: an all-zero contact suffix is the blank key a Sim stores in its contact
+# slots (docs/topics/constraints.md), which a restore reads as the layout keys.
 @pytest.mark.parametrize('field,value', [('contact_cand', 2), ('contact_cand', -2), ('contact_cand', 1),
                                          ('contact_geom', [0, 2]), ('contact_dim', 4), ('efc_id', 1),
-                                         ('efc_type', 0), ('ncon', 0), ('cand_dist', 0)])
+                                         ('efc_type', int(ConstraintType.CONTACT_PYRAMIDAL)), ('ncon', 0),
+                                         ('cand_dist', 0)])
 def test_invalid_reference(frame, field, value):
     model, data = frame
     changed = getattr(data, field).copy()

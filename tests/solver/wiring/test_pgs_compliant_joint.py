@@ -1,10 +1,11 @@
 """pgs_compliant_joint as a row-family solve of method="pgs": connect and weld rows of two free boxes in body space."""
 
 import numpy as np
-from numpy.testing import assert_allclose
+from numpy.testing import assert_allclose, assert_array_equal
 
 from neuron_sim import ops
 from neuron_sim.solver.solver import Options
+from neuron_sim.types import ConstraintType
 from tests.solver.wiring.test_pgs_anisotropic import free_inputs, stepped
 
 BOXES = '''<body name="a" pos="0 0 1"><freejoint/><geom type="box" size=".1 .1 .1" mass="1"/></body>
@@ -12,6 +13,17 @@ BOXES = '''<body name="a" pos="0 0 1"><freejoint/><geom type="box" size=".1 .1 .
 JOINTS = '<equality><connect body1="a" body2="b" anchor=".25 0 0"/><weld body1="b"/></equality>'
 QPOS = np.array([[0, 0, 1, 1, 0, 0, 0, .5, 0, 1.05, 1, 0, 0, 0]])
 QVEL = np.array([[.5, 0, -.25, 0, .5, 0, 0, -.5, 0, .25, 0, 0]])
+# the three connect rows and six weld rows; the fixed layout reserves contact rows after them for the
+# box pair (inactive here: the boxes are apart)
+JOINT_ROWS = slice(0, 9)
+
+
+def joint_rows_active(data):
+    """Assert the nine equality rows are active and the reserved contact rows are not; return the former."""
+    active = data.efc_active
+    assert_array_equal(data.efc_type[:, JOINT_ROWS], ConstraintType.EQUALITY)
+    assert active[:, JOINT_ROWS].all() and not active[:, JOINT_ROWS.stop:].any()
+    return active[:, JOINT_ROWS]
 
 
 def body_rows(bodies=BOXES, extra=JOINTS, qpos=QPOS, qvel=QVEL):
@@ -33,13 +45,15 @@ def test_pgs_compliant_joint_rows():
     sim = stepped(Options(method='pgs', pgs_rows=('compliant_joint',)), BOXES, QPOS, QVEL, extra=JOINTS)
     state, args, jac, response = body_rows()
     data = state.data
-    active = data.efc_active
-    assert active.all() and active.shape[1] == 9
-    stiffness, damping, impedance = ops.reference('constraint_assemble', 'kbi')(state.model, data.efc_solref,
-                                                                                 data.efc_solimp, data.efc_pos_imp)
+    active = joint_rows_active(data)
+    rows = JOINT_ROWS
+    jac, response = jac[:, rows], response[:, rows]
+    stiffness, damping, impedance = ops.reference('constraint_assemble', 'kbi')(
+        state.model, data.efc_solref[:, rows], data.efc_solimp[:, rows], data.efc_pos_imp[:, rows])
     mass = 1 / np.einsum('erbi,erbi->er', jac, response)
-    result = ops.reference('pgs_compliant_joint')(args['cvel'], jac, response, data.efc_pos - data.efc_margin,
+    result = ops.reference('pgs_compliant_joint')(args['cvel'], jac, response,
+                                                  data.efc_pos[:, rows] - data.efc_margin[:, rows],
                                                   stiffness * impedance * mass, damping * mass, active, state.dt,
                                                   args['iterations'])
-    expected = np.einsum('erv,er->ev', data.efc_J, result.impulse) / state.dt
+    expected = np.einsum('erv,er->ev', data.efc_J[:, rows], result.impulse) / state.dt
     assert_allclose(sim.read('qfrc_constraint')['qfrc_constraint'], expected, rtol=1e-9, atol=1e-9)

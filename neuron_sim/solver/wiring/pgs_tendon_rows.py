@@ -14,6 +14,7 @@ from neuron_sim.solver.wiring import _pgs
 from neuron_sim.types import EqType
 
 FAMILIES = ('tendon_equality', 'tendon_limit')
+READS = ('ten_length', 'ten_J')
 NAME = "pgs_rows='tendon_rows'"
 
 

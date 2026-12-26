@@ -535,13 +535,18 @@ def test_diverged_record_environment_stays_in_its_row():
     (NaN inverse inertia, as on the device); the other environment steps as in a clean batch."""
     import neuron_sim as ns
     from neuron_sim.solver.core.iterative_step_state import IterativeStepState
+    from neuron_sim.runtime.layout_constraint import make_constraint_layout
     from neuron_sim.solver.solver import Options
 
     sim = Sim(RECORDED, 2, 'cpu', np.float64,
               options=(Options(method='pgs'), ns.rigid.Options(body_override=True)))
     sim.forward()
-    data = sim._data
-    model = sim._model.cast(data.dtype)
+    model = sim._model.cast(sim._data.dtype)
+    # the stored contact-slot keys are 0 (docs/topics/constraints.md); the step entry hands the solve the
+    # model's layout keys, and so does this direct call
+    layout = make_constraint_layout(model)
+    data = sim._data.replace(**{name: np.broadcast_to(getattr(layout, name), getattr(sim._data, name).shape).copy()
+                                for name in ('efc_type', 'efc_id')})
     assert data.efc_active.any()
     clean = pgs_solve.run(model, data)
     cinert = data.cinert.copy()

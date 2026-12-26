@@ -8,7 +8,7 @@ from neuron_sim.solver.tgs.tgs_contact_joint.reference import tgs_contact_joint
 from tests.solver.wiring.test_tgs_active_rows import QPOS, SETTINGS, XML, check_commit, committed, entry, stepped
 
 SPIN = XML.replace('mass="2"', 'mass="2" condim="6" friction="1 .5 .5"')
-QVEL = np.array([[0, 0, -1, 0, 0, 2]])
+QVEL = np.array([[0, 0, -1, 0, 0, 2]], np.float64)
 
 
 def test_tgs_rotational_friction_spin():

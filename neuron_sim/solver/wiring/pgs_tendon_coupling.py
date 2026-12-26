@@ -11,6 +11,7 @@ from neuron_sim import ops
 from neuron_sim.solver.wiring import _pgs
 
 FAMILIES = ('tendon_equality',)
+READS = ('ten_length', 'ten_J')
 
 
 def step(state, args, *, beta):
