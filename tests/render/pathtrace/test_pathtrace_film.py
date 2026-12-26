@@ -68,7 +68,8 @@ def test_resolve_divides_by_count_and_applies_exposure():
     actual = reference.resolve(total, 16, 2.0)
     assert actual.dtype == np.float32
     np.testing.assert_array_equal(actual, total * np.float32(0.125))
-    np.testing.assert_allclose(reference.resolve(total.astype(np.float64), 3, 1.0), total / 3.0, rtol=1e-12)
+    np.testing.assert_allclose(reference.resolve(total.astype(np.float64), 3, 1.0), total.astype(np.float64) / 3.0,
+                               rtol=1e-12)
     np.testing.assert_array_equal(reference.resolve(total, 4, 0.0), 0)
 
 

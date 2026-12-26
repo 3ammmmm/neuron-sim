@@ -500,7 +500,14 @@ def _face_range(m, mesh, count):
 
 
 def _corners(m, mesh, faces, vertices):
-    """Smooth unit normals (T, 3, 3) and texture coordinates (T, 3, 2) of the faces ``faces`` of ``mesh``."""
+    """Smooth unit normals (T, 3, 3) and texture coordinates (T, 3, 2) of the faces ``faces`` of ``mesh``.
+
+    A corner takes the model's vertex normal when it lies on the front side of the face (positive dot product
+    with the winding normal; any side on a degenerate face), else the face normal. MuJoCo writes the placeholder
+    (0, 0, 1) at a vertex whose faces all meet at a sharp angle (``smoothnormal="false"``, the default, drops every
+    face more than about 37 degrees off the mean), so the corners of a box or octahedron can carry a normal that
+    points behind the face.
+    """
     count = len(faces)
     face_normal = _normalize(np.cross(vertices[:, 1] - vertices[:, 0], vertices[:, 2] - vertices[:, 0]))
     normals = np.repeat(face_normal[:, None], 3, axis=1)
@@ -513,8 +520,12 @@ def _corners(m, mesh, faces, vertices):
         inside = (index >= 0) & (index < len(normal_table))
         smooth = np.asarray(normal_table, dtype=np.float64)[np.where(inside, index, 0)]
         length = np.linalg.norm(smooth, axis=-1, keepdims=True)
-        usable = inside[..., None] & (length > 0)
-        normals = np.where(usable, smooth / np.where(length > 0, length, 1), normals)
+        smooth = smooth / np.where(length > 0, length, 1)
+        # A degenerate face (zero winding normal) has no side to check: it keeps the vertex normals.
+        degenerate = ~np.any(face_normal, axis=-1)[:, None]
+        front = ((np.einsum('tki,ti->tk', smooth, face_normal) > 0) | degenerate)[..., None]
+        usable = inside[..., None] & (length > 0) & front
+        normals = np.where(usable, smooth, normals)
     uv = np.zeros((count, 3, 2))
     if _has_texcoord(m)[mesh] and count:
         index = np.asarray(m.mesh_facetexcoord)[faces].astype(np.int64) + int(m.mesh_texcoordadr[mesh])

@@ -158,7 +158,8 @@ def test_stale_restarts_the_history_of_the_given_rows():
 def test_clone_rows_copies_latest_and_history():
     frames = Frames(PathTrace(every=1, denoise=Denoise(temporal=True)))
     result = _result(history=True)
-    frames.store(result, 1)
+    frames.due()
+    frames.store(result, frames.count)
     frames.clone_rows(np.array([0]), np.array([2]))
     np.testing.assert_array_equal(frames.latest['linear'][2], result['linear'][0])
     np.testing.assert_array_equal(frames.latest['linear'][[0, 1]], result['linear'][[0, 1]])

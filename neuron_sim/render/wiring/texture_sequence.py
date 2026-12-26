@@ -68,11 +68,14 @@ def table(value, model, nenv=None):
     check_keys(value, _KEYS, ('frame_time', 'rgb', 'period'), 'sequence')
     try:
         frame_time = np.array(value['frame_time'], float)
+    except (TypeError, ValueError):
+        raise OptionsError("render Options.texture_tables: texture_tables for 'sequence': frame_time is a float "
+                           f"array, got {value['frame_time']!r}") from None
+    try:
         period = float(value['period'])
     except (TypeError, ValueError):
-        raise OptionsError("render Options.texture_tables: texture_tables for 'sequence': frame_time is a float array "
-                           "and period a "
-                           f"float, got {value['frame_time']!r} and {value['period']!r}") from None
+        raise OptionsError("render Options.texture_tables: texture_tables for 'sequence': period is a float, got "
+                           f"{value['period']!r}") from None
     rgb = _layer(value['rgb'], 'rgb')
     if frame_time.ndim != 1 or rgb.ndim != 4 or rgb.shape[0] != frame_time.size or rgb.shape[-1] != 3:
         raise OptionsError("render Options.texture_tables: texture_tables for 'sequence' need frame_time (F,) and rgb "

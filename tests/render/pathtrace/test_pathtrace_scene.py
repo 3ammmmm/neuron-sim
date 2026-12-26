@@ -879,7 +879,7 @@ def test_light_frames_world_lights_and_environment(dtype):
     position, axes = host.light_frames(scene, geom_xpos, geom_xmat, light_xpos, light_xdir)
     assert position.dtype == dtype and axes.dtype == dtype
     np.testing.assert_array_equal(lights.kind, [POINT, SPOT, SUN, POINT, SUN, SPHERE, RECT, BOX, ENVIRONMENT])
-    model = np.arange(3)
+    model = slice(0, 3)  # a slice, not an index array: axes[:, array, :, 2] would move the light axis first
     np.testing.assert_array_equal(position[:, model], light_xpos[:, :3])
     direction = light_xdir[:, :3] / np.linalg.norm(light_xdir[:, :3], axis=-1, keepdims=True)
     np.testing.assert_allclose(axes[:, model, :, 2], direction, rtol=1e-5)

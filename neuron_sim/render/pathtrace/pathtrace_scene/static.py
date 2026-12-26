@@ -894,10 +894,11 @@ class PathTrace:
             flags = np.asarray(value)
         except (TypeError, ValueError) as error:
             raise TypeError('pathtrace: geomgroup must be None or six group flags') from error
+        if flags.size == 0:
+            # An empty sequence (np.asarray gives it dtype float64) means no group filter, as None does.
+            return None
         if flags.dtype.kind not in 'biu':
             raise TypeError('pathtrace: geomgroup must be None or six group flags')
-        if flags.size == 0:
-            return None
         if flags.shape != (6,):
             raise ValueError(f'pathtrace: geomgroup must contain six group flags, got shape {flags.shape}')
         return tuple(bool(flag) for flag in flags)

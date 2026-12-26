@@ -556,7 +556,7 @@ def test_rejects_bad_inputs():
         ('ray_pnt', ray_pnt[:, :2], ValueError),
         ('ray_vec', ray_vec.astype(np.float16), TypeError),
         ('t_max', t_max[..., None], ValueError),
-        ('geom_xpos', geom_xpos[:, :1], ValueError),
+        ('geom_xpos', geom_xpos[..., :2], ValueError),  # the 'one' scene has a single geom: cut the xyz axis
         ('geom_xmat', geom_xmat[..., :2], ValueError),
     ]
     for name, value, error in cases:

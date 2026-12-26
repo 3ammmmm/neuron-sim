@@ -35,7 +35,8 @@ probability. A sample that cannot contribute (a spot outside its cone, a shading
 a rectangle or of a box face, a light at the shading point, a zero-density environment direction) has radiance 0
 and pdf 0. The shadow ray starts at the shading point moved off the surface by ``scene.epsilon`` toward the light;
 its length is the distance to the light point less twice that offset (never negative), ``MISS`` for directional
-lights, suns and the environment.
+lights, suns and the environment. For spheres, rectangles and boxes that distance is measured along the shadow ray
+from its origin to the light surface (for a ray that passes a sphere, to its closest approach).
 
 ``light_pdf`` gives the solid-angle pdf with which ``light_sample`` would have produced a point on an emissive
 geom that a ray hit: the multiple importance sampling weight of an emitter found by surface scattering.
@@ -365,8 +366,6 @@ def light_sample(scene, light_pos, light_axes, position, normal, u, valid):
     radius2 = table[_SIZE] * table[_SIZE]
     outside, cos_max, one_minus = _cone(r2, radius2)
     sphere_dir = to_world(uniform_cone(u[..., 1], u[..., 2], cos_max), toward)
-    b = dot(sphere_dir, d)
-    sphere_distance = b - np.sqrt(np.maximum(radius2 - (r2 - b * b), 0.))
     sphere_pdf, sphere_ok = _sphere_pdf(pmf, outside, one_minus)
 
     # Rectangles and boxes: a uniform point on the emitting surface.
@@ -397,7 +396,6 @@ def light_sample(scene, light_pos, light_axes, position, normal, u, valid):
     direction = np.where(kind[SUN][..., None], sun_dir, direction)
     direction = np.where(kind[ENVIRONMENT][..., None], env_dir, direction)
     distance = np.where(toward_light, r2 * inverse, 0.)
-    distance = np.where(kind[SPHERE], sphere_distance, distance)
     distance = np.where(surface, e2 * surface_inverse, distance)
     radiance = np.where(toward_light[..., None], point_radiance, color)
     radiance = np.where(kind[SUN][..., None], color * sun_unit[..., None], radiance)
@@ -415,6 +413,16 @@ def light_sample(scene, light_pos, light_axes, position, normal, u, valid):
 
     epsilon = scene.epsilon
     origin = offset_origin(x, normal, direction, dtype.type(epsilon))
+    # Area lights: the length to the light surface along the shadow ray from its own origin. Measured from the
+    # shading point it can overshoot the surface by much more than the 2 epsilon margin where the ray grazes a
+    # sphere or meets a plane at a low angle, and the light then blocks its own sample.
+    d_o = c - origin
+    b_o = dot(sphere_dir, d_o)
+    sphere_distance = b_o - np.sqrt(np.maximum(radius2 - (dot(d_o, d_o) - b_o * b_o), 0.))
+    with np.errstate(divide='ignore', invalid='ignore'):
+        plane_distance = dot(origin - point, surface_normal) / _safe(surface_ok, cos_l)
+    distance = np.where(kind[SPHERE], sphere_distance, distance)
+    distance = np.where(surface & surface_ok, plane_distance, distance)
     distance = np.where(distant, MISS, np.maximum(distance - 2. * epsilon, 0.))
     radiance = np.where(ok[..., None], radiance, 0.)
     pdf = np.where(ok, pdf, 0.)

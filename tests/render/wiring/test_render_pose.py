@@ -11,7 +11,7 @@ XML = """<mujoco><option timestep="0.01" gravity="0 0 0"/><worldbody>
   <camera name="overview" pos="0 -3 1.5" xyaxes="1 0 0 0 .45 .9" resolution="8 6"/>
   <body name="box" pos="0 0 .5"><freejoint/><geom name="crate" type="box" size=".1 .2 .1"/></body>
   <body name="ball" pos=".4 .1 .8" quat=".9 .1 .3 .2"><freejoint/><geom name="sphere" size=".1"/>
-    <camera name="mounted" pos=".2 0 0" quat=".7 .1 -.7 .1"/></body>
+    <camera name="mounted" pos=".2 0 0" quat=".7 .1 -.7 .1" resolution="8 6"/></body>
 </worldbody></mujoco>"""
 FIELDS = ('xpos', 'xmat', 'geom_xpos', 'geom_xmat', 'cam_xpos', 'cam_xmat')
 

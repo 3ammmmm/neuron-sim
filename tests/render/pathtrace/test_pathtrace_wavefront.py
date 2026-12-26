@@ -76,6 +76,7 @@ ASSETS = (f'<mesh name="blob" vertex="{numbers(BLOB_VERTEX)}" face="{numbers(BLO
 CAMERAS = f'''
   <body name="rig" pos="0 -7 2.5">
     <joint name="slide" type="slide" axis="1 0 0"/>
+    <inertial pos="0 0 0" mass="1" diaginertia=".01 .01 .01"/>
     <camera name="front" xyaxes="1 0 0 0 .35 1" fovy="50" resolution="{WIDTH} {HEIGHT}"/>
   </body>
   <camera name="top" pos=".3 -.2 8" xyaxes="1 0 0 0 1 0" fovy="60" resolution="{WIDTH} {HEIGHT}"/>
@@ -252,7 +253,7 @@ def test_camera_lane_rules():
     assert not alive[0, :5].any() and not alive[1, 7] and not alive[1, 9]
     assert set(rays) == set(CAMERA.writes)
     np.testing.assert_array_equal(rays['delta'], alive)
-    np.testing.assert_array_equal(rays['throughput'], np.where(alive[..., None], 1., 0.))
+    np.testing.assert_array_equal(rays['throughput'], np.where(alive[..., None], np.ones(3), 0.))
     assert not rays['radiance'].any() and not rays['pdf'].any()
     for name in ('origin', 'direction', 'forward'):
         assert not rays[name][~alive].any()
