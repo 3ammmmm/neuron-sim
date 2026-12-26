@@ -13,13 +13,22 @@ BINDING = Binding("mpm_grid_update", ("mass", "momentum", "force", "gravity", "d
 
 
 def emit(cx, mass_floor=0.0):
-    """The grid update on ``cx.fields``; a node whose mass is at most ``mass_floor`` (kg, a build constant rounded
-    to float32 as the reference rounds it) is empty: zero velocity (``static`` explains the floor)."""
+    """The grid update on ``cx.fields``. A node whose mass is at most ``mass_floor`` (kg, a build constant rounded
+    to float32 as the reference rounds it) takes no force: its velocity is ``momentum / mass + dt g`` (``static``
+    explains the floor). With a floor above 0 this zeroes those rows of ``cx.fields["force"]`` in place, before any
+    other temporary is live, so the SBUF slots and peak are those of the build without a floor."""
     mass, momentum, force, gravity, dt = (cx.fields[name] for name in BINDING.reads)
     velocity = cx.fields["velocity"]
-    floor = cx.binary("fill", mass, float(np.float32(mass_floor)))
-    active = cx.binary("greater", mass, floor)
-    cx.release(floor)
+    if mass_floor:
+        floor = cx.binary("fill", mass, float(np.float32(mass_floor)))
+        heavy = cx.binary("greater", mass, floor)
+        cx.release(floor)
+        for axis in range(3):
+            cx.issue("mul", force.cols(axis), force.cols(axis), heavy)
+        cx.release(heavy)
+    zero = cx.binary("fill", mass, 0.)
+    active = cx.binary("greater", mass, zero)
+    cx.release(zero)
     safe = cx.select(active, mass, 1.)
     inverse = emit_recip(cx, safe, seed=lambda ctx, value: ctx.binary("recip_exact", value), steps=0)
     cx.release(safe)

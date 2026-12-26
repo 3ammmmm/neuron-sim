@@ -6,9 +6,9 @@ particles of the step). :func:`solve` gives each phase its free velocity with ``
 the node's force of the step (stress, force terms and ``external_force``) is shared between the
 phases in proportion to their mass at the node, and every phase gets gravity, so the phases at a
 node receive the same acceleration and their mass-weighted mean is the single-field free velocity. A node whose
-total mass is at most the model's node mass floor (``mpm_grid_update.static.mass_floor``) is empty in every phase,
-as in the single-field update; a light phase at a heavier node is not, since its share of the force keeps its
-acceleration that of the node.
+total mass is at most the model's node mass floor (``mpm_grid_update.static.mass_floor``) takes no force in any
+phase, as in the single-field update (each phase keeps its momentum and gravity); a light phase at a heavier node
+keeps its share, since that share keeps its acceleration that of the node.
 :func:`mass_gradient` transfers each phase's particle mass with this step's ``weight_gradient``.
 """
 
@@ -45,6 +45,9 @@ def solve(step, mass, momentum):
     update = ops.reference('mpm_grid_update')
     total = step.force + step.frame.external_force
     whole = mass.sum(axis=-1)
+    light = (whole > 0) & (whole <= np.asarray(mass_floor(step.model), dtype=whole.dtype))
+    if light.any():
+        total = np.where(light[..., None], total.dtype.type(0), total)
     share = np.zeros_like(mass)
     np.divide(mass, whole[..., None], out=share, where=whole[..., None] > 0)
     velocity = np.zeros_like(momentum)
@@ -52,7 +55,6 @@ def solve(step, mass, momentum):
         velocity[..., phase, :] = update(np.ascontiguousarray(mass[..., phase]),
                                          np.ascontiguousarray(momentum[..., phase, :]),
                                          share[..., phase, None] * total, step.gravity, step.dt)
-    velocity[whole <= np.asarray(mass_floor(step.model), dtype=whole.dtype)] = 0
     return velocity
 
 

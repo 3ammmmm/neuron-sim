@@ -192,3 +192,8 @@ def test_tgs_kernel_fills_the_rows_that_sensors_and_reports_read():
                                err_msg='contact_report')
     np.testing.assert_allclose(actual, expected, rtol=1e-3, atol=1e-3 * weight)
     np.testing.assert_allclose(actual[-32:, 1].mean(), weight, rtol=0.05)
+
+
+def test_whole_solve_variants_refuse_sensors_that_read_the_row_forces():
+    with pytest.raises(UnsupportedSettingError, match='leave pgs_solve unset'):
+        Sim(TOUCH, 1, 'cpu', options=(Options(method='pgs', pgs_solve='island_step'),))

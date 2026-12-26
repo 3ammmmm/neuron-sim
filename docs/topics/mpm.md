@@ -119,11 +119,14 @@ not: the weight gradient stays about one over the grid spacing. Such a node is a
 The explicit step cannot hold it, and its velocity grows without bound. A body whose particles sit on grid nodes
 showed this: about 1e19 m/s within 50 steps.
 
-So the grid update treats a light node as empty: zero velocity, the same as a node with no mass. It does this on
-every device, in the NumPy reference and in the kernels.
+So the grid update gives a light node no force: its velocity is its momentum over its mass, the mean velocity of
+its particles, plus gravity. That stays bounded, and a body in free fall keeps falling at `g`. Zeroing the light
+node's velocity instead would drag every particle that reaches it: the same block then fell a third as far as it
+should in its first 0.1 s. Only a node with no mass is empty (zero velocity). This holds on every device, in the
+NumPy reference and in the kernels.
 
-- The floor is the numeric `mpm_mass_floor`, in kg. Nodes at or below it are empty. Without it only nodes with
-  no mass are empty.
+- The floor is the numeric `mpm_mass_floor`, in kg. Nodes at or below it take no force. Without it every node
+  with mass takes its force.
 - `scene.build` declares it as `(dt / h)^2 * max(V_p * M_p)`. Here `h` is the grid spacing, `V_p` a particle's
   volume and `M_p` its P-wave modulus: `lambda + 2 mu` for a solid, the bulk modulus for a liquid.
 - Where it comes from: one particle gives a node of mass `m` a stiffness of at most `V_p M / h^2`. The explicit
@@ -136,8 +139,8 @@ every device, in the NumPy reference and in the kernels.
 - A model made by hand (`ns.mpm.Options` with your own numerics) can declare `mpm_mass_floor` itself;
   `neuron_sim.mpm.core.mpm_grid_update.static.floor` gives the value. The floor is fixed when the model is built: it
   does not follow moduli or particle volumes written into the frame later.
-- The two-field grid solves (`mpm_multimaterial`, `mpm_phase_exchange`, `mpm_porosity_evolution`) empty every
-  phase at a node whose total mass is at or below the floor.
+- The two-field grid solves (`mpm_multimaterial`, `mpm_phase_exchange`, `mpm_porosity_evolution`) give no phase
+  force at a node whose total mass is at or below the floor; each phase keeps its momentum and gravity.
 
 ## Devices
 

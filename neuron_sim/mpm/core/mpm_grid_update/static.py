@@ -1,4 +1,4 @@
-"""Node mass floor of the MPM grid update: the mass below which a node counts as empty.
+"""Node mass floor of the MPM grid update: the mass at or below which a node takes no force.
 
 Host only: NumPy, no device toolchain.
 
@@ -20,12 +20,16 @@ edge of the 2 x 2 particles of a cell layer at once. As a fraction of the partic
 ``(c dt / h)**2``, the square of the particle's CFL number, with ``c = sqrt(M / rho)`` the P-wave speed: the floor
 is small when the step resolves the material's waves, and it never touches a node that carries a particle's
 share of mass in a stable step. ``M`` is ``lambda + 2 mu`` for a solid and the bulk modulus for a liquid, the
-largest of the scene's particles. A node at or below the floor is empty: zero velocity, as a node of zero mass.
+largest of the scene's particles. A node at or below the floor takes no force: its velocity is ``p / m + dt g``,
+the mass-weighted mean velocity of its particles plus gravity, so it stays bounded and a body in free fall keeps
+falling at ``g``. (Zeroing such a node's velocity instead drags every particle that reaches it by its weight: a
+block whose particles sat on grid nodes fell a third as far as it should in its first 0.1 s.) Only a node of zero
+mass is empty (zero velocity).
 
 Settings
 --------
 ``mpm_mass_floor`` (``model.stat`` or the model numeric of that name, in kg) is the floor of a model's MPM grid
-update, 0 without one: then only nodes of zero mass are empty. ``scene.build`` (``build_mpm.numerics``) declares it
+update, 0 without one: then every node with mass takes its force. ``scene.build`` (``build_mpm.numerics``) declares it
 from the scene's particles, timestep and grid spacing; a model made by hand may declare it too.
 """
 

@@ -1198,7 +1198,15 @@ def test_particles_on_grid_nodes_stay_bounded():
     offset = ((body.geometry.points - grid.origin) / grid.spacing) % 1.0
     assert np.isclose(np.minimum(offset, 1.0 - offset), 0.0).any()           # particles on nodes
     start = _positions(sim, built)[0]
-    sim.step(300)
+    # Free fall before the ground (0.05 m below): every particle keeps falling at g, the light nodes take no force
+    # but keep their momentum. Emptying them instead dragged the block to 0.0095 m of the 0.0125 m here.
+    steps, dt, g = 50, 1e-3, 9.81                                           # EULER, mujoco gravity
+    sim.step(steps)
+    fall = _positions(sim, built)[0] - start
+    speed = sim.solver("mpm").read("particle_velocity")["particle_velocity"][0]
+    assert_allclose(fall[:, 2], -g * dt ** 2 * steps * (steps + 1) / 2, rtol=0, atol=1e-4)   # symplectic Euler
+    assert_allclose(speed, np.broadcast_to([0.0, 0.0, -g * dt * steps], speed.shape), rtol=0, atol=1e-3)
+    sim.step(300 - steps)
     end = _positions(sim, built)[0]
     speed = sim.solver("mpm").read("particle_velocity")["particle_velocity"]
     assert np.isfinite(end).all() and np.abs(speed).max() < 5.0             # free fall from 0.1 m: 1.4 m/s
@@ -1239,8 +1247,9 @@ def test_wide_path_agrees_with_the_reference_on_the_simulator(resolution, domain
     # sums in the matrix engine's order, so the two paths agree to a tolerance, not bit for bit.
     # OVER_DOMAIN itself puts particles on grid nodes, where the trilinear weight gradient jumps: the wide kernel
     # and the reference round 50 of its 250 particles into different cells, two valid stencils with different
-    # forces, and part ways by about 1e-4 m in 20 steps. OVER_SHIFTED_DOMAIN keeps its grid with every particle
-    # a quarter cell off the nodes, as the default domain of scene.build does.
+    # forces, and part ways by about 1e-5 m in 20 steps (by 43 m without the node mass floor, which blows one of
+    # them up). OVER_SHIFTED_DOMAIN keeps its grid with every particle a quarter cell off the nodes, as the default
+    # domain of scene.build does.
     body = _jelly(resolution=resolution, domain=domain)
     sim, built, numerics = _scene([body], nenv=2, device="simulator")
     assert numerics["mpm_partitions"] == (128.0,)

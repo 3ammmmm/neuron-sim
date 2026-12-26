@@ -21,12 +21,12 @@ The grid
     outer particles a quarter cell inside it, never on a node: a particle on a node that moves outward by
     any amount enters a cell whose outer node gets a vanishing mass but the full weight gradient, and the
     stress on that node gives it an unbounded velocity (the step blows up on the first contact). A given
-    ``domain=`` can still put particles on nodes, so the grid update also counts a node at or below a mass floor
-    as empty (zero velocity): ``mpm_mass_floor``, which :func:`numerics` declares as ``(dt / h)**2 max(V_p M_p)``,
-    ``M`` the P-wave modulus (``lambda + 2 mu``, or the bulk modulus of a liquid); as a fraction of the particle
-    mass it is the square of the particle's CFL number ``c dt / h`` (``mpm_grid_update.static``). The domain
-    is rounded up to a whole number of cells, and the grid reaches one cell beyond it on every side, so
-    particles stopped at a wall never leave the grid.
+    ``domain=`` can still put particles on nodes, so the grid update gives a node at or below a mass floor no force
+    (its velocity is its momentum over its mass, plus gravity): ``mpm_mass_floor``, which :func:`numerics`
+    declares as ``(dt / h)**2 max(V_p M_p)``, ``M`` the P-wave modulus (``lambda + 2 mu``, or the bulk modulus of
+    a liquid); as a fraction of the particle mass it is the square of the particle's CFL number ``c dt / h``
+    (``mpm_grid_update.static``). The domain is rounded up to a whole number of cells, and the grid reaches one
+    cell beyond it on every side, so particles stopped at a wall never leave the grid.
 
 Boundaries
     The six faces of the domain are walls with Coulomb friction ``wall_friction`` (default 0.3). Every plane
@@ -171,7 +171,7 @@ _STREAM_STEP_LIMIT = 100_000_000         # exchange instructions one step with r
                                          # no chip timing backs it yet)
 _BRICK_ROWS = "mpm_brick_rows"           # mpm_wide_step.static.ROWS: node rows per brick of the bricked paths
 _REBUCKET = "mpm_rebucket"               # mpm_wide_step.static.REBUCKET: the step keeps the bucket order itself
-_MASS_FLOOR = "mpm_mass_floor"           # mpm_grid_update.static.MASS_FLOOR: nodes at or below it are empty
+_MASS_FLOOR = "mpm_mass_floor"           # mpm_grid_update.static.MASS_FLOOR: nodes at or below it take no force
 _HBM_BYTES = 12 * 1024 ** 3              # HBM of one NeuronCore (est.: 96 GiB per trn2 chip over 8 cores)
 _REFUSED_GEOMS = ("mesh", "hfield", "sdf")
 _WALLS = ("-x", "+x", "-y", "+y", "-z", "+z")

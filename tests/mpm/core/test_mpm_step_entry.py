@@ -333,8 +333,9 @@ def _same_bits(actual, expected, name):
 
 @pytest.mark.simulator
 @pytest.mark.parametrize('fiber', [False, True])
-def test_mass_floor_empties_light_nodes_as_the_reference_does(fiber):
-    """A model's ``mpm_mass_floor`` empties the nodes at or below it in the kernel exactly as in the reference."""
+def test_mass_floor_takes_the_force_off_light_nodes_as_the_reference_does(fiber):
+    """A model's ``mpm_mass_floor`` takes the force off the nodes at or below it (they keep momentum and gravity) in
+    the kernel exactly as in the reference."""
     from neuron_sim.runtime import conv as _conv
     from neuron_sim.mpm.core.mpm_fiber_step_entry import reference as fiber_step
     from neuron_sim.mpm.core.mpm_step_entry import reference as plain_step
@@ -350,11 +351,14 @@ def test_mass_floor_empties_light_nodes_as_the_reference_does(fiber):
     expected = step.run(model, data)
     light = (expected.grid_mass > 0) & (expected.grid_mass <= np.float32(floor))
     assert light.any() and (expected.grid_mass > np.float32(floor)).any()
-    assert_array_equal(expected.free_velocity[light], 0)
+    dt, gravity = np.float32(model.opt.timestep), np.asarray(model.opt.gravity, 'f')
+    coasting = mpm_grid_update(expected.grid_mass, expected.grid_momentum, np.zeros_like(expected.grid_momentum),
+                               gravity, dt)
+    assert_array_equal(expected.free_velocity[light], coasting[light])
     with simulator_only():
         actual, info = _conv.run_segment(model, data, 'mpm_step_entry')
     assert info['executed'] == 'simulator'
-    assert_array_equal(actual.free_velocity[light], 0)
+    np.testing.assert_allclose(actual.free_velocity[light], coasting[light], rtol=1e-6)   # reciprocal, then product
     _check(plan, actual, expected)
 
 
