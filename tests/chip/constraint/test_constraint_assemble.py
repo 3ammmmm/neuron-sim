@@ -600,7 +600,7 @@ def _resources():
     model = loader.put_model(scene).cast(np.float32)
     np.testing.assert_array_equal(make_contact_layout(model).pair_geom, PAIRS)
     leaf, = contact_assemble.build(model).steps
-    assert leaf.regions == ('broadphase', 'narrowphase_plane_sphere', '_contact_compact')
+    assert leaf.regions == ('broadphase', 'narrowphase_plane_sphere', 'contact_compact')
     with patch.dict(ENGINES, Unassigned='Unassigned'):
         probes = (Probe(leaf), Probe(constraint_assemble.build(model)))
     return scene, model, probes

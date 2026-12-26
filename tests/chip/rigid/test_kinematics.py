@@ -251,7 +251,7 @@ XML = '''<mujoco>
 </mujoco>'''
 STAGES = ('start', 'half_1', 'half_2', 'full_trial', 'next_start')
 PAIRS = np.array([[0, 1], [0, 2], [1, 2]])
-REGIONS = ['broadphase', 'narrowphase_plane_sphere', 'narrowphase_sphere_sphere', '_contact_compact']
+REGIONS = ['broadphase', 'narrowphase_plane_sphere', 'narrowphase_sphere_sphere', 'contact_compact']
 
 
 def inputs(data, stage):
