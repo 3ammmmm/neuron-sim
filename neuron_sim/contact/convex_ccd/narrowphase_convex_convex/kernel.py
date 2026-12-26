@@ -509,9 +509,12 @@ def _build(model, group, diagnostics=False, return_validity=False):
     validity = emit(cx, model, traces=traces if diagnostics else None)
     if validity:
         _contact_compact.emit_compact(cx, layout, make_contact_params(model), validity=validity)
-    bound = cx.slot_bytes
-    if bound > _conv.CAPACITY:
-        raise _conv.CapacityError(f'{bound} bytes/partition exceeds {_conv.CAPACITY}')
+    # The live peak, as the other contact kernels report it: Context.temp refuses a tile that would take the
+    # live working set past CAPACITY, and Kernel.compilation checks the compiler's own allocation. The sum of
+    # every declared slot (cx.slot_bytes, kept as sbuf_estimate) counts released tiles of other shapes that
+    # the compiler overlaps: at G=2 on the 24-vertex gripper it is 335,208 B where the compiler allocates
+    # 212,960 B.
+    bound = cx.peak
     shapes, types, ops = tuple(cx.shapes), tuple(cx.dtypes), tuple(cx.ops)
     inputs = len(reads)
     exported = validity if diagnostics or return_validity else ()
