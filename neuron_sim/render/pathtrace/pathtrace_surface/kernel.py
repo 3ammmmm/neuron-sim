@@ -96,7 +96,7 @@ class _Table(NamedTuple):
 
     ids     (nvisible,) float32 geom ids of the visible geoms, ascending: the one-hot columns.
     values  (K, nvisible) float32 constant rows.
-    rows    name -> (first row, row count) in ``values``; texture slot ``s`` is the row ``s_texture``.
+    rows    name -> (first row, row count) in ``values``; a texture slot's row is ``_slot_row(slot)``.
     slots   the texture slots in use, in ``_SLOTS`` order.
     size    float32 values in the packed texture row.
     """
@@ -118,15 +118,14 @@ def _layout(scene):
     return np.asarray(layout, np.float64).reshape(-1, 3), offset
 
 
+def _slot_row(slot):
+    """The ``_Table.rows`` name of a texture slot's ``(present, width, height, offset)`` row."""
+    return f'texture:{slot}'
+
+
 def _capacity_error(texture_bytes, detail):
     return conv.CapacityError(f'pathtrace_surface: the textures take {texture_bytes} bytes per lane and group and '
                               f'do not fit in SBUF ({detail}); use smaller texture images or the reference device')
-
-
-def _slot_row(slot):
-    """The constant row name of texture ``slot``: ``(present, width, height, offset)``, kept apart from the
-    material rows of the same name (``emission``, ``alpha``)."""
-    return f'{slot}_texture'
 
 
 def _table(scene, kind):
@@ -135,8 +134,6 @@ def _table(scene, kind):
     names, parts = [], []
 
     def add(name, values):
-        if any(name == known for known, _ in names):
-            raise ValueError(f'pathtrace_surface: constant row {name!r} added twice')
         values = np.asarray(values, np.float64).reshape(visible.size, -1)
         names.append((name, values.shape[1]))
         parts.append(values.T)
@@ -170,6 +167,7 @@ def _table(scene, kind):
             texid = np.asarray(getattr(scene, _SLOT_FIELD[slot])).astype(np.int64)[visible]
             present = (texid >= 0) & (texid < len(scene.textures))
             entry = np.where(present[:, None], layout[np.where(present, texid, 0)], 0.)
+            # Keyed apart from the value rows: 'emission' and 'alpha' name both a value row and a texture slot.
             add(_slot_row(slot), np.column_stack((present, entry)))
     rows, first = {}, 0
     for name, count in names:

@@ -81,8 +81,11 @@ def emit(cx):
 
 
 def _view(slots, ref):
-    """The rank-3 ``(128, G, cols)`` view of a one-row tile: the int32 address-arithmetic forms of
-    ``tensor_scalar``/``tensor_tensor`` on GpSimd take at most two free dimensions, and every tile here has one row."""
+    """The ``(128, G, cols)`` view of one row of a slot (every tile of this kernel has one row).
+
+    Rank 3, not 4: the int32 multiply and add by an immediate on GpSimd lower to the exact address-arithmetic
+    form, which takes at most two free dimensions.
+    """
     index, first, end, col, stop = ref
     if end - first != 1:
         raise ValueError(f'pathtrace_random: tiles have one row, got rows {first}:{end}')

@@ -340,7 +340,11 @@ class Residency:
             self._buffers[name] = _Buffer(parts, old.shape, old.dtype)
 
     def _run_trn(self, kernel, reads, writes, inputs, outputs, count, order):
-        model, sources, targets = executor._compiled(kernel)
+        executable = executor._compiled(kernel)
+        model, sources, targets = executable
+        # The program reports merged axes ((1024, 3) for a (128, 8, 1, 3) tile); buffers keep the kernel's shape,
+        # the one the simulator returns, so get() gives the Lanes layout on both devices.
+        declared = getattr(executable, 'output_shapes', {})
         for key, port in sources.items():
             if key.endswith('.must_alias_input'):
                 raise NotImplementedError(f'{kernel.segment}: a kernel with an in-place output cannot run in a '
@@ -355,7 +359,9 @@ class Residency:
         stores = {}
         for key, port in targets.items():
             info = model.output_tensors_info[key]
-            shape, dtype = tuple(info.shape), np.dtype(info.dtype)
+            shape, dtype = declared.get(key, tuple(info.shape)), np.dtype(info.dtype)
+            if prod(shape) * dtype.itemsize != info.size:
+                shape = tuple(info.shape)
             name = outputs.get(port)
             if name is None:
                 slot = (port, info.size, dtype)
