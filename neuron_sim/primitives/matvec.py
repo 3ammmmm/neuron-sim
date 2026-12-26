@@ -113,7 +113,12 @@ def emit_mp(cx, model, mass, vector):
 
 
 class Workspace(_conv.Context):
-    """Track simultaneous uses across all lifetimes of each reusable slot."""
+    """Track simultaneous uses across all lifetimes of each reusable slot.
+
+    ``reserve`` bytes/partition are kept out of the room that capacity-sized scratch (the matvec product
+    blocks) may take, so that the packed placement (``allocation``), which can exceed the live peak, still
+    fits.
+    """
 
     def __init__(self, group):
         super().__init__(group)
