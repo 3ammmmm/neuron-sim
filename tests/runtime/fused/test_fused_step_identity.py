@@ -24,15 +24,17 @@ class StandIn:
     """The parts of a step context ``_allocation`` reads; records each ``compact`` flag it is asked for.
 
     ``allocation`` returns ``slot_bytes`` unpacked when not asked to pack (the step only does that when the
-    slots fit), else ``packed`` bytes with one offset per slot.
+    slots fit), else ``packed`` bytes with one offset per slot. ``peak`` is the live working set; it defaults
+    to ``slot_bytes`` (no slot reused), which a real context never exceeds.
     """
 
-    def __init__(self, slot_bytes, tensor, packed=None):
+    def __init__(self, slot_bytes, tensor, packed=None, peak=None):
         self.instructions = dict.fromkeys(('Tensor', 'Vector', 'Scalar', 'GpSimd', 'DMA'), 0)
         self.instructions['Tensor'] = tensor
         self.instructions['Vector'] = 7
         self.slot_bytes = slot_bytes
         self.packed = slot_bytes if packed is None else packed
+        self.peak = slot_bytes if peak is None else peak
         self.calls = []
 
     def allocation(self, *, compact=False):
@@ -112,6 +114,25 @@ def test_packed_without_room_is_refused(spare):
     assert cx.calls == [True]
     assert str(caught.value) == (f'{packed + IDENTITY} bytes/partition, the nc_transpose identity included, '
                                  f'exceeds {_conv.CAPACITY}')
+
+
+@pytest.mark.simulator
+@pytest.mark.parametrize('tensor', [0, 1])
+def test_live_fit_with_packing_overflow_is_a_packing_error(tensor):
+    """Live tiles that fit beside the identity but a placement that does not: a PackingError with the excess."""
+    from neuron_sim.runtime import conv as _conv
+    from neuron_sim.runtime.fused import fused_step
+
+    identity = IDENTITY if tensor else 0
+    packed = _conv.CAPACITY - identity + 37
+    cx = StandIn(_conv.CAPACITY + 100, tensor=tensor, packed=packed, peak=_conv.CAPACITY - identity)
+    with pytest.raises(_conv.PackingError) as caught:
+        fused_step._allocation(cx)
+    assert caught.value.excess == 37
+    beyond = StandIn(_conv.CAPACITY + 100, tensor=tensor, packed=packed, peak=_conv.CAPACITY - identity + 1)
+    with pytest.raises(_conv.CapacityError) as plain:
+        fused_step._allocation(beyond)
+    assert not isinstance(plain.value, _conv.PackingError)
 
 
 @pytest.mark.simulator

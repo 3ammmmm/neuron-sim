@@ -60,6 +60,25 @@ def test_segments(case):
 
 
 @pytest.mark.simulator
+def test_islands():
+    """A Newton model that keeps islands on solves in the group as its plan does: island by island."""
+    from neuron_sim.runtime import conv as _conv
+    from neuron_sim.runtime.fused import fused_constraint_solve as fused
+
+    source = testing.model('boxstack', 0)
+    source.opt.solver = int(SolverType.NEWTON)
+    source.opt.iterations, source.opt.tolerance = 100, 1e-8
+    assert source.ntree > 1 and not source.opt.disableflags & DisableBit.ISLAND
+    frames = testing.staged(source, testing.states(source, 7, 12), 'mj_forward')
+    model = loader.put_model(source).cast(np.float32)
+    data = loader.put_data(source, frames, model, np.float32)
+    data = data.replace(**{field: np.zeros_like(getattr(data, field)) for field in fused.ASSEMBLY.writes})
+    rows, _ = _conv.run_segment(model, data, 'constraint_assemble')
+    expected, _ = _conv.run_segment(model, rows, 'newton_islands')
+    identical(vars(expected), vars(fused.build(model).simulate(data)))
+
+
+@pytest.mark.simulator
 def test_empty():
     from neuron_sim.runtime import conv as _conv
     from neuron_sim.runtime.fused import fused_constraint_solve as fused

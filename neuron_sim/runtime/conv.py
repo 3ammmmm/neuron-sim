@@ -37,6 +37,14 @@ class CapacityError(ValueError):
     pass
 
 
+class PackingError(CapacityError):
+    """The live working set fits, but packing the slots into SBUF exceeds it by ``excess`` bytes/partition."""
+
+    def __init__(self, message, excess):
+        super().__init__(message)
+        self.excess = int(excess)
+
+
 @dataclass(frozen=True)
 class Tile:
     slot: int

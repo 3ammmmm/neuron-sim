@@ -167,10 +167,12 @@ def slot_allocation(cx):
     identity = IDENTITY_BYTES if cx.instructions['Tensor'] else 0
     size, offsets = cx.allocation(compact=cx.slot_bytes + identity > _conv.CAPACITY)
     if size + identity > _conv.CAPACITY:
-        if identity:
-            raise _conv.CapacityError(f'{size + identity} bytes/partition, the nc_transpose identity '
-                                      f'included, exceeds {_conv.CAPACITY}')
-        raise _conv.CapacityError(f'{size} bytes/partition exceeds {_conv.CAPACITY}')
+        message = (f'{size + identity} bytes/partition, the nc_transpose identity included, exceeds {_conv.CAPACITY}'
+                   if identity else f'{size} bytes/partition exceeds {_conv.CAPACITY}')
+        if cx.peak + identity <= _conv.CAPACITY:
+            # The live tiles fit at every point; only their placement does not.
+            raise _conv.PackingError(message, size + identity - _conv.CAPACITY)
+        raise _conv.CapacityError(message)
     return size, offsets, identity
 
 
