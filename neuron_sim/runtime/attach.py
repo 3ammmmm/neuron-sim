@@ -716,7 +716,13 @@ def _source(sim, topic, source, constants):
             raise ValueError(f'missing constant {name!r}')
         return constants[name]
     if kind == 'model':
-        return getattr(sim._model, name)
+        # in the dtype of the state, as the step stages read the model (launcher: model.cast(data.dtype)); the
+        # Sim's model holds its float arrays in its own dtype (float64 from the compiled model), so a topic's
+        # model arrays (the FEM mesh) would otherwise reach a term operator in another dtype than its state
+        model = sim._model
+        if sim._data is not None:
+            model = model.cast(sim._data.dtype)
+        return getattr(model, name)
     if kind == 'data':
         # as the step stores it: model (piece) geom ids on a model with decomposed meshes, as model tables need
         return sim._read(name)[name]

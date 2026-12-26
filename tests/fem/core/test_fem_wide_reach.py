@@ -218,14 +218,16 @@ def _wide_batch(monkeypatch, nenv=3):
 
     mesh, data = _scene('beam', nenv)
     base = Sim(XML, nenv, 'cpu')._model
-    wide, _ = step_fem._prepare(base, mesh, data, False, device='sim')
+    wide, prepared = step_fem._prepare(base, mesh, data, False, device='sim')
     assert layout.partitions(wide) == 128
     state_data = loader.make_data(base, nenv, np.float32)
     uploaded = _device.upload(base, state_data)
     specs = step_fem._wide_fields(state.FIELDS, 128)
     item = step_extension.carried('fem_reset_test', specs)
     monkeypatch.setattr(plan, 'declarations', lambda m: (item,))
-    initial = {spec.name: getattr(data, spec.name) for spec in specs}
+    # the initial fields as _prepare gives them to the attach (env_id as the int32 the declared field holds;
+    # FemData takes env_id of any integer dtype)
+    initial = {spec.name: prepared[spec.name] for spec in specs}
     batch = launcher.bind_batch(wide, uploaded, **initial)
     return batch, initial, specs
 
