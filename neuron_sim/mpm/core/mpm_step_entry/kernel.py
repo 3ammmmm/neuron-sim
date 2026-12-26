@@ -419,6 +419,24 @@ def _execute(slots, ops, sources, results):
             elastic.execute_ops(slots, (instruction,))
 
 
+def _segments(ops):
+    """``ops`` cut at the rolled node loops: ``(looped, ops)`` pairs in program order. The trn2 compiler refuses a
+    runtime loop inside ``nl.no_reorder()``, so each straight run between loops is its own ordered region and each
+    loop runs between them, in order with both by the data it reads and writes."""
+    segments, run = [], []
+    for instruction in ops:
+        if instruction[0] == 'node_loop':
+            if run:
+                segments.append((False, tuple(run)))
+                run = []
+            segments.append((True, (instruction,)))
+        else:
+            run.append(instruction)
+    if run:
+        segments.append((False, tuple(run)))
+    return tuple(segments)
+
+
 def build(m, G=1, *, roll=None):
     """``roll``: run the node reductions as runtime loops; ``None`` rolls grids above ``ROLL_NODES`` nodes.
 
@@ -475,10 +493,15 @@ def _build(model, groups, roll=None):
         for port, source in passes:
             nisa.dma_copy(dst=results[port], src=sources[source])
         slots = [None] * len(shapes)
-        with nl.no_reorder():
-            _execute(slots, ops, sources, results)
+        for looped, chunk in segments:
+            if looped:
+                _execute(slots, chunk, sources, results)
+            else:
+                with nl.no_reorder():
+                    _execute(slots, chunk, sources, results)
         return tuple(results)
 
+    segments = _segments(ops)
     dtypes = tuple(np.float32 if layout[name][1] == np.float32 else np.int32 for name in inputs)
     result = _BatchKernel(BINDING.segment, reads, writes, groups, cx.instructions, cx.peak,
                           kernel, in_shapes, dtypes, inputs, outputs)

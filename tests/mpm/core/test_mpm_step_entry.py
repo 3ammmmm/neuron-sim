@@ -373,8 +373,9 @@ def test_rolled_nodes(fiber):
 @pytest.mark.compiled
 @pytest.mark.parametrize('fiber', [False, True])
 def test_compiled_rolled_nodes(fiber, monkeypatch, tmp_path_factory):
-    """The rolled node loops run inside ``nl.no_reorder()`` on tiles placed by address; the trn2 compiler must
-    take that program and give the bits of the unrolled one."""
+    """The rolled node loops run between the ``nl.no_reorder()`` regions (the trn2 compiler refuses a runtime loop
+    inside one) on tiles placed by address; the compiler must take that program and give the bits of the unrolled
+    one."""
     monkeypatch.setenv('NEURON_PLATFORM_TARGET_OVERRIDE', 'trn2')
     monkeypatch.setenv('NEURON_LOGICAL_NC_CONFIG', '1')
     from tests.support.compiled import compile_trn2

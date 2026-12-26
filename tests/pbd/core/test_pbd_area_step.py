@@ -3,6 +3,7 @@ compiler-simulated area steps of the kernel compared with the float32 reference.
 """
 
 import math
+import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -226,8 +227,10 @@ def _compiled(frame, tmp_path, monkeypatch):
     data = SimpleNamespace(nenv=nenv, **frame)
     data.timestep = np.full((nenv, 3), frame['timestep'], np.float32)
     batches = []
+    # One test may compile several frames into its tmp_path: each call takes its own folder.
+    run = Path(tempfile.mkdtemp(prefix='compiled-', dir=tmp_path))
     for index, args in enumerate(kernel.batches(data)):
-        folder = tmp_path / str(index)
+        folder = run / str(index)
         folder.mkdir()
         with _config.neuron_cc_flags('--internal-print-after=coloring_allocator_sb'):
             neff, outputs = tools['compile_trn2'](kernel.function, *args, artifacts_dir=str(folder),

@@ -440,6 +440,10 @@ def enable(sim, mesh, data, *, history=False):
     plan.build_plan(model)
     batch = step_extension.bind_batch(model, sim._data, **initial)
     sim._model, sim._data = model, batch
+    if sim._device != 'trn':
+        # The host reset table, as step_extension.enable keeps it: Sim.reset restores the FEM state of the
+        # selected environments to these initial arrays (on trainium bind_batch keeps the device reset table).
+        sim._step_initial = step_extension._host_initial((item,), initial)
 
 
 def set_acceleration(sim, acceleration):

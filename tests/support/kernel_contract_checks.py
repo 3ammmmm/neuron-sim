@@ -56,6 +56,7 @@ def simulator_only():
                   if unit.shape == "module" and unit.reference and not unit.kernel}
     witness = backend.simulate_kernel.__code__
     called = False
+    old = sys.getprofile()
 
     def observe(frame, event, arg):
         nonlocal called
@@ -63,8 +64,9 @@ def simulator_only():
             if frame.f_code.co_filename in numpy_ref:
                 raise AssertionError("simulator called the reference")
             called |= frame.f_code is witness
+        if old is not None:                 # a nested witness: the enclosing one sees the same calls
+            old(frame, event, arg)
 
-    old = sys.getprofile()
     sys.setprofile(observe)
     try:
         yield
