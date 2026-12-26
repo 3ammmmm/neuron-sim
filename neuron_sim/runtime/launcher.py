@@ -1287,6 +1287,10 @@ def _device_steps(model, data, schedule):
         return steps, 'step', None
     except (CapacityError, NotImplementedError, NCCError) as error:
         reason = str(error)
+    from neuron_sim.runtime.fused import fused_smooth
+
+    if any(name in fused_smooth.SENSORS for name in groups[0]):
+        return schedule.steps, 'segments', reason + '; position and velocity sensors need the whole fused step'
     names = ['fused_smooth']
     if groups[1]:
         names.append('fused_collision')

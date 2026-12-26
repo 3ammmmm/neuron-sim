@@ -25,6 +25,10 @@ from neuron_sim.rigid.tendons.tendon import kernel as tendon
 from neuron_sim.rigid.tendons.tendon_bias import kernel as tendon_bias
 from neuron_sim.actuation.core.transmission import kernel as transmission
 from neuron_sim.rigid.core.velocity import kernel as velocity
+from neuron_sim.sensors.core.sensor_pos_frame import kernel as sensor_pos_frame
+from neuron_sim.sensors.core.sensor_pos_scalar import kernel as sensor_pos_scalar
+from neuron_sim.sensors.core.sensor_vel_frame import kernel as sensor_vel_frame
+from neuron_sim.sensors.core.sensor_vel_scalar import kernel as sensor_vel_scalar
 from neuron_sim.types import Binding, DisableBit
 
 OPERATOR = Operator(
@@ -48,6 +52,12 @@ BINDING = Binding('fused_smooth', ('qpos', 'mocap_pos', 'mocap_quat', 'qvel', 'c
                   tuple(dict.fromkeys(field for module in MODULES.values() for field in
                                       (tendon.KERNEL_WRITES if module is tendon else module.BINDING.writes))),
                   calls=tuple(MODULES))
+# Position and velocity sensor families the whole fused step evaluates inside its smooth phase. They read
+# only smooth-phase fields and write their own rows of sensordata, so they run where the plan puts them among
+# the smooth stages; the standalone fused_smooth launch leaves them to their own segments.
+SENSORS = {module.BINDING.segment: module for module in (
+    sensor_pos_scalar, sensor_pos_frame, sensor_vel_scalar, sensor_vel_frame,
+)}
 
 
 def segments(model):
@@ -76,7 +86,9 @@ def _coefficients(module, model):
     return {}
 
 
-def _view_shape(module, name, shape):
+def _view_shape(module, name, shape, leaf=None):
+    if module in SENSORS.values():
+        return tuple(leaf.shapes[leaf.input_names.index(name)][2:])
     if (name == 'qpos' and module is not kinematics) or (name == 'qvel' and module is velocity):
         return 1, prod(shape)
     if name == 'ten_J' and module is passive:

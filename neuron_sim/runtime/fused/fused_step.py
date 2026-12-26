@@ -132,16 +132,18 @@ class _Step(_matvec.Workspace, integrate_euler.EulerContext):
     def dynamics(self, model, names):
         static = model.cast(np.float32)
         for name in names:
-            module = smooth.MODULES[name]
+            module = smooth.MODULES.get(name) or smooth.SENSORS[name]
             leaf = module.build(model, self.G)
             reads, writes = _rk4_plan._inputs(leaf), _rk4_plan._outputs(leaf)
             paths = [key for key in writes if module is tendon and key in tendon.PATH_WRITES]
             for key in dict.fromkeys(reads + writes):
                 if key not in paths and key != '_empty':
                     tile = self.field(key, key in reads)
-                    self.fields[key] = self.view(tile, smooth._view_shape(module, key, tile.shape))
+                    self.fields[key] = self.view(tile, smooth._view_shape(module, key, tile.shape, leaf))
             constants = {key: self.constant(value) for key, value in smooth._coefficients(module, static).items()}
-            effective = static if module in (smooth.kinematics, smooth.com_pos, smooth.passive) else model
+            # Each stage sees the model its own segment kernel emits with (sensor_pos_frame casts to float32).
+            effective = (static if module in (smooth.kinematics, smooth.com_pos, smooth.passive,
+                                              smooth.sensor_pos_frame) else model)
             module.emit(self, effective, tuple(constants.values()) if module is smooth.com_pos else constants)
             if paths:
                 generated = dict(zip(tendon.PATH_WRITES, _tendon_path_from_pose.emit(self, static), strict=True))
