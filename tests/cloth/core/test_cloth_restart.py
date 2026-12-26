@@ -222,14 +222,23 @@ def test_restore_refuses_a_checkpoint_of_another_topic_or_with_lists():
 
 
 def test_a_diverged_row_stays_in_its_row():
-    """A row whose motion went to NaN before the save comes back as NaN; the other row is restored as saved."""
+    """A row whose motion went to NaN before the save comes back as NaN; the other row is restored as saved.
+
+    Only the real motion fields (position, velocity, mass) can hold NaN; the boolean pin mask ``fixed``
+    is in MOTION too and must come back exactly as saved in both rows.
+    """
     model = state.bind(binding(np.float64))
     source = fresh(model, [11, 22])
-    for name in state.MOTION:
+    real = [spec.name for spec in state.FIELDS if spec.name in state.MOTION and spec.kind == 'real']
+    assert set(real) == {'position', 'velocity', 'mass'}
+    for name in real:
         getattr(source, name)[0] = np.nan
     saved = restart.save(model, source)
     result = restart.restore(model, fresh(model, [11, 22]), saved)
+    count = source.count[0]
     for name in state.MOTION:
-        count = source.count[0]
-        assert np.isnan(getattr(result, name)[0, :count]).all(), name
+        if name in real:
+            assert np.isnan(getattr(result, name)[0, :count]).all(), name
+        else:
+            equal(getattr(result, name)[0, :count], getattr(source, name)[0, :count], err_msg=name, strict=True)
         equal(getattr(result, name)[1], getattr(source, name)[1], err_msg=name)
