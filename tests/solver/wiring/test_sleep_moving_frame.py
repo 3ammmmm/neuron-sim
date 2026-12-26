@@ -25,7 +25,9 @@ def carried():
     support_xquat[..., 0] = 1
     support_xquat[0, 0, 1] = [np.cos(1 / 16), 0, 0, np.sin(1 / 16)]
     return dict(xpos=xpos, support_xpos=support_xpos, support_xquat=support_xquat,
-                sleeping=np.array([[True, False]]), quiet_time=np.full((1, 2), PARAMS['sleep_duration'], np.float32),
+                # body 1 has no quiet time: with the full sleep_duration the step's sleep decision would put it to sleep
+                sleeping=np.array([[True, False]]),
+                quiet_time=np.array([[PARAMS['sleep_duration'], 0]], np.float32),
                 body_island=np.array([[0, 1]], np.int32), inv_mass=np.ones((1, 2), np.float32),
                 inv_inertia=np.broadcast_to(np.eye(3, dtype=np.float32), (1, 2, 3, 3)).copy())
 

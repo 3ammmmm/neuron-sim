@@ -272,10 +272,12 @@ class IterativeStepState:
         contacts   (env, C, 6) contact forces of each contact slot in its contact frame: normal, two
                    tangents, spin and two rolling. An elliptic cone row takes each component directly; a
                    pyramidal cone splits each (normal, tangent) pair over the two edges of that
-                   direction, f = (normal / (dim - 1) +/- tangent / friction) / 2, so the edges sum to the
-                   normal force and their difference times the friction gives the tangent force (an edge
-                   can be negative where the friction force leaves the pyramid). Frictionless contacts
-                   take the normal force. Inactive slots stay zero.
+                   direction, f = (share +/- tangent / friction) / 2, where direction k takes the normal
+                   share |t_k| / mu_k + (normal - sum_j |t_j| / mu_j) / (dim - 1): the edges sum to the
+                   normal force, their difference times the friction gives the tangent force, and every
+                   edge is nonnegative while the friction force lies in the pyramid (an edge is negative
+                   only where it leaves the pyramid). Frictionless contacts take the normal force.
+                   Inactive slots stay zero.
         """
         model, data = self.model, self.data
         force = np.zeros(data.efc_force.shape, data.dtype)
@@ -297,12 +299,13 @@ class IterativeStepState:
                     force[env, row + k] = value[:, k]
                 continue
             friction = data.contact_friction[env, slot]
-            normal = value[:, 0] / data.dtype.type(dim - 1)
-            for k in range(int(dim) - 1):
-                tangent = np.divide(value[:, k + 1], friction[:, k], out=np.zeros_like(normal),
-                                    where=friction[:, k] > 0)
-                force[env, row + 2 * k] = (normal + tangent) / 2
-                force[env, row + 2 * k + 1] = (normal - tangent) / 2
+            tangents = [np.divide(value[:, k + 1], friction[:, k], out=np.zeros_like(value[:, 0]),
+                                  where=friction[:, k] > 0) for k in range(int(dim) - 1)]
+            slack = (value[:, 0] - sum(np.abs(tangent) for tangent in tangents)) / data.dtype.type(dim - 1)
+            for k, tangent in enumerate(tangents):
+                share = np.abs(tangent) + slack
+                force[env, row + 2 * k] = (share + tangent) / 2
+                force[env, row + 2 * k + 1] = (share - tangent) / 2
         return force
 
     def temporal(self, substeps, iterations, *, joints=False, restitution=0, threshold=0):

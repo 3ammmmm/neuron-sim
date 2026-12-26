@@ -82,11 +82,12 @@ def _variant(extension, hooks=(), state=(), reads=()):
     state holds further ``FieldSpec`` fields the hooks read and write; they become ports of the
     segment ``step_tgs`` and are carried from frame to frame. reads names further simulation fields
     the hooks read. With no hooks it is the plain solve in its host form. It also reads the fields that
-    carry per-environment body records (``cinert``, ``xpos``), so the solve follows them.
+    carry per-environment body records (``cinert``, ``xpos``), so the solve follows them, and
+    ``qacc_smooth``: the sweeps start from the free velocity, the entry velocity plus timestep * qacc_smooth.
     """
     source = extension.binding
     names = tuple(spec.name for spec in state)
-    extra = tuple(name for name in dict.fromkeys((*reads, *_RECORD_READS))
+    extra = tuple(name for name in dict.fromkeys((*reads, *_RECORD_READS, 'qacc_smooth'))
                   if name not in source.reads and name not in names)
     binding = Binding(_SEGMENT, (*source.reads, *extra, *names), (*source.writes, *names))
     return plan.StepExtension(binding, extension.phase, state=tuple(state),
@@ -104,7 +105,10 @@ def _run(model, data):
     hooks = {}
     for keyword, _, function in model.stat[_VARIANTS]:
         hooks[keyword] = (*hooks.get(keyword, ()), function) if keyword == 'inserts' else function
-    return reference.run(model, data, **dict(model.stat['tgs.options']), **dict(model.stat['tgs.response']), **hooks)
+    # the smooth forces of the frame enter as the free velocity the sweeps start from
+    free = data.dtype.type(model.opt.timestep) * data.qacc_smooth
+    return reference.run(model, data, **dict(model.stat['tgs.options']), **dict(model.stat['tgs.response']),
+                         free=free, **hooks)
 
 
 def _build(model, *args, **kwargs):

@@ -26,10 +26,11 @@ def step(state, delta):
     equality = np.flatnonzero(kinds == ConstraintType.EQUALITY)
     limit = np.flatnonzero(np.isin(kinds, _pgs.LIMITS))
     rows = np.concatenate((equality, limit))
-    covectors = _pgs.body_rows(state, linear, angular, rows).reshape(data.nenv, len(rows), -1)
+    width = state.model.nbody * 6          # body-space row width; explicit, since either row set may be empty
+    covectors = _pgs.body_rows(state, linear, angular, rows).reshape(data.nenv, len(rows), width)
     contact, _ = _pgs.contact_rows(args)
     valid = args['valid']
-    jac = np.concatenate((covectors, contact.reshape(data.nenv, 3 * valid.shape[1], -1)), axis=1)
+    jac = np.concatenate((covectors, contact.reshape(data.nenv, 3 * valid.shape[1], width)), axis=1)
     bias = np.concatenate((-_pgs.targets(state, rows), np.zeros((data.nenv, 3 * valid.shape[1]), data.dtype)),
                           axis=1)
     result = ops.reference('pgs_joint_contact')(
@@ -37,6 +38,6 @@ def step(state, delta):
         data.efc_active[:, limit], valid, args['friction'][..., 0], state.model.opt.iterations)
     impulse = np.einsum('erv,er->ev', data.efc_J[:, equality], result.equality.impulse)
     impulse += np.einsum('erv,er->ev', data.efc_J[:, limit], result.limit.impulse)
-    wrench = np.einsum('ecrk,ecr->ek', contact.reshape(*valid.shape, 3, -1), result.contact.impulse)
+    wrench = np.einsum('ecrk,ecr->ek', contact.reshape(*valid.shape, 3, width), result.contact.impulse)
     impulse += _pgs.generalized(linear, angular, wrench.reshape(*args['cvel'].shape))
     return impulse, {}

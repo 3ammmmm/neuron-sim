@@ -6,15 +6,19 @@ from numpy.testing import assert_allclose
 from neuron_sim import ops
 from neuron_sim.solver.solver import Options
 from tests.solver.wiring.test_noslip_restart import XML
-from tests.solver.wiring.test_noslip_sweep import ITERATIONS, solved, stepped, torque_impulse
+from tests.solver.wiring.test_noslip_sweep import ITERATIONS, QPOS, solved, stepped, torque_impulse
 from tests.solver.wiring.test_pgs_anisotropic import generalized
 
 SPIN = XML.replace('mass="1"', 'mass="1" condim="4" friction="1 .5 .05"')
+# The correction shares only what the main solve leaves of each friction budget, so the contacts must stick:
+# slow spins about the normal and a slight slip (the sliding QVEL of noslip_sweep saturates both cones).
+STICKING = np.array([[.01, 0, 0, 0, 0, .5, 0, .01, 0, 0, 0, -.25]])
 
 
 def test_noslip_spin_budget_correction():
-    sim = stepped(Options(method='newton', noslip_iterations=ITERATIONS, noslip='spin_budget'), SPIN)
-    model, data, args, linear, angular, load, valid = solved(SPIN)
+    sim = stepped(Options(method='newton', noslip_iterations=ITERATIONS, noslip='spin_budget'), SPIN, QPOS,
+                  STICKING)
+    model, data, args, linear, angular, load, valid = solved(SPIN, QPOS, STICKING)
     assert valid.sum() == 2 and (data.contact_dim[valid] == 4).all()
     friction = np.where(valid[..., None], data.contact_friction[..., :3], 0)
     impulse, _, _ = ops.reference('noslip_spin_budget')(

@@ -11,7 +11,7 @@ from tests.solver.wiring.test_tgs_active_rows import SETTINGS, check_commit, com
 
 ROPE = '''<mujoco><option timestep=".125" gravity="0 0 0"/>
   <worldbody><body pos="1 0 0"><freejoint/><geom size=".1" mass="1"/></body></worldbody></mujoco>'''
-QPOS = np.array([[1, 0, 0, 1, 0, 0, 0]])
+QPOS = np.array([[1, 0, 0, 1, 0, 0, 0]], np.float64)
 QVEL = np.array([[1, .5, 0, 0, 0, .25]])
 PAIRS = DistancePairs(bodies=[[0, 1]], anchors=np.zeros((1, 2, 3)), lower=0, upper=1)
 

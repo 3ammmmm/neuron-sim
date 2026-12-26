@@ -1346,7 +1346,7 @@ class Options:
                                        f'set {setting}')
 
     def _pgs(self, sim):
-        hooks, state = [], []
+        hooks, state, reads = [], [], []
         for option, values in _PGS.items():
             value = getattr(self, option)
             if value is None:
@@ -1357,6 +1357,7 @@ class Options:
                 glue.check(sim._model)
             hooks.append((keyword, names, glue.step))
             state.extend(getattr(glue, 'STATE', ()))
+            reads.extend(getattr(glue, 'READS', ()))
         for value in self.pgs_rows:
             name, glue = _ROWS[value]
             _host(sim, f'pgs_rows {value!r}', name)
@@ -1364,7 +1365,8 @@ class Options:
                 glue.check(sim._model)
             hook = partial(glue.step, beta=self.pgs_rows_beta) if value in _BETA else glue.step
             hooks.append(('rows', name, hook))
-        reads, initial = [], {}
+            reads.extend(getattr(glue, 'READS', ()))
+        initial = {}
         nenv, dtype = sim._data.nenv, sim._data.dtype
         if self.clutches is not None:
             _host(sim, 'clutches', 'pgs_clutch')

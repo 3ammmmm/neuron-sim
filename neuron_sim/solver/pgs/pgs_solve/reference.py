@@ -143,8 +143,8 @@ def run(model, data, *, contact=None, warmstart=None, solve=None, rows=(), inser
         raise ValueError('expected positive finite PGS timestep')
     updates = {name: np.zeros_like(getattr(data, name)) for name in HISTORY}
     updates['pgs_timestep'].fill(state.dt)
-    rows = hasattr(data, 'efc_force')
-    if rows:
+    has_force = hasattr(data, 'efc_force')
+    if has_force:
         updates['efc_force'] = np.zeros_like(data.efc_force)
     if solve is not None:
         impulse, extra = solve(state, state.dt * data.qacc_smooth)
@@ -187,7 +187,7 @@ def run(model, data, *, contact=None, warmstart=None, solve=None, rows=(), inser
         updates.update(zip(HISTORY[6:], cache, strict=True))
         updates.update(extra)
         contact_force = components / state.dt
-    if rows:
+    if has_force:
         updates['efc_force'] = state.efc_force(mixed=mixed_force, contacts=contact_force)
 
     force = impulse / state.dt

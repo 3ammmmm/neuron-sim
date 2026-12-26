@@ -101,7 +101,7 @@ def _row_forces(state, trace, dt):
 
 
 def solve(model, data, substeps=1, iterations=1, *, restitution=0, threshold=0, contact=None, tangential=None,
-          seed=None, inserts=(), frictionloss=False, record=None):
+          seed=None, inserts=(), frictionloss=False, record=None, free=None):
     """Return (new Data, frame-local TGSExit). Only Data crosses frames.
 
     qacc is the generalized velocity difference per full step, not another
@@ -123,6 +123,10 @@ def solve(model, data, substeps=1, iterations=1, *, restitution=0, threshold=0, 
     ``frictionloss=True`` admits DOF friction-loss rows, which an insert then solves; the sweeps
     leave them out. ``record(exit_state)`` receives the step's TGSExit and returns state fields to
     commit, so that the exit crosses the frame as declared state.
+    ``free`` (env, nv) is the generalized velocity increment of the smooth forces over the frame
+    (gravity, passive, actuator and applied forces: timestep * qacc_smooth); the body velocities the sweeps
+    start from take it, and qacc stays the whole velocity difference per step. None: the entry velocities
+    already hold it (the boundary of the kernel and the resident plan).
     """
     state = IterativeStepState(model, data)
     model, dt = state.model, state.dt
@@ -136,6 +140,11 @@ def solve(model, data, substeps=1, iterations=1, *, restitution=0, threshold=0, 
     if contact is not None and inserts:
         raise ValueError('a contact hook replaces the sweeps that inserts run in')
     args = state.temporal(substeps, iterations, joints=True, restitution=restitution, threshold=threshold)
+    if free is not None:
+        # the COM twists of the free velocity: the smooth kick through the body Jacobians at the COM
+        linear, angular = _support.jac(model, data, data.xipos, np.arange(model.nbody))
+        args['angular'] += np.einsum('ebvi,ev->ebi', angular, free)
+        args['linear'] += np.einsum('ebvi,ev->ebi', linear, free)
     updates = {}
     if contact is not None:
         trace, updates = contact(state, args, seed)

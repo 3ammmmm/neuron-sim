@@ -13,6 +13,7 @@ from neuron_sim import ops
 from neuron_sim.solver.wiring import _pgs
 
 FAMILIES = ('body_equality',)
+READS = ('efc_pos', 'efc_margin', 'efc_pos_imp', 'efc_solref', 'efc_solimp')
 
 
 def check(model):

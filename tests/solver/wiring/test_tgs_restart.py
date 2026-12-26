@@ -21,7 +21,7 @@ SPHERE = '''<mujoco><option timestep=".125" gravity="0 0 0"/>
     <body pos="0 0 .1"><freejoint/><geom size=".1" mass="1" condim="1"/></body>
   </worldbody></mujoco>'''
 SPHERE_QPOS = np.array([[0, 0, .09375, 1, 0, 0, 0]])
-SPHERE_QVEL = np.array([[1, 0, -1, 0, 0, 0]])
+SPHERE_QVEL = np.array([[1, 0, -1, 0, 0, 0]], np.float64)
 
 
 def test_tgs_restart_save():

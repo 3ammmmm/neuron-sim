@@ -10,6 +10,7 @@ import pytest
 
 import neuron_sim as ns
 from neuron_sim.errors import UnsupportedSettingError
+from neuron_sim.runtime.layout_constraint import make_constraint_layout
 from neuron_sim.sim import Sim
 from neuron_sim.solver.solver import Options
 from neuron_sim.types import ConstraintType
@@ -29,10 +30,37 @@ TOUCH = RESTING.replace('<geom type="box" size=".1 .1 .1" mass="2"/>',
 
 
 def _contact_force(sim):
-    """Sum of the contact-row forces of the last step: the normal force for a pyramidal cone."""
-    rows = sim.read('efc_force', 'efc_type')
-    contact = rows['efc_type'] == ConstraintType.CONTACT_PYRAMIDAL
-    return np.where(contact, rows['efc_force'], 0).sum(axis=1)
+    """Sum of the contact-row forces of the last step: the normal force for a pyramidal cone.
+
+    The stored keys of contact slots read 0 (docs/topics/constraints.md), so the contact rows are taken from
+    the model's fixed row layout, as the row queries take them.
+    """
+    force = sim.read('efc_force')['efc_force']
+    contact = make_constraint_layout(sim._model).efc_type == ConstraintType.CONTACT_PYRAMIDAL
+    return np.where(contact, force, 0).sum(axis=1)
+
+
+def _decoded_contacts(sim):
+    """Normal (env, slot) and tangential (env, slot, 2) contact forces decoded from the pyramidal edge rows.
+
+    Each slot's rows are pairs of edges per friction direction: the normal is the sum of all edges and the
+    tangent of direction k is friction_k times the difference of its pair. Both solves keep friction in the
+    Coulomb disk (friction_disk_projection), not in the pyramid, so an edge of a pair can be negative while the
+    decoded force is admissible; the admissible set is a nonnegative normal and |tangent| <= friction * normal.
+    """
+    force = sim.read('efc_force')['efc_force']
+    layout = make_constraint_layout(sim._model)
+    friction = sim._data.contact_friction
+    nslot = friction.shape[1]
+    normal = np.zeros(force.shape[:1] + (nslot,))
+    tangent = np.zeros(force.shape[:1] + (nslot, 2))
+    for slot in range(nslot):
+        rows = np.flatnonzero((layout.efc_type == ConstraintType.CONTACT_PYRAMIDAL) & (layout.efc_id == slot))
+        edges = force[:, rows].reshape(force.shape[0], -1, 2)
+        normal[:, slot] = edges.sum(axis=(1, 2))
+        for k in range(min(edges.shape[1], 2)):
+            tangent[:, slot, k] = friction[:, slot, k] * (edges[:, k, 0] - edges[:, k, 1])
+    return normal, tangent
 
 
 @pytest.mark.parametrize('method', ['pgs', 'tgs'])
@@ -42,7 +70,10 @@ def test_pgs_and_tgs_fill_the_contact_rows(method):
     sim = Sim(RESTING, 1, 'cpu', np.float64, options=(options,))
     sim.step(200)
     np.testing.assert_allclose(_contact_force(sim), MASS * GRAVITY, rtol=0.05)
-    assert np.all(sim.read('efc_force')['efc_force'] >= -1e-9)
+    normal, tangent = _decoded_contacts(sim)
+    friction = sim._data.contact_friction[..., 0]
+    assert np.all(normal >= -1e-9)
+    assert np.all(np.linalg.norm(tangent, axis=-1) <= friction * normal * (1 + 1e-9) + 1e-9)
 
 
 def test_pgs_contact_follows_a_drawn_mass():

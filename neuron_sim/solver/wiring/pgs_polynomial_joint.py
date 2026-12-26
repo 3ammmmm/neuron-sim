@@ -13,6 +13,7 @@ from neuron_sim.solver.wiring import _coordinates, _pgs
 from neuron_sim.types import EqType
 
 FAMILIES = ('joint_equality',)
+READS = ('qpos',)
 NAME = "pgs_rows='polynomial_joint'"
 
 
