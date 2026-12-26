@@ -126,12 +126,12 @@ def _components(cx, model, arena, start):
             fields[name] = dofs.where(ls._Tile(arena, output[name]), 0.).tile
         for name in ('efc_D', 'efc_aref', 'efc_frictionloss'):
             fields[name] = rows.where(ls._Tile(arena, output[name]), 0.).tile
-        jac = arena.temp(*output['efc_J'].shape)
-        cx.issue('fill', jac.tile, jac.tile, 0.)
-        for column in range(model.nv):
-            cx.issue('copy_if', jac.tile.cols(column), output['efc_J'].cols(column), rows.tile)
-        _matvec._issue(cx, 'mv_rows', jac.tile, jac.tile, dofs.tile)
-        fields['efc_J'] = jac.tile
+        # The island solve borrows the whole efc_J: no masked copy. Every row the solve reads is gated by the
+        # component's efc_active, efc_D, efc_aref and efc_frictionloss above, so a row outside the component
+        # contributes exact zeros to J^T f, J^T D J and the line search; and a row inside it is nonzero only on
+        # the component's dofs, because _incidence joins every tree a row's Jacobian (or its structural
+        # endpoints) touches. A masked copy would hold a second nefc x nv tile, which on terrain contacts is
+        # the largest tile in SBUF.
         solve_newton._initialize(cx, model, fields, dofs.where(start, 0.).tile)
         done = arena.own(cx.binary('copy', fields['done']))
         cx.issue('copy', fields['done'], ls._or(done, ls._not(enabled)).tile)

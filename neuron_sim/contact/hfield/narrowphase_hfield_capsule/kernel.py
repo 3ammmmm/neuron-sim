@@ -248,10 +248,21 @@ def _build(model, group):
     family_table = tables(model)
     writes = tuple(name for name in BINDING.writes if all(dims[name]))
     reads = BINDING.reads if family_table is not None else writes
-    for name in dict.fromkeys((*reads, *writes)):
-        cx.fields[name] = cx.temp(*dims[name], nl.int32 if name in compact._INT else nl.float32)
+
+    def allocate(names):
+        for name in names:
+            cx.fields[name] = cx.temp(*dims[name], nl.int32 if name in compact._INT else nl.float32)
+
+    # Inputs take the first slots (the kernel loads args[index] into slots[index]). The contact outputs are
+    # written only by compaction, which fills every row, so they are allocated after the window scratch is
+    # released: with ncon_max = ncand they are as wide as the candidate table and would otherwise sit
+    # unused in SBUF through the whole window traversal.
+    allocate(reads)
+    pending = tuple(name for name in writes if name not in reads)
     if family_table is not None:
         emit(cx, model)
+    allocate(pending)
+    if family_table is not None:
         compact.emit_compact(cx, layout, make_contact_params(model))
     shapes, types, ops = tuple(cx.shapes), tuple(cx.dtypes), convex._broadcast_copies(cx)
     count = len(reads)
