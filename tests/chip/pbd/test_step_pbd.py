@@ -126,11 +126,14 @@ def _chained(snapshot, independent, replayed, rules):
     S - I = (S - R) + (R - I). S - R is the chip's rounding in this frame, which gate.compare holds to the
     frame's rule (for a mixed-mode position, the 'sum' bound of its group terms: up to 3.7 times the
     single-value bound 16 eps (1 + |I|) in frame 0). R - I is the exact reference step carrying the chip's
-    in-rule rounding of the earlier frames: the five-frame ladder (time step .5) amplifies it, so that a
-    random two-ulp difference per frame in every written value grows to 6 (frame mode) and 18 (mixed mode)
-    times the single-value bound by the last frame, measured on the reference with 129 environments. Each
+    in-rule rounding of the earlier frames, and the five-frame ladder (time step .5) amplifies it: on the
+    reference with 129 environments, a random one-ulp difference per frame in every written nonzero value
+    reaches 8.7 (mixed mode) and 1.9 (frame mode) times the single-value bound by the last frame, and two ulps
+    13 and 5 times. On a Trainium2 core the mixed ladder ends 1.4 (frame 3) and 9.0 (frame 4) single-value bounds
+    from I, of which R - I carries 1.4 and 8.1, while each frame's own S - R stays within 2.4 bounds, inside its
+    rule. A fixed single-value bound against I therefore holds only for a bit-identical device. Each
     state field must stay within the larger of the single-value bound and this frame's rule bound, plus
-    |R - I|.
+    |R - I|; with the byte-equal snapshot that _continuous asserts, S - R is the value gate.compare checked.
     """
     eps = 16 * np.finfo(np.float32).eps
     for name in _CHAINED:
@@ -173,6 +176,8 @@ def _continuous(case, trajectory):
             assert actual[name][:, 0].tobytes() == case['initial']['pbd_position'][:, 0].tobytes()
         np.testing.assert_array_equal(actual['pbd_velocity'][:, 0], 0)
         before = sim.read(*before)
+        for name in actual.keys() & before.keys():
+            assert before[name].tobytes() == actual[name].tobytes(), name
         snapshot = {name: before['pbd_' + name] for name in ports.AXES}
         _chained(snapshot, step.expected, expected, rules)
         for name, target in expected.items():
