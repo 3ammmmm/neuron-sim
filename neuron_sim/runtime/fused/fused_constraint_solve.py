@@ -20,8 +20,9 @@ from neuron_sim.rigid.core.factor_m import kernel as factor_m
 from neuron_sim.solver.cg.solve_cg import kernel as solve_cg
 from neuron_sim.solver.newton import hessian_matrix_engine
 from neuron_sim.solver.newton.solve_newton import kernel as solve_newton
+from neuron_sim.solver.sleep.newton_islands import kernel as newton_islands
 from neuron_sim.primitives.support.static import mass_indices
-from neuron_sim.types import Binding, SolverType
+from neuron_sim.types import Binding, DisableBit, SolverType
 
 OPERATOR = Operator(
     name="fused_constraint_solve",
@@ -39,7 +40,8 @@ ASSEMBLY = constraint_assemble.BINDING
 SOLVE = solve_cg.BINDING
 BINDING = Binding('fused_constraint_solve',
                   tuple(key for key in dict.fromkeys(ASSEMBLY.reads + SOLVE.reads) if key not in ASSEMBLY.writes),
-                  ASSEMBLY.writes + SOLVE.writes, calls=(ASSEMBLY.segment, SOLVE.segment, solve_newton.BINDING.segment))
+                  ASSEMBLY.writes + SOLVE.writes,
+                  calls=(ASSEMBLY.segment, SOLVE.segment, solve_newton.BINDING.segment, newton_islands.BINDING.segment))
 
 
 def _gate(cx, model, state, diagonal):
@@ -123,14 +125,17 @@ def _execute(slots, ops, cg):
         solve_newton.execute_ops(slots, ops)
 
 
-def _build(model, group):
-    cx = _matvec.Workspace(group)
+def _build(model, group, reserve=0):
+    cx = _matvec.Workspace(group, reserve)
     rows = layout_constraint.make_constraint_layout(model).nefc_max
     if not rows:
         return _conv.Schedule(steps=())
     if model.opt.noslip_iterations or model.opt.solver not in (SolverType.CG, SolverType.NEWTON):
         raise NotImplementedError('expected CG or Newton without noslip')
     cg = model.opt.solver == SolverType.CG
+    # A Newton model that keeps islands on (the MuJoCo default) solves island by island, as its plan does.
+    islands = not cg and not model.opt.disableflags & DisableBit.ISLAND
+    solver = newton_islands if islands else solve_newton
     assembly = constraint_assemble.build(model, group)
     inputs = {}
     for name, shape, dtype in zip(assembly.input_names, assembly.shapes, assembly.dtypes, strict=True):
@@ -144,7 +149,7 @@ def _build(model, group):
     assembled = tuple(cx.ops)
     cx.ops.clear()
     for name in tuple(cx.fields):
-        if name not in ASSEMBLY.writes and name not in SOLVE.reads:
+        if name not in ASSEMBLY.writes and name not in solver.BINDING.reads:
             cx.release(cx.fields.pop(name))
     for key, value in constants.items():
         if key == 'friction':
@@ -165,7 +170,7 @@ def _build(model, group):
     if cg:
         _cg(cx, model)
     else:
-        solve_newton.emit(cx, model, {})
+        solver.emit(cx, model, {})
     solve = tuple(cx.ops)
     outputs = {name: cx.fields[name] for name in BINDING.writes if all(cx.fields[name].shape)}
     sources = tuple(tile.slot for tile in inputs.values())
@@ -202,8 +207,24 @@ def _build(model, group):
                         tuple(inputs), tuple(outputs))
 
 
+def _fitted(model, group):
+    """Build; when only the slot placement overflows, rebuild with smaller product blocks.
+
+    Product blocks are sized to the free live bytes, so a solve near capacity fills SBUF up to the live
+    bound, and packing those slots can need a few more bytes than the live peak. Each retry keeps twice the
+    last overflow out of the block room; the arithmetic is the same, only split into more blocks.
+    """
+    reserve = 0
+    for _ in range(3):
+        try:
+            return _build(model, group, reserve)
+        except _conv.PackingError as error:
+            reserve += 2 * error.excess
+    return _build(model, group, reserve)
+
+
 def build(m, G=1):
-    return m.cache((__name__, G), lambda: _build(m, G))
+    return m.cache((__name__, G), lambda: _fitted(m, G))
 
 
 def sbuf_bytes(m, G=1):

@@ -1290,7 +1290,7 @@ def _device_steps(model, data, schedule):
     names = ['fused_smooth']
     if groups[1]:
         names.append('fused_collision')
-    if groups[2][-1] not in ('solve_cg', 'solve_newton'):
+    if groups[2][-1] not in ('solve_cg', 'solve_newton', 'newton_islands'):
         return schedule.steps, 'segments', reason + '; unsupported constraint group'
     names.extend(('fused_constraint_solve', 'integrate_finish_fused'))
     steps = [plan.Step('segment', name, 'integrate', 'group') for name in names]
