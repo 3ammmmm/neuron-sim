@@ -55,7 +55,14 @@ def _by_prism(hfield, radius, capsule):
 
 
 def _legal_selection(records, slots, dtype):
-    """Can C's deepest-then-farthest traversal produce precisely these original slots?"""
+    """Can C's deepest-then-farthest traversal produce precisely these original slots?
+
+    In float32 two scores tie when they differ by less than rounding can make them: 16 eps of the score and, for
+    the squared distances, the change from rounding the positions themselves (16 eps of the largest coordinate,
+    times 2 * sqrt(score)). Two prisms that share a contact (an end of their common edge) store it rounded apart
+    by an ulp of the coordinate, about 1e-8 at 0.1, so their squared distances to a point 4e-3 away differ by
+    about 5e-6 of the score, above 16 eps.
+    """
     origins = np.array(list(records))
     available = np.isin(origins, slots)
     if len(origins) <= mujoco.mjMAXCONPAIR:
@@ -63,11 +70,13 @@ def _legal_selection(records, slots, dtype):
     points = np.stack([record['contact_pos'] for record in records.values()])
     delta = points[:, None] - points
     squared = np.sum(delta * delta, axis=-1)
+    epsilon = 16 * np.finfo(np.float32).eps
+    rounding = epsilon * float(abs(points).max())
 
-    def visit(score, remaining, nearest):
+    def visit(score, remaining, nearest, spread):
         best = np.argmax(score)
-        choices = [best] if dtype == np.float64 else np.flatnonzero(
-            score >= score[best] - 16 * np.finfo(np.float32).eps * abs(score[best]))
+        slack = epsilon * abs(score[best]) + 2 * np.sqrt(max(score[best], 0.)) * spread
+        choices = [best] if dtype == np.float64 else np.flatnonzero(score >= score[best] - slack)
         for index in choices:
             if not remaining[index]:
                 continue
@@ -77,11 +86,11 @@ def _legal_selection(records, slots, dtype):
                 return True
             distances = np.minimum(nearest, squared[index])
             distances[index] = -np.inf
-            if visit(distances, rest, distances):
+            if visit(distances, rest, distances, rounding):
                 return True
         return False
 
-    return visit(np.array([-record['contact_dist'] for record in records.values()]), available, np.inf)
+    return visit(np.array([-record['contact_dist'] for record in records.values()]), available, np.inf, 0.)
 
 
 @pytest.mark.parametrize('dtype', [np.float32, np.float64])
