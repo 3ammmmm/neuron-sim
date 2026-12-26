@@ -110,22 +110,25 @@ def coupled_acceleration():
                          implementation=Implementation(COUPLED, _coupled_run, _coupled_build))
 
 
+# Every form of the step's TGS solve starts the sweeps from the free velocity: the entry velocity plus the
+# smooth forces of the frame, timestep * qacc_smooth (the acceleration segment writes it before solve_integrate).
 def _tgs_run(model, data):
     from neuron_sim.solver.tgs.tgs_integrated_solve.reference import run
 
-    return run(model, data, **dict(model.stat['tgs.options']), **dict(model.stat['tgs.response']))
+    free = data.dtype.type(model.opt.timestep) * data.qacc_smooth
+    return run(model, data, **dict(model.stat['tgs.options']), **dict(model.stat['tgs.response']), free=free)
 
 
 def _tgs_build(model, G=1):
     from neuron_sim.solver.tgs.tgs_integrated_solve.kernel import build
 
-    return build(model, G, **dict(model.stat['tgs.options']))
+    return build(model, G, **dict(model.stat['tgs.options']), free=True)
 
 
 def _tgs_resident(model, G=1):
     from neuron_sim.solver.tgs.tgs_resident_plan import build
 
-    return build(model, G, **dict(model.stat['tgs.options']), **dict(model.stat['tgs.response']))
+    return build(model, G, **dict(model.stat['tgs.options']), **dict(model.stat['tgs.response']), free=True)
 
 
 def tgs(*, substeps=1, iterations=1, restitution=0., threshold=0.):

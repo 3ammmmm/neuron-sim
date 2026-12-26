@@ -166,8 +166,26 @@ def test_numerics_standalone():
         "mpm_grid_shape": tuple(float(size) for size in grid.shape),
         "mpm_nneighbor": (8.0,),
         "mpm_nplane": (float(planes.count),),
+        "mpm_mass_floor": (numerics["mpm_mass_floor"][0],),
     }
     assert planes.count == 7                                                  # six walls and the ground
+
+
+def test_mass_floor_is_the_square_of_the_cfl_number_in_particle_masses():
+    # E = 1e5, nu = 0.2, rho = 1000: P-wave modulus lambda + 2 mu = 1.111e5 Pa, c = 10.54 m/s; dt = 1e-3 s
+    # (EULER), h = 0.05 m: CFL 0.2108, so the floor is 0.0444 of a particle's mass.
+    body = _body()
+    numerics = build_mpm.numerics([body], _probe([body]))
+    lam, mu = materials.lame(1e5, 0.2)
+    spacing = build_mpm.grid_of([body]).spacing
+    mass = 1000.0 * body.geometry.spacing ** 3
+    cfl = math.sqrt((lam + 2 * mu) / 1000.0) * 1e-3 / spacing
+    assert numerics["mpm_mass_floor"][0] == pytest.approx(cfl ** 2 * mass, rel=1e-12)
+    assert numerics["mpm_mass_floor"][0] / mass == pytest.approx(0.0444, abs=1e-4)
+    # a liquid's floor takes the bulk modulus
+    liquid = _body(material=materials.MpmLiquid(bulk_modulus=2e5))
+    floor = build_mpm.numerics([liquid], _probe([liquid]))["mpm_mass_floor"][0]
+    assert floor == pytest.approx(2e5 * body.geometry.spacing ** 3 * (1e-3 / spacing) ** 2, rel=1e-12)
 
 
 def test_two_bodies_share_one_grid_and_own_their_slices():
@@ -452,6 +470,7 @@ JELLY_DOMAIN = ((-0.4, -0.4, 0.0), (0.4, 0.4, 0.8))             # the cpu scene 
 DEVICE_DOMAIN = ((-0.16, -0.16, 0.0), (0.16, 0.16, 0.48))       # its simulator and trainium scene (7 x 7 x 9 nodes)
 UNDER_DOMAIN = ((-0.2, -0.4, 0.0), (0.2, 0.4, 0.8))             # 125 particles: 8 x 13 x 13 = 1,352 nodes fit
 OVER_DOMAIN = ((-0.24, -0.4, 0.0), (0.24, 0.4, 0.8))            # 125 particles: 9 x 13 x 13 = 1,521 nodes do not
+OVER_SHIFTED_DOMAIN = ((-0.22, -0.38, 0.0), (0.26, 0.42, 0.8))   # the same grid, no particle on a node
 HUGE_DOMAIN = ((-1.6, -1.6, 0.0), (1.6, 1.6, 3.2))              # 83 x 83 x 83 nodes at 0.04 m: too many, even wide
 SMALL_GRID = ((-0.1, -0.1, 0.0), (0.1, 0.1, 0.2))               # the 0.2 m cube itself: 4 x 4 x 4 nodes at 0.2 m
 LARGE_SPACING = 0.01                                            # examples/mpm/jelly_on_ground.py --large: 8,000
@@ -618,7 +637,7 @@ def test_scenes_that_fit_one_partition_keep_todays_numerics(device):
     for body in (_jelly(resolution=0.04, domain=DEVICE_DOMAIN), _jelly(resolution=0.04, domain=UNDER_DOMAIN)):
         context = _probe([body], device=device)
         declared = build_mpm.numerics([body], context)
-        assert set(declared) == {"mpm_nparticle", "mpm_grid_shape", "mpm_nneighbor", "mpm_nplane"}
+        assert set(declared) == {"mpm_nparticle", "mpm_grid_shape", "mpm_nneighbor", "mpm_nplane", "mpm_mass_floor"}
         assert declared == build_mpm.numerics([body], _probe([body]))
         assert build_mpm._device_partitions(build_mpm._plan([body], context), context) == 1
 
@@ -1169,6 +1188,32 @@ def test_block_falls_and_stays_above_the_ground():
     assert end[:, 2].min() > -spacing
 
 
+def test_particles_on_grid_nodes_stay_bounded():
+    # This domain puts every other particle layer on a grid node: once a particle moves, the node one cell away
+    # gets a vanishing mass and the full weight gradient. Without the node mass floor the particles reached about
+    # 1e19 m/s within 50 steps; with it the block falls and settles.
+    body = _body(pos=(0.0, 0.0, 0.15), domain=((-0.3125, -0.3125, -0.0125), (0.3125, 0.3125, 0.4875)))
+    sim, built, _ = _scene([body])
+    grid = build_mpm.grid_of([body])
+    offset = ((body.geometry.points - grid.origin) / grid.spacing) % 1.0
+    assert np.isclose(np.minimum(offset, 1.0 - offset), 0.0).any()           # particles on nodes
+    start = _positions(sim, built)[0]
+    # Free fall before the ground (0.05 m below): every particle keeps falling at g, the light nodes take no force
+    # but keep their momentum. Emptying them instead dragged the block to 0.0095 m of the 0.0125 m here.
+    steps, dt, g = 50, 1e-3, 9.81                                           # EULER, mujoco gravity
+    sim.step(steps)
+    fall = _positions(sim, built)[0] - start
+    speed = sim.solver("mpm").read("particle_velocity")["particle_velocity"][0]
+    assert_allclose(fall[:, 2], -g * dt ** 2 * steps * (steps + 1) / 2, rtol=0, atol=1e-4)   # symplectic Euler
+    assert_allclose(speed, np.broadcast_to([0.0, 0.0, -g * dt * steps], speed.shape), rtol=0, atol=1e-3)
+    sim.step(300 - steps)
+    end = _positions(sim, built)[0]
+    speed = sim.solver("mpm").read("particle_velocity")["particle_velocity"]
+    assert np.isfinite(end).all() and np.abs(speed).max() < 5.0             # free fall from 0.1 m: 1.4 m/s
+    assert end[:, 2].mean() < start[:, 2].mean() - 0.03
+    assert end[:, 2].min() > -grid.spacing
+
+
 @pytest.mark.simulator
 def test_block_falls_on_the_simulator():
     body = _body(pos=(0.0, 0.0, 0.15))
@@ -1181,10 +1226,30 @@ def test_block_falls_on_the_simulator():
 
 
 @pytest.mark.simulator
-@pytest.mark.parametrize("resolution, domain", [(0.04, OVER_DOMAIN), (0.02, JELLY_DOMAIN)])
+def test_particles_on_grid_nodes_agree_with_the_reference_on_the_simulator():
+    # the scene of test_particles_on_grid_nodes_stay_bounded: the kernel empties the light nodes as the reference
+    # does (its first near-massless node appears within ten steps)
+    body = _body(pos=(0.0, 0.0, 0.15), domain=((-0.3125, -0.3125, -0.0125), (0.3125, 0.3125, 0.4875)))
+    sim, built, numerics = _scene([body], device="simulator")
+    reference, reference_built, _ = _scene([body])
+    assert numerics["mpm_mass_floor"][0] > 0
+    sim.step(20)
+    reference.step(20)
+    end = _positions(sim, built)
+    assert np.isfinite(end).all()
+    assert_allclose(end, _positions(reference, reference_built), rtol=0, atol=1e-5)
+
+
+@pytest.mark.simulator
+@pytest.mark.parametrize("resolution, domain", [(0.04, OVER_SHIFTED_DOMAIN), (0.02, JELLY_DOMAIN)])
 def test_wide_path_agrees_with_the_reference_on_the_simulator(resolution, domain):
     # 125 particles on 9 x 13 x 13 nodes and the cpu jelly (1,000 particles on 23 x 23 x 23) go wide. The exchange
     # sums in the matrix engine's order, so the two paths agree to a tolerance, not bit for bit.
+    # OVER_DOMAIN itself puts particles on grid nodes, where the trilinear weight gradient jumps: the wide kernel
+    # and the reference round 50 of its 250 particles into different cells, two valid stencils with different
+    # forces, and part ways by about 1e-5 m in 20 steps (by 43 m without the node mass floor, which blows one of
+    # them up). OVER_SHIFTED_DOMAIN keeps its grid with every particle a quarter cell off the nodes, as the default
+    # domain of scene.build does.
     body = _jelly(resolution=resolution, domain=domain)
     sim, built, numerics = _scene([body], nenv=2, device="simulator")
     assert numerics["mpm_partitions"] == (128.0,)

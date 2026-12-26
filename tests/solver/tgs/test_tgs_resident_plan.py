@@ -219,6 +219,33 @@ def test_withdraw_load(execute):
     equal(final.time, data.time + .25)
 
 
+@pytest.mark.parametrize('steps', [1, 2])
+def test_free_velocity(execute, steps):
+    """free=True: the entry adds timestep * qacc_smooth through the COM Jacobians, as the reference solve with
+    free; the commit's constraint force leaves the kick out and qacc keeps it."""
+    model, data = batch(FLOOR.replace('<freejoint/>', '<freejoint/><body pos=".5 0 0"><joint type="slide" '
+                                      'axis="0 0 1" range="-.25 .25"/><geom size=".125" mass="2"/></body>'), 4)
+    data.qpos[:, 2] = [.2421875, .5, .234375, .75]
+    data.qvel[:, 2] = -1
+    data.qvel[:, 3:6] = [[.5, -.25, .75]]
+    data.qacc_smooth[:] = np.array([[0, 0, -9.81, 0, 0, 0, 0], [1, -2, -9.81, .5, 3, -1, 4],
+                                    [-1, 2, 0, -.5, 0, 2, -4], [0, 0, -9.81, 0, 0, 0, 0]], np.float32)
+    entry = assemble(model, data)
+    assert entry.efc_active.any()
+    run, _ = execute(model, entry, substeps=steps, iterations=2, free=True)
+    actual, stages = run(entry)
+    free = np.float32(model.opt.timestep) * entry.qacc_smooth
+    expected, end = numpy_ref.solve(model, entry, steps, 2, free=free)
+    plain = numpy_ref.run(model, entry, steps, 2)
+    assert np.abs(expected.qvel - plain.qvel).max() > .1
+    for index, step in enumerate(stages[1:-1]):
+        check(step['motion'][:, :, :3], end.trace.linear[:, :, index], 'linear')
+        check(step['motion'][:, :, 3:], end.trace.angular[:, :, index], 'angular')
+    compare(actual, expected, entry, np.float32(model.opt.timestep))
+    # the last environment does not touch the floor: its free body falls by exactly the kick
+    check(actual.qvel[3, :3], entry.qvel[3, :3] + free[3, :3], 'falling')
+
+
 @pytest.mark.simulator
 @pytest.mark.parametrize('execute', ['nki'], indirect=True)
 @pytest.mark.parametrize(('fault', 'field'), [('advance', 'xipos'), ('backedge', 'linear'),
@@ -250,7 +277,7 @@ def test_reject_fault(execute, fault, field):
 
 @pytest.mark.simulator
 @pytest.mark.parametrize('options', [dict(G=2), dict(substeps=0), dict(iterations=True),
-                                     dict(load_steps=(0, 0)), dict(load_steps=(1,))])
+                                     dict(load_steps=(0, 0)), dict(load_steps=(1,)), dict(free=1)])
 def test_invalid_budget(options):
     from neuron_sim.solver.tgs import tgs_resident_plan
 

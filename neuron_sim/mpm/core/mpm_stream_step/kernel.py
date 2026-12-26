@@ -56,6 +56,7 @@ from neuron_sim.runtime import layout as _layout
 from neuron_sim.runtime.exchange_ops import kernel as _exchange
 from neuron_sim.runtime.exchange_ops import static as _slots
 from neuron_sim.mpm.core.mpm_step_entry import kernel as _entry
+from neuron_sim.mpm.core.mpm_grid_update import static as _floor
 from neuron_sim.mpm.core.mpm_particle_advection import kernel as mpm_particle_advection
 from neuron_sim.mpm.core.mpm_batch_state.kernel import _BatchKernel
 from neuron_sim.mpm.core import mpm_step_state as state
@@ -441,7 +442,7 @@ def emit(cx, model, plan, ports, stream):
         ports.store(name)
 
     # 2. The grid, once.
-    _wide._grid(cx, dims, ports, partitions)
+    _wide._grid(cx, dims, ports, partitions, _floor.mass_floor(model))
     padded = cx.temp(bricks.padded_rows, _GATHERED)
     cx.issue('fill', padded, padded, 0.)
     cx.issue('copy', padded.rows(bricks.lead, bricks.node_rows).cols(0, 3), fields['grid_velocity'])

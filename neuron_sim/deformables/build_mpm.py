@@ -20,9 +20,13 @@ The grid
     half a particle spacing. With the default grid spacing the nodes then lie on the body's surface and its
     outer particles a quarter cell inside it, never on a node: a particle on a node that moves outward by
     any amount enters a cell whose outer node gets a vanishing mass but the full weight gradient, and the
-    stress on that node gives it an unbounded velocity (the step blows up on the first contact). The domain
-    is rounded up to a whole number of cells, and the grid reaches one cell beyond it on every side, so
-    particles stopped at a wall never leave the grid.
+    stress on that node gives it an unbounded velocity (the step blows up on the first contact). A given
+    ``domain=`` can still put particles on nodes, so the grid update gives a node at or below a mass floor no force
+    (its velocity is its momentum over its mass, plus gravity): ``mpm_mass_floor``, which :func:`numerics`
+    declares as ``(dt / h)**2 max(V_p M_p)``, ``M`` the P-wave modulus (``lambda + 2 mu``, or the bulk modulus of
+    a liquid); as a fraction of the particle mass it is the square of the particle's CFL number ``c dt / h``
+    (``mpm_grid_update.static``). The domain is rounded up to a whole number of cells, and the grid reaches one
+    cell beyond it on every side, so particles stopped at a wall never leave the grid.
 
 Boundaries
     The six faces of the domain are walls with Coulomb friction ``wall_friction`` (default 0.3). Every plane
@@ -167,6 +171,7 @@ _STREAM_STEP_LIMIT = 100_000_000         # exchange instructions one step with r
                                          # no chip timing backs it yet)
 _BRICK_ROWS = "mpm_brick_rows"           # mpm_wide_step.static.ROWS: node rows per brick of the bricked paths
 _REBUCKET = "mpm_rebucket"               # mpm_wide_step.static.REBUCKET: the step keeps the bucket order itself
+_MASS_FLOOR = "mpm_mass_floor"           # mpm_grid_update.static.MASS_FLOOR: nodes at or below it take no force
 _HBM_BYTES = 12 * 1024 ** 3              # HBM of one NeuronCore (est.: 96 GiB per trn2 chip over 8 cores)
 _REFUSED_GEOMS = ("mesh", "hfield", "sdf")
 _WALLS = ("-x", "+x", "-y", "+y", "-z", "+z")
@@ -2409,9 +2414,10 @@ def _linked(plan, context, sim):
 
 def numerics(bodies, context):
     """The MJCF numerics the MPM bodies need: ``mpm_nparticle``, ``mpm_grid_shape``, ``mpm_nneighbor`` (8,
-    the trilinear PIC step) and ``mpm_nplane`` (six walls plus the ground planes that cross the domain), and on
-    the simulator and trainium ``mpm_partitions`` (128) for an elastic scene whose step does not fit one SBUF
-    partition, which then runs the wide step; with ``mpm_brick_rows``, ``mpm_rebucket`` = 1 and the slots of whole
+    the trilinear PIC step), ``mpm_nplane`` (six walls plus the ground planes that cross the domain) and
+    ``mpm_mass_floor`` (the node mass floor of the grid update, :func:`_mass_floor`), and on the simulator and
+    trainium ``mpm_partitions`` (128) for an elastic scene whose step does not fit one SBUF partition, which then
+    runs the wide step; with ``mpm_brick_rows``, ``mpm_rebucket`` = 1 and the slots of whole
     buckets as ``mpm_nparticle`` for one whose wide step fits only in several bricks; with ``mpm_stream_rows`` and
     ``mpm_stream_buffers`` for a scene too large for SBUF, which then runs the streamed step (see the module
     docstring and :func:`_path_numerics`).
@@ -2437,8 +2443,18 @@ def numerics(bodies, context):
     _refuse_couple(bodies)
     plan = _plan(bodies, context)
     declared = _numerics(plan)
+    declared[_MASS_FLOOR] = (_mass_floor(plan, context.timestep),)
     declared.update(_path_numerics(_device_path(plan, context)))
     return declared
+
+
+def _mass_floor(plan, timestep):
+    """The node mass floor (kg) of the plan's grid update: ``mpm_grid_update.static.floor`` of its particles, the
+    scene's timestep and the grid spacing (see the module docstring, "The grid")."""
+    from neuron_sim.mpm.core.mpm_grid_update import static as grid_update
+
+    return float(grid_update.floor(plan.volume, plan.moduli["lame_lambda"], plan.moduli["shear_modulus"],
+                                   plan.moduli["bulk_modulus"], timestep, plan.grid.spacing))
 
 
 def _path_numerics(path):

@@ -1,8 +1,9 @@
-"""Commit one already integrated TGS frame from assembled, free-velocity Data.
+"""Commit one already integrated TGS frame from assembled Data and the frame's free velocity.
 
 The caller refreshes kinematics, COM velocities, contacts and constraint rows
-before every call. No smooth kick, rigid integrator or history replay follows
-the joint/contact sweeps. Derived Data fields remain the entry snapshot.
+before every call. The smooth kick enters before the sweeps (``free``); no rigid
+integrator or history replay follows the joint/contact sweeps. Derived Data
+fields remain the entry snapshot.
 """
 
 import numpy as np
@@ -125,8 +126,9 @@ def solve(model, data, substeps=1, iterations=1, *, restitution=0, threshold=0, 
     commit, so that the exit crosses the frame as declared state.
     ``free`` (env, nv) is the generalized velocity increment of the smooth forces over the frame
     (gravity, passive, actuator and applied forces: timestep * qacc_smooth); the body velocities the sweeps
-    start from take it, and qacc stays the whole velocity difference per step. None: the entry velocities
-    already hold it (the boundary of the kernel and the resident plan).
+    start from take it, and qacc stays the whole velocity difference per step; every form of the step passes it
+    (the kernel and the resident plan built with ``free=True`` compute it on the device from ``qacc_smooth``).
+    None: the entry velocities already hold it (the kernel and resident plan with ``free=False``).
     """
     state = IterativeStepState(model, data)
     model, dt = state.model, state.dt

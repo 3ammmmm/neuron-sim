@@ -11,6 +11,7 @@ from neuron_sim.mpm.material.mpm_elastic_step.reference import _stencil
 from neuron_sim.mpm.domain.mpm_grid_boundary.reference import mpm_grid_boundary
 from neuron_sim.mpm.core.mpm_grid_to_particle.reference import mpm_grid_to_particle
 from neuron_sim.mpm.core.mpm_grid_update.reference import mpm_grid_update
+from neuron_sim.mpm.core.mpm_grid_update.static import mass_floor
 from neuron_sim.mpm.core.mpm_particle_advection.reference import mpm_particle_advection
 
 
@@ -52,7 +53,7 @@ def run(model, data):
     dt = plan.dtype.type(model.opt.timestep)
     gravity = np.asarray(model.opt.gravity, dtype=plan.dtype)
     free = mpm_grid_update(frame.grid_mass, frame.grid_momentum, response.grid_force + frame.external_force,
-                           gravity, dt)
+                           gravity, dt, mass_floor(model))
     if plan.nplane:
         _, velocity, impulse, reaction = mpm_grid_boundary(
             frame.grid_position, frame.grid_mass, frame.grid_mass[..., None] * free,

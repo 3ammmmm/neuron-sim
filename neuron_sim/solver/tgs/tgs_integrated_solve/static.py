@@ -6,9 +6,10 @@ from neuron_sim.solver.core.iterative_step_state import BINDING as ENTRY
 from neuron_sim.types import Binding, JointType
 
 # ``cinert`` and ``xpos`` carry per-environment body records (``ns.rigid.Options(body_override=...)``,
-# ``ns.randomize``): the solve reads them only when the model declares them.
+# ``ns.randomize``): the solve reads them only when the model declares them. ``qacc_smooth`` gives the free
+# velocity the sweeps of a step start from (timestep * qacc_smooth, the smooth forces of the frame).
 BINDING = Binding('tgs_integrated_solve', (*ENTRY.reads, 'qpos', 'time', 'act', 'act_dot', 'cdof', 'xfrc_applied',
-                                           'cinert', 'xpos'),
+                                           'cinert', 'xpos', 'qacc_smooth'),
                   ('qpos', 'qvel', 'time', 'act', 'qacc_warmstart', 'qacc', 'qfrc_constraint',
                    'efc_force', 'solver_niter'))
 

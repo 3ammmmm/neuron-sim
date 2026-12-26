@@ -539,6 +539,13 @@ simulator or a chip.
 
 ### Fixed
 
+- The MPM grid update gives a node at or below a mass floor no force (its velocity is its momentum over its mass,
+  plus gravity), on every device. A node at
+  the edge of a particle's stencil got a vanishing mass but the full stress force, so its velocity grew without
+  bound: a block whose particles sat on grid nodes reached about 1e19 m/s within 50 steps. `scene.build` declares
+  the floor as the numeric `mpm_mass_floor`, `(dt / h)^2 max(V_p M_p)` with `M` the P-wave modulus: four times the
+  mass below which the explicit step cannot hold a node driven by one particle. A model without it keeps the old
+  rule (every node with mass takes its force). See "Nearly empty grid nodes" in `docs/topics/mpm.md`.
 - Installing the `simulator` or `trn` extra can no longer pick up the placeholder packages of the same names on PyPI.
 - One diverged environment no longer stops the batch, writes NaN into healthy rows or puts NaN loads on bodies in
   the places below. The bad row is held: it keeps what the step left, takes and gives no load, and the other rows

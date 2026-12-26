@@ -1,7 +1,8 @@
 """Resident TGS from assembled free velocities. The exit already owns integration.
 
 Refresh derived fields from the committed Data before each invocation. By default
-loads are already in the free velocity (as in tgs_integrated_solve). load_steps selects substeps that
+loads are already in the entry velocity (as in tgs_integrated_solve with ``free=None``); with ``free=True``
+the entry adds the frame's smooth kick, timestep * qacc_smooth, as a step runs it. load_steps selects substeps that
 additionally consume the resident world COM wrench, not included in that velocity.
 """
 
@@ -91,7 +92,7 @@ def _leaf(model, name, inputs, emit, auxiliary):
                         shapes[:count], dtypes, tuple(inputs), tuple(outputs))
 
 
-def _entry(cx, data, layout, limits):
+def _entry(cx, data, layout, limits, free=False):
     model = cx.model
     work = mixed._Work(cx)
     records = {}
@@ -109,6 +110,11 @@ def _entry(cx, data, layout, limits):
     offset = work.sub(data.xipos, _conv.gather_static(cx, data.subtree_com, model.body_rootid))
     angular = data.cvel.cols(0, 3)
     linear = work.add(data.cvel.cols(3, 3), work.cross(angular, offset))
+    if free:
+        # the free velocity: the smooth kick of the frame through the body Jacobians at the COM
+        kick = integrated._free_kick(cx, model, data.cdof, data.subtree_com, data.xipos, data.qacc_smooth)
+        linear, angular = work.add(linear, kick[0]), work.add(angular, kick[1])
+        _math._release(cx, *kick)
     result = dict(inv_mass=mass, inv_inertia=world, motion=work.join(linear, angular),
                   displacement=work.op('fill', data.xipos, 0.), **records)
     if len(limits):
@@ -254,10 +260,13 @@ def _exit(cx, fields, rounds, nefc):
     return outputs
 
 
-def build(model, G=1, *, substeps=1, iterations=1, load_steps=(), restitution=0., threshold=0.):
-    """Return a resident Plan. load_steps contains distinct zero-based kick indices."""
+def build(model, G=1, *, substeps=1, iterations=1, load_steps=(), restitution=0., threshold=0., free=False):
+    """Return a resident Plan. load_steps contains distinct zero-based kick indices. ``free=True`` reads
+    ``qacc_smooth`` and starts from the free velocity (see tgs_integrated_solve.kernel.build)."""
     if G != 1 or any(type(count) is not int or count < 1 for count in (substeps, iterations)):
         raise ValueError('resident TGS requires G=1 and positive integer counts')
+    if type(free) is not bool:
+        raise ValueError('expected free True or False')
     load_steps = tuple(load_steps)
     if len(set(load_steps)) != len(load_steps) or any(type(index) is not int or not 0 <= index < substeps
                                                       for index in load_steps):
@@ -304,7 +313,10 @@ def build(model, G=1, *, substeps=1, iterations=1, load_steps=(), restitution=0.
                       'contact_dim', 'contact_friction'))
     if records:
         entry.extend(('cinert', 'xpos'))
-    append('entry', _leaf(model, 'tgs_entry', entry, lambda cx, data: _entry(cx, data, layout, limits), auxiliary))
+    if free:
+        entry.extend(('cdof', 'qacc_smooth'))
+    append('entry', _leaf(model, 'tgs_entry', entry, lambda cx, data: _entry(cx, data, layout, limits, free),
+                          auxiliary))
     state['free_motion'] = state['motion']
     auxiliary['free_motion'] = auxiliary['motion']
     ports = [port for port in stages[0].outputs if port not in _RECORDS]
