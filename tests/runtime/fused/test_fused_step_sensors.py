@@ -30,6 +30,7 @@ def quadruped(size, iterations=None):
     return model, loader.put_data(source, testing.states(source, size, 14), model, np.float32)
 
 
+@pytest.mark.simulator
 def test_groups_take_the_sensors():
     """The quadruped's step is a fusion candidate whose smooth group holds its four sensor families."""
     model, _ = quadruped(1)
@@ -41,6 +42,7 @@ def test_groups_take_the_sensors():
     assert 'sensor_acc_frame' in finish
 
 
+@pytest.mark.simulator
 def test_unknown_smooth_step_is_still_refused():
     """A smooth-phase segment outside the fused modules and sensor families keeps the plan unfused."""
     from neuron_sim.runtime.fused import fused_smooth
