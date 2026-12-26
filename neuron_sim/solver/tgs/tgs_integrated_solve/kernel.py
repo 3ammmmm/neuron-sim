@@ -141,6 +141,28 @@ def _impulse(cx, fields, spin, linear):
                                _conv.gather_static(cx, fields.xpos, bodies), bodies)
 
 
+def _free_kick(cx, model, cdof, com, points, qacc_smooth):
+    """COM twist increments of the frame's smooth forces: (linear, angular), each (nbody, 3).
+
+    The free velocity timestep * qacc_smooth (qacc_smooth (nv, 1)) through the body Jacobians at ``points``
+    (nbody, 3), the COM positions; ``cdof`` (nv, 6) and ``com`` (nbody, 3, the subtree COM) as in
+    ``tgs_integrated_solve.reference.solve`` with ``free``. The world body and bodies without a DOF get zero.
+    """
+    free = cx.binary('scale', qacc_smooth, float(np.float32(model.opt.timestep)))
+    linear, angular = cx.temp(model.nbody, 3), cx.temp(model.nbody, 3)
+    for tile in (linear, angular):
+        cx.issue('fill', tile, tile, 0.)
+    for body, dof, velocity, direction in _math._point_directions(cx, model, cdof, com, points,
+                                                                  range(model.nbody)):
+        for target, axis in ((linear, velocity), (angular, direction)):
+            term = _math._scale(cx, free.rows(dof, 1), axis)
+            row = target.rows(body, 1)
+            cx.issue('add', row, row, term)
+            cx.release(term)
+    cx.release(free)
+    return linear, angular
+
+
 def _limits(model):
     return int(np.count_nonzero(make_constraint_layout(model).efc_type == ConstraintType.LIMIT_JOINT))
 
@@ -173,11 +195,19 @@ def _row_forces(cx, model, nefc, inverse_dt, contact=None, valid=None, friction=
 
 
 def emit(cx, fields, substeps, iterations, nefc):
+    """With a ``qacc_smooth`` field the sweeps start from the free velocity: the entry COM twists plus the smooth
+    kick (``_free_kick``), as the reference solve with ``free = timestep * qacc_smooth``; the frame's constraint
+    force then excludes the kick and qacc stays the whole velocity difference."""
     model = cx.model
     step = float(np.float32(model.opt.timestep))
     duration = float(np.float32(step) / np.float32(substeps))
     if not np.isfinite(duration) or duration <= 0:
         raise ValueError('expected a positive finite substep')
+    if hasattr(fields, 'qacc_smooth') and model.nv:
+        kick = _free_kick(cx, model, fields.cdof, fields.subtree_com, fields.xpos, fields.qacc_smooth)
+        for start, increment in zip((fields.linear, fields.angular), kick, strict=True):
+            cx.issue('add', start, start, increment)
+        _math._release(cx, *kick)
     start, end, position, quat, motion, *trace = tgs_step_entry.emit(cx, fields, duration, substeps, iterations, True)
     trace = mixed.ContactJointTrace(*trace)
     inverse = emit_recip(cx, fields.timestep, seed=lambda ctx, tile: ctx.binary('recip_exact', tile), steps=0)
@@ -205,14 +235,19 @@ def emit(cx, fields, substeps, iterations, nefc):
     return outputs
 
 
-def build(m, G=1, *, substeps=1, iterations=1):
+def build(m, G=1, *, substeps=1, iterations=1, free=False):
+    """``free=True`` reads ``qacc_smooth`` and starts the sweeps from the free velocity (the reference solve with
+    ``free = timestep * qacc_smooth``, as a step runs it); False starts from the entry velocities, which already
+    hold the smooth kick (the reference solve with ``free=None``)."""
     if any(type(count) is not int or count < 1 for count in (substeps, iterations)):
         raise ValueError('expected positive integer substeps and iterations')
+    if type(free) is not bool:
+        raise ValueError('expected free True or False')
     model = m.cast(np.dtype(np.float32))
-    return model.cache((__name__, G, substeps, iterations), lambda: _build(model, G, substeps, iterations))
+    return model.cache((__name__, G, substeps, iterations, free), lambda: _build(model, G, substeps, iterations, free))
 
 
-def _build(model, groups, substeps, iterations):
+def _build(model, groups, substeps, iterations, free=False):
     joint_groups(model)
     layout = make_constraint_layout(model)
     limits = layout.efc_type == ConstraintType.LIMIT_JOINT
@@ -231,6 +266,8 @@ def _build(model, groups, substeps, iterations):
         tables.append((contacts, {'contact_friction': 5}))
     if _records_declared(model):
         tables.append((model.nbody, _RECORDS))
+    if free:
+        tables.append((model.nv, {'qacc_smooth': 1}))
     for rows, widths in tables:
         for name, width in widths.items():
             inputs[name] = cx.temp(max(rows, 1), width, nl.int32 if name in mixed._INTEGER else nl.float32)
@@ -248,11 +285,11 @@ def _build(model, groups, substeps, iterations):
     def kernel(xpos, xquat, linear, angular, inv_mass, inv_inertia, body, anchor, frame, gap0, friction, valid,
                restitution, threshold, joint_body, local_anchor, local_axis, target, side, joint_valid, beta,
                max_impulse, timestep, time, qvel, cdof, subtree_com, ximat, act, act_dot, extra0=None, extra1=None,
-               extra2=None, extra3=None):
+               extra2=None, extra3=None, extra4=None):
         args = (xpos, xquat, linear, angular, inv_mass, inv_inertia, body, anchor, frame, gap0, friction, valid,
                 restitution, threshold, joint_body, local_anchor, local_axis, target, side, joint_valid, beta,
                 max_impulse, timestep, time, qvel, cdof, subtree_com, ximat, act, act_dot, extra0, extra1, extra2,
-                extra3)
+                extra3, extra4)
         slots = [nl.ndarray(shape, types[index], buffer=nl.sbuf) for index, shape in enumerate(shapes)]
         for index in range(count):
             nisa.dma_copy(dst=slots[index], src=args[index])

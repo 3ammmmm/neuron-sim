@@ -88,17 +88,20 @@ def runner(request, tmp_path_factory):
             assert 0 < report['sbuf_bytes_per_partition'] <= _conv.CAPACITY
             return outputs
 
-        def run(model, data, substeps=1, iterations=1, G=1, **options):
+        def run(model, data, substeps=1, iterations=1, G=1, free=False, **options):
+            """free=True: the kernel built with free=True against the reference solve with
+            free = timestep * qacc_smooth (the step's form)."""
             assert integrated.BINDING == numpy_ref.BINDING
             initial = {name: getattr(data, name).copy() for name in numpy_ref.BINDING.writes}
-            expected = numpy_ref.run(model, data, substeps, iterations, **options)
-            kernel = integrated.build(model, G=G, substeps=substeps, iterations=iterations)
+            kick = data.dtype.type(model.opt.timestep) * data.qacc_smooth if free else None
+            expected = numpy_ref.run(model, data, substeps, iterations, free=kick, **options)
+            kernel = integrated.build(model, G=G, substeps=substeps, iterations=iterations, free=free)
             assert 0 < kernel.sbuf_peak <= _conv.CAPACITY
             if request.param == 'trn2':
                 actual = kernel.run(data, launch, **options)
             else:
                 with _testing.simulator_only():
-                    if substeps == iterations == G == 1 and not options:
+                    if substeps == iterations == G == 1 and not options and not free:
                         actual = launcher.run_segment(model, data, integrated.BINDING.segment, device='sim')
                         info = launcher.last_run()
                         assert info['executed'] == 'simulator' and info['kernel_module'] == ops.label(
@@ -282,6 +285,35 @@ def test_rebuild_joint_and_contact(runner):
         equal(data.qfrc_constraint, data.qacc)
         assert np.abs(data.efc_force).max() > 0  # the kernel writes the slide-limit and contact rows
         check(data.act, [[min(1, .625 + .25 * (frame + 1)), .125 - (frame + 1) * .125 * (1 - np.exp(-.5))]], 'act')
+
+
+FREE_KICK = '''<mujoco><option timestep=".125" gravity="0 0 -9.81" cone="elliptic"/>
+  <default><geom condim="1"/></default><worldbody><geom type="plane" size="2 2 .1"/>
+    <body pos="0 0 .2421875"><freejoint/><geom size=".25" pos=".125 0 0" mass="1"/>
+      <body pos=".5 0 0"><joint type="slide" axis="0 0 1" range="-.25 .25"/><geom size=".125" mass="2"/></body>
+    </body></worldbody></mujoco>'''
+
+
+def test_kernel_free_velocity(runner):
+    """Built with free=True the kernel starts the sweeps from the entry velocity plus timestep * qacc_smooth
+    through the COM Jacobians (a free body carrying a slide child, on the floor), as the reference solve with
+    free does; without it the same entry leaves qacc_smooth unread."""
+    model, data = scene(FREE_KICK, np.float32, 3)
+    data.qvel[:, :6] = [[.125, .25, -.375, .5, -.25, .75]]
+    data.qvel[:, 6] = [-.5, 0, .5]
+    data.qacc_smooth[:] = np.array([[1, -2, -9.81, .5, 3, -1, 4], [0, 0, -9.81, 0, 0, 0, -9.81],
+                                    [-1, 2, 0, -.5, 0, 2, 0]], np.float32)
+    entry = assemble(model, data)
+    assert entry.efc_active.any()
+    kicked = runner(model, entry, 2, 2, free=True)
+    plain = runner(model, entry, 2, 2)
+    assert np.abs(kicked.qvel - plain.qvel).max() > .1
+    # in free fall (no contact, the slide inside its range) the bodies take exactly the kick
+    model, data = scene(FREE_KICK.replace('pos="0 0 .2421875"', 'pos="0 0 2"'), np.float32)
+    data.qacc_smooth[:] = [[0, 0, -9.81, 0, 0, 0, 0]]
+    falling = runner(model, assemble(model, data), free=True)
+    check(falling.qvel, [[0, 0, -9.81 / 8, 0, 0, 0, 0]], 'falling')
+    equal(falling.qfrc_constraint, 0)
 
 
 @pytest.fixture(params=[np.float32, np.float64])
@@ -538,3 +570,32 @@ def test_diverged_record_environment_stays_in_its_row():
     for name in integrated.BINDING.writes:
         equal(getattr(result, name)[1], getattr(clean, name)[1], err_msg=name)
     assert IterativeStepState(model, poisoned).records() is not None
+
+
+@pytest.mark.simulator
+@pytest.mark.parametrize('substeps', [1, 2])
+def test_step_starts_from_free_velocity(substeps):
+    """A step with Options(method='tgs') on the simulator runs the tgs_integrated_solve kernel with the frame's
+    gravity kick: a falling box gains timestep * g per step, and a box on the floor matches the reference device."""
+    from neuron_sim.runtime import launcher
+    from neuron_sim.sim import Sim
+    from neuron_sim.solver.solver import Options
+
+    xml = '''<mujoco><option timestep=".01" cone="elliptic"/><worldbody><geom type="plane" size="4 4 .1"/>
+      <body pos="0 0 1"><freejoint/><geom type="box" size=".1 .1 .1" mass="2"/></body>
+      <body pos="1 0 .099"><freejoint/><geom type="box" size=".1 .1 .1" mass="2"/></body>
+      </worldbody></mujoco>'''
+    options = Options(method='tgs', substeps=substeps, iterations=4)
+    results = {}
+    for device in ('sim', 'reference'):
+        sim = Sim(xml, 2, device, np.float32, options=(options,))
+        sim.step(3)
+        if device == 'sim':
+            records = [record for record in launcher.last_run()['steps']
+                       if record['segment'] == 'tgs_integrated_solve']
+            assert records and all(record['execution'] != 'host' for record in records)
+        results[device] = sim.read('qpos', 'qvel')
+    actual, expected = results['sim'], results['reference']
+    np.testing.assert_allclose(actual['qvel'][:, 2], -3 * .01 * 9.81, rtol=1e-5)
+    for field in ('qpos', 'qvel'):
+        np.testing.assert_allclose(actual[field], expected[field], rtol=1e-4, atol=1e-5, err_msg=field)
