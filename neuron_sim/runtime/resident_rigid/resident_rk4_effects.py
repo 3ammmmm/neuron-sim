@@ -64,9 +64,20 @@ class Effects:
     commit: Names
 
 
+def _segment_binding(name):
+    """The segment's BINDING from its static role, so describing a plan never imports NKI code.
+
+    The kernel role is consulted only for a segment without a static role (a provided one).
+    """
+    try:
+        return ops.locate(name, 'static').BINDING
+    except (ops.MissingOperator, AttributeError):
+        return ops.locate(name, 'kernel').BINDING
+
+
 def _binding(step):
     if step.kind == 'segment':
-        binding = ops.locate(step.name, 'kernel').BINDING
+        binding = _segment_binding(step.name)
         if binding.segment != step.name:
             raise ValueError(f'{step.name}: mismatched segment declaration')
         return binding

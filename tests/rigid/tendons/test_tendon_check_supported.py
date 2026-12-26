@@ -31,6 +31,22 @@ def chain_model(first, second):
       </mujoco>''')
 
 
+def sphere_chain_model(first, second):
+    """A two-geom wrap chain with the given shapes, edited into the compiled model.
+
+    The MuJoCo compiler (4.1) refuses such a chain in XML ("a wrapping chain only supports
+    cylinders"), so the sphere reaches the loader only through an MjModel edited after
+    compilation; the load-time refusal is what guards that path.
+    """
+    mjm = chain_model("cylinder", "cylinder")
+    wraps = np.flatnonzero(mjm.wrap_type == mujoco.mjtWrap.mjWRAP_CYLINDER)
+    for wrap, shape in zip(wraps, (first, second), strict=True):
+        if shape == "sphere":
+            mjm.wrap_type[wrap] = mujoco.mjtWrap.mjWRAP_SPHERE
+            mjm.geom_type[mjm.wrap_objid[wrap]] = mujoco.mjtGeom.mjGEOM_SPHERE
+    return mjm
+
+
 def test_cylinder_chain_is_accepted():
     model = loader.put_model(chain_model("cylinder", "cylinder"))
     check_supported(model)
@@ -42,7 +58,7 @@ def test_chain_with_a_sphere_is_refused_when_the_sim_is_made(shapes):
     import neuron_sim as ns
     from neuron_sim.errors import UnsupportedModelError
 
-    mjm = chain_model(*shapes)
+    mjm = sphere_chain_model(*shapes)
     with pytest.raises(NotImplementedError, match=r"^tendon: chain with non-cylinder geometry in tendon 0;"):
         loader.put_model(mjm)
     with pytest.raises(UnsupportedModelError, match="tendon: chain with non-cylinder geometry in tendon 0; "
