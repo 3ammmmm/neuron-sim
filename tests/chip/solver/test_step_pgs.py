@@ -83,8 +83,12 @@ def solve_reference(model, ports):
     responses = solve_m.solve(model, ports.qLD.astype(float), ports.qLDiagInv.astype(float), forces.swapaxes(0, 1))
     terms = np.concatenate((ports.qacc_smooth[None], responses.swapaxes(0, 1)))
     values = {name: getattr(result, name) for name in BINDING.writes}
-    rules = {name: dict(kind='float' if name in ('pgs_impulse', 'pgs_contact_impulse', 'efc_force') else 'exact')
+    rules = {name: dict(kind='float' if name in ('pgs_impulse', 'pgs_contact_impulse') else 'exact')
              for name in values}
+    # efc_force is the row impulse times 1/dt (exact: dt = 1/16), so it carries the impulse bound times 1/dt;
+    # the floor of one impulse unit is 1/dt force units (measured on the chip: an impulse at 0.41 of its
+    # bound came out as a force at 6.4 times the unscaled one).
+    rules['efc_force'] = dict(kind='float', unit=float(1 / DT))
     rules['qfrc_constraint'] = dict(kind='sum', rounds=rounds, terms=forces)
     rules['qacc'] = dict(kind='sum', rounds=rounds, terms=terms)
     return values, rules
