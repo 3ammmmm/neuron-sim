@@ -63,7 +63,7 @@ def sequence(dtype, size):
     model = loader.put_model(source).cast(dtype)
     if chip:
         plan = contact_assemble.build(model, G=1)
-        assert plan.info == (('broadphase', SEGMENT, '_contact_compact'),)
+        assert plan.info == (('broadphase', SEGMENT, 'contact_compact'),)
         view = _testing.resident_view(model, loader.make_data(model, size, dtype))
     order = tuple(FRAMES)
     for step in range(len(order)):
