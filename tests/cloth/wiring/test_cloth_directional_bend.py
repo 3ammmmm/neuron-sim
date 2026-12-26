@@ -16,6 +16,7 @@ def test_cloth_directional_bend_hinges():
         expected = ops.reference('cloth_directional_bend')(
             HINGE_UV[before['hinge_id'][row]], before['position'][row:row + 1, :count], before['hinges'][row],
             2., .5, rest_angle=after['rest_angle'][row:row + 1], active=before['active'][row:row + 1])
-        assert expected.force.any()
+        # case.panel lifts node 3 by -.5, 0 and .5: the middle row is a flat hinge at its rest angle, no force.
+        assert expected.force.any() == bool(before['position'][row, 3, 2])
         assert_array_equal(after['bending_force'][row], expected.force[0])
     case.check_motion(before, after)

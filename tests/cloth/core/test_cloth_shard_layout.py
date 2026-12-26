@@ -23,7 +23,9 @@ def mesh(seams=True):
 
 
 def declaration(model):
-    sim = Sim(XML, 1, 'sim')
+    # The advance declaration is the same on every device (step_cloth.enable hands one ClothAdvance to
+    # step_extension.enable); the reference device declares it without the kernel toolchain.
+    sim = Sim(XML, 1, 'cpu')
     step_cloth.enable(sim, model, state.pack(model, cloth.create(model.binding, [0])))
     extension, = plan.declarations(sim._model)
     return extension
