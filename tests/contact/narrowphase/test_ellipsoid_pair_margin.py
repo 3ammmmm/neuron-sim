@@ -140,9 +140,20 @@ def test_sphere_center_on_ellipsoid_surface(margin):
     assert result.cand_dist[0, slot] < -.05
 
 
+def _near_surface(x, y, gap=5e-7):
+    """The ellipsoid offset that puts the sphere's center ``gap`` outside OVAL's surface above (x, y)."""
+    axes = np.array([.5, .3, .2])
+    surface = np.array([x, y, axes[2] * np.sqrt(1 - (x / axes[0]) ** 2 - (y / axes[1]) ** 2)])
+    normal = surface / axes ** 2
+    return tuple(-(surface + gap * normal / np.linalg.norm(normal)))
+
+
 # Ellipsoid offsets that put the sphere's center just outside the surface, within ccd_tolerance (1e-6):
-# past the +x tip and past the +z tip. The last center is clearly apart, as a control.
-NEAR_OFFSETS = [(-.5 - 5e-7, 0, 0), (0, 0, -.2 - 5e-7), (-.65, 0, 0)]
+# past the +x tip and just beside the +z tip. The last center is clearly apart, as a control.
+# The second center is off the z axis on purpose: exactly on it the pose is mirror symmetric in x, the EPA
+# polytope has two mirror nearest faces whose distances tie to rounding, and float32 and float64 runs pick
+# opposite ones (contact x of +3.6e-4 or -3.6e-4, normal x of -8.4e-3 or +8.4e-3), a tie and not an error.
+NEAR_OFFSETS = [(-.5 - 5e-7, 0, 0), _near_surface(.01, .005), (-.65, 0, 0)]
 
 
 @pytest.mark.simulator
@@ -150,10 +161,14 @@ NEAR_OFFSETS = [(-.5 - 5e-7, 0, 0), (0, 0, -.2 - 5e-7), (-.65, 0, 0)]
 def test_sphere_center_near_ellipsoid_surface_on_the_simulator(margin):
     """A center within ccd_tolerance outside the surface makes a deep contact on the device too.
 
-    The shallow query does not cover such a center, so the device takes the EPA record, as cpu does.
+    The shallow query does not cover such a center, so the device takes the EPA record, as cpu does. That
+    EPA runs at zero margin with or without one, so the contact is MuJoCo's zero-margin one; MuJoCo's own
+    EPA on the margin-inflated shapes has the same depth to about 1e-4 but stops on another polytope (see
+    test_sphere_center_on_ellipsoid_surface).
     """
     mjm = _model(SPHERE, OVAL, margin)
     model, data, states = _states(mjm, NEAR_OFFSETS, np.float32)
+    _, _, plain = _states(_model(SPHERE, OVAL, 0.), NEAR_OFFSETS, np.float64)
     assert [state.ncon for state in states] == [1, 1, 0]
     want = run_segment(model, data, 'narrowphase_sphere_ellipsoid', device='reference')
     got = run_segment(model, data, 'narrowphase_sphere_ellipsoid', device='sim')
@@ -165,6 +180,8 @@ def test_sphere_center_near_ellipsoid_surface_on_the_simulator(margin):
         np.testing.assert_allclose(getattr(got, name)[:, slot], getattr(want, name)[:, slot], atol=2e-5,
                                    err_msg=name)
     for env in (0, 1):
-        contact, = states[env].contact
+        contact, = plain[env].contact
         np.testing.assert_allclose(got.cand_dist[env, slot], contact.dist, atol=1e-4)
         np.testing.assert_allclose(got.cand_frame[env, slot, 0], contact.frame[:3], atol=1e-4)
+        inflated, = states[env].contact
+        np.testing.assert_allclose(got.cand_dist[env, slot], inflated.dist, atol=2e-4)

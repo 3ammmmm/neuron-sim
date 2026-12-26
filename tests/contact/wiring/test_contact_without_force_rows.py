@@ -10,8 +10,13 @@ from neuron_sim.runtime.layout_constraint import make_constraint_layout
 from neuron_sim.sim import Sim
 
 
-def stack(device, index=0, steps=5):
-    """Two environments of the box stack, the second pushed, stepped ``steps`` times."""
+def stack(device, index=0, steps=15):
+    """Two environments of the box stack, the second pushed, stepped ``steps`` times.
+
+    The boxes start 1 mm above the floor and 2 mm above each other, so the first contacts appear at step 8 (the
+    bottom box on the floor) and the second box lands at step 14; 15 steps of 2 ms give both environments 9
+    contacts, as MuJoCo does. Five steps, the old default, leave every box in the air.
+    """
     sim = Sim(neuron_sim.asset('boxstack', index), nenv=2, device=device)
     sim.reset(env_ids=[1], keyframe=1)
     sim.step(steps)
