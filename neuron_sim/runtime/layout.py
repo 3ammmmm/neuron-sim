@@ -13,6 +13,55 @@ from neuron_sim.runtime import flags
 from neuron_sim.types import make_data_class
 
 
+# Partitions per environment (P). P = 1 is the default layout: one environment per SBUF partition, G of them
+# packed in each. With P > 1 one environment spans P consecutive partitions, so a launch covers 128 / P
+# environments and the batch loop runs ceil(nenv * P / 128) times. G and P never both exceed 1.
+
+PARTITIONS = "partitions_per_env"
+"""``Model.stat`` key of the partitions per environment a builder chose for the model's wide kernels."""
+
+TILES = ("env", "wide", "replicated", "compact")
+"""How one environment's field sits on the device with P > 1.
+
+- ``"env"``: one partition per environment, as with P = 1. The field keeps P = 1 whatever the model's P.
+- ``"wide"``: the leading axis (particles, nodes, elements) is split over the environment's P partitions.
+  Element ``i`` sits in partition ``i % P`` of the environment, row ``i // P``; the last row is padded.
+- ``"replicated"``: the environment's whole value is copied into each of its P partitions.
+- ``"compact"``: one HBM row per environment, ``128 / P`` rows per stored batch; a kernel broadcasts the row
+  over the environment's partitions when it loads it. In SBUF it is laid out like ``"replicated"``.
+
+Padding of a wide field: the elements past ``n`` in the last row hold the field's fill (``FieldSpec.tile_fill``,
+or copies of the environment's first element when it is None) only as uploaded, host-written or initialised.
+Once a kernel writes the field, its padding holds whatever that kernel computed there. A kernel must therefore
+never rely on the padding of a field a kernel writes: it clears it with :func:`wide_valid` or a validity field.
+Fields no kernel writes (index tables, validity masks) keep their fill, so an index field of the matrix-engine
+exchange pads with ``exchange_ops.static.NONE`` and a validity field with 0. A kernel that reads a wide
+port declares the same fill as the stored field (``conv.Kernel.port_fills``); launches refuse a mismatch.
+"""
+
+
+def _partitions(P):
+    if isinstance(P, (bool, np.bool_)) or index(P) < 1 or 128 % index(P):
+        raise ValueError("P must be a positive integer that divides 128")
+    return int(P)
+
+
+def _tile(tile):
+    if tile not in TILES:
+        raise ValueError(f"unknown tile layout {tile!r}; expected one of {TILES}")
+    return tile
+
+
+def _fill(fill):
+    """``fill`` as a float; NaN is refused, since a NaN fill never compares equal to itself."""
+    if isinstance(fill, (bool, np.bool_)):
+        raise ValueError("tile fill must be a number")
+    fill = float(fill)
+    if fill != fill:
+        raise ValueError("tile fill cannot be NaN")
+    return fill
+
+
 @dataclass(frozen=True)
 class FieldSpec:
     """One field of the batch.
@@ -155,55 +204,6 @@ def _width(G):
     if isinstance(G, (bool, np.bool_)) or index(G) < 1:
         raise ValueError("G must be a positive integer")
     return int(G)
-
-
-# Partitions per environment (P). P = 1 is the default layout: one environment per SBUF partition, G of them
-# packed in each. With P > 1 one environment spans P consecutive partitions, so a launch covers 128 / P
-# environments and the batch loop runs ceil(nenv * P / 128) times. G and P never both exceed 1.
-
-PARTITIONS = "partitions_per_env"
-"""``Model.stat`` key of the partitions per environment a builder chose for the model's wide kernels."""
-
-TILES = ("env", "wide", "replicated", "compact")
-"""How one environment's field sits on the device with P > 1.
-
-- ``"env"``: one partition per environment, as with P = 1. The field keeps P = 1 whatever the model's P.
-- ``"wide"``: the leading axis (particles, nodes, elements) is split over the environment's P partitions.
-  Element ``i`` sits in partition ``i % P`` of the environment, row ``i // P``; the last row is padded.
-- ``"replicated"``: the environment's whole value is copied into each of its P partitions.
-- ``"compact"``: one HBM row per environment, ``128 / P`` rows per stored batch; a kernel broadcasts the row
-  over the environment's partitions when it loads it. In SBUF it is laid out like ``"replicated"``.
-
-Padding of a wide field: the elements past ``n`` in the last row hold the field's fill (``FieldSpec.tile_fill``,
-or copies of the environment's first element when it is None) only as uploaded, host-written or initialised.
-Once a kernel writes the field, its padding holds whatever that kernel computed there. A kernel must therefore
-never rely on the padding of a field a kernel writes: it clears it with :func:`wide_valid` or a validity field.
-Fields no kernel writes (index tables, validity masks) keep their fill, so an index field of the matrix-engine
-exchange pads with ``exchange_ops.static.NONE`` and a validity field with 0. A kernel that reads a wide
-port declares the same fill as the stored field (``conv.Kernel.port_fills``); launches refuse a mismatch.
-"""
-
-
-def _partitions(P):
-    if isinstance(P, (bool, np.bool_)) or index(P) < 1 or 128 % index(P):
-        raise ValueError("P must be a positive integer that divides 128")
-    return int(P)
-
-
-def _tile(tile):
-    if tile not in TILES:
-        raise ValueError(f"unknown tile layout {tile!r}; expected one of {TILES}")
-    return tile
-
-
-def _fill(fill):
-    """``fill`` as a float; NaN is refused, since a NaN fill never compares equal to itself."""
-    if isinstance(fill, (bool, np.bool_)):
-        raise ValueError("tile fill must be a number")
-    fill = float(fill)
-    if fill != fill:
-        raise ValueError("tile fill cannot be NaN")
-    return fill
 
 
 def partitions(model):
