@@ -444,7 +444,7 @@ def kernel_batch(seed, shape=(2, 200), glass_roughness=None):
     normal = unit(rng, shape)
     side = np.where(rng.random(shape) < 0.7, 1., -1.)[..., None]
     wo = toward(rng, normal * side)
-    wi = toward(rng, normal * np.where(rng.random(shape) < 0.8, side, -side))
+    wi = toward(rng, normal * np.where(rng.random(shape)[..., None] < 0.8, side, -side))
     u = rng.random((*shape, 4))
     mask = rng.random(shape) < 0.9
     return tuple(array.astype(np.float32) for array in (rows, normal, wo, wi, u)) + (mask,)
