@@ -281,6 +281,16 @@ def test_crashed_shards(journals):
     ]
 
 
+def test_a_shard_with_failing_tests_only_is_not_crashed(journals):
+    # pytest returned 1 to the worker: the tests failed, the JUnit file is whole and nothing is left unfinished.
+    write(journals, "11.exit", "1\n")
+    write(journals, "11.jsonl", journal(["collected", ["tests/chip/test_c.py::test_c"]],
+                                        ["start", "tests/chip/test_c.py::test_c"],
+                                        ["end", "tests/chip/test_c.py::test_c"], ["finish", 1], ["returned", 1]))
+    assert [row["shard"] for row in triage.crashed_shards(journals)] == ["2", "10"]
+    assert triage.unfinished_nodes(journals) == {"tests/chip/test_b.py::test_2"}
+
+
 def test_crashed_shards_of_a_missing_folder(tmp_path):
     assert triage.crashed_shards(tmp_path / "missing") == []
 
@@ -312,7 +322,9 @@ def test_main_writes_every_output(tmp_path, journals):
     assert report["inputs"] == [str(xml)]
     assert report["totals"]["failed"] == 2
     assert report["totals"]["error"] == 1
-    assert (out / "failed.txt").read_text() == "tests/fem/test_b.py\ntests/rigid/test_a.py::test_bad\n"
+    # The test that was running when shard 2 crashed has no JUnit record; the rerun list holds it too.
+    assert (out / "failed.txt").read_text() == ("tests/chip/test_b.py::test_2\ntests/fem/test_b.py\n"
+                                                "tests/rigid/test_a.py::test_bad\n")
     assert (out / "t.md").read_text().startswith("# cpu tier\n")
     assert len(report["crashed_shards"]) == 2
 
@@ -346,6 +358,30 @@ def test_main_with_bad_xml(tmp_path, capsys):
     bad = write(tmp_path, "bad.xml", "<testsuites><testcase")
     assert triage.main([str(bad), "--output", str(tmp_path / "t.md")]) == 2
     assert "bad.xml" in capsys.readouterr().err
+
+
+def test_main_reads_the_other_files_when_one_is_cut_short(tmp_path, capsys):
+    good = write(tmp_path, "junit/1.xml", suite(junit_case("tests.a.test_b", "test_c")))
+    bad = write(tmp_path, "junit/2.xml", "<testsuites><testcase")
+    out = tmp_path / "t.json"
+    assert triage.main([str(tmp_path / "junit"), "--output", str(tmp_path / "t.md"), "--json", str(out),
+                        "--root", str(tmp_path)]) == 2
+    report = json.loads(out.read_text())
+    assert report["totals"]["passed"] == 1
+    assert report["inputs"] == [str(good)]
+    assert report["unreadable"] == [str(bad)]
+    assert "## Unreadable JUnit files" in (tmp_path / "t.md").read_text()
+    assert "2.xml" in capsys.readouterr().err
+
+
+def test_main_reports_crashed_shards_without_any_junit_file(tmp_path, journals):
+    out = tmp_path / "t.json"
+    assert triage.main([str(journals), "--output", str(tmp_path / "t.md"), "--json", str(out),
+                        "--chip-journals", str(journals)]) == 2
+    report = json.loads(out.read_text())
+    assert report["totals"]["tests"] == 0
+    assert [row["shard"] for row in report["crashed_shards"]] == ["2", "10"]
+    assert report["failed_nodes"] == ["tests/chip/test_b.py::test_2"]
 
 
 @pytest.mark.parametrize("module", [False, True], ids=["script", "module"])

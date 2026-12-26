@@ -155,11 +155,17 @@ def jsonable(value):
 
 
 def write_report(path, report):
-    """Write ``report`` as indented JSON to ``path``, creating parent folders. NaN and infinities become null."""
+    """Write ``report`` as indented JSON to ``path``, creating parent folders. NaN and infinities become null.
+
+    The text goes to a temporary file beside ``path`` that then replaces it, so a run stopped during the write
+    leaves the previous complete report, never a truncated one.
+    """
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(jsonable(report), indent=2, allow_nan=False)
-    path.write_text(text + "\n", encoding="utf-8")
+    partial = path.with_name(path.name + ".partial")
+    partial.write_text(text + "\n", encoding="utf-8")
+    os.replace(partial, path)
     return path
 
 

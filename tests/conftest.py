@@ -22,6 +22,7 @@ with the reason: the numbers would mean nothing and no test would say so.
 """
 
 import importlib
+import os
 import sys
 import types
 from pathlib import Path
@@ -105,6 +106,12 @@ def pytest_configure(config):
             missing.append(f'no Trainium device ({DEVICE_NODE} not found)')
         if missing:
             raise pytest.UsageError('--chip needs: ' + '; '.join(missing))
+        # _trn2_target below is function-scoped, so module- and session-scoped fixtures of chip tests run before it
+        # (test_fused_step.py's result asserts LNC=1). Give the whole chip run the same trn2 target and LNC=1: the
+        # NEURON_RT_VISIBLE_CORES range of the chip day (0-7) counts LNC=1 cores, and a trn2.3xlarge has only 4 at
+        # the runtime's default LNC=2.
+        os.environ['NEURON_PLATFORM_TARGET_OVERRIDE'] = 'trn2'
+        os.environ['NEURON_LOGICAL_NC_CONFIG'] = '1'
     config.stash[SKIP_REASONS] = reasons
     config.stash[REFERENCE_SKIP] = mujoco_version_reason() or ''
     absent = {name: toolchain.problem(name) or 'not installed'

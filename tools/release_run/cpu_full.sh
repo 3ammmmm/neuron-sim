@@ -25,9 +25,11 @@
 #   SIM_TIMEOUT    seconds one test of the simulator step may take (default 3600)
 #   NEURON_PINS    exact toolchain pins added to the install line with --with-simulator,
 #                  for example "nki==X neuronx-cc==Y"
+#   NEURON_SIM_COMMIT  commit recorded in run.env when the tree has no .git (a `git archive` copy)
 #
 # Steps, in order (stop: a failure ends the run; continue: the run goes on):
-#   preflight         stop      Python 3.12+ and git are there; prints the commit and whether the tree is dirty
+#   preflight         stop      Python 3.12+ is there; prints the commit and whether the tree is dirty (unknown
+#                               without .git, as in a `git archive` copy)
 #   static-package    continue  $PYTHON -B tools/check_package.py --strict
 #   static-manifest   continue  $PYTHON -B tools/build_manifest.py --check
 #   static-imports    continue  $PYTHON -B tools/check_imports_static.py --collection
@@ -120,17 +122,13 @@ preflight() {
     else
         echo "python: $(command -v "$PYTHON") $("$PYTHON" -c 'import platform; print(platform.python_version())')"
     fi
-    if command -v git >/dev/null 2>&1; then
-        echo "commit: $(git -C "$RR_ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
-        if [[ -n "$(git -C "$RR_ROOT" status --porcelain 2>/dev/null)" ]]; then
-            echo "tree: dirty (uncommitted changes)"
-        else
-            echo "tree: clean"
-        fi
-    else
-        echo "error: git not found"
-        status=1
-    fi
+    # rr_init read both; a tree without .git (a `git archive` copy) or a host without git gives unknown.
+    echo "commit: $RR_COMMIT"
+    case $RR_DIRTY in
+        1) echo "tree: dirty (uncommitted changes)" ;;
+        0) echo "tree: clean" ;;
+        *) echo "tree: unknown (not a git checkout, or git not found; set NEURON_SIM_COMMIT to record the commit)" ;;
+    esac
     echo "results: $RR_RESULTS"
     echo "jobs: $JOBS; test timeout: ${TEST_TIMEOUT} s; simulator timeout: ${SIM_TIMEOUT} s"
     echo "editable: $EDITABLE; with simulator: $WITH_SIMULATOR; pins: ${NEURON_PINS:-none}"

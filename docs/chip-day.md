@@ -138,7 +138,7 @@ the knob is set.
 | 05 | `simulator` | The simulator tier: `python -m pytest tests -m "(simulator or compiled) and not chip" -n $JOBS --timeout $SIM_TIMEOUT` | no | `junit/simulator.xml` |
 | 06 | `triage-simulator` | `triage.py` on the simulator JUnit file; skipped when there is none | no | `triage-simulator.md`, `.json`, `failed-simulator.txt` |
 | 07 | `chip` | The chip tier: `python -m tools.release_run.chip_suite`, serial, one process per shard, `--timeout $CHIP_TIMEOUT --timeout-method=thread` | no | `chip/journals/` |
-| 08 | `triage-chip` | `triage.py` on the shard JUnit files, with the crashed shards; skipped when `chip/journals/` holds no `.xml` | no | `triage-chip.md`, `.json`, `failed-chip.txt` |
+| 08 | `triage-chip` | `triage.py` on the shard JUnit files, with the crashed shards; skipped when `chip/journals/` holds no `.xml` and no `.exit` file | no | `triage-chip.md`, `.json`, `failed-chip.txt` |
 | 09 | `bench-default` | `<bench> --nenv 128,1024`: the step without the fused program, for reference | no | `bench/default.json` |
 | 10 | `bench-fused` | `<bench> --nenv $BENCH_NENV --fused`: the base of the speed settings | no | `bench/fused.json` |
 | 11 | `bench-g2` | `<bench> --nenv $BENCH_NENV --fused --envs-per-partition 2`: speed setting 1 alone | no | `bench/fused-g2.json` |
