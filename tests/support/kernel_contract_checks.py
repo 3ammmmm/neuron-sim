@@ -44,8 +44,12 @@ def _module(segment):
 
 
 @contextmanager
-def simulator_only():
-    """Test-only execution witness; fail even when a fallback agrees numerically."""
+def simulator_only(launch=True):
+    """Test-only execution witness; fail even when a fallback agrees numerically.
+
+    The reference is never allowed to run. ``launch=False`` is for calls with no kernel work (every sampled
+    output has zero elements): there the simulator must not launch either.
+    """
     import nki._simulator as backend
 
     root = Path(_conv.__file__).resolve().parents[2]
@@ -56,6 +60,7 @@ def simulator_only():
                   if unit.shape == "module" and unit.reference and not unit.kernel}
     witness = backend.simulate_kernel.__code__
     called = False
+    old = sys.getprofile()
 
     def observe(frame, event, arg):
         nonlocal called
@@ -63,14 +68,18 @@ def simulator_only():
             if frame.f_code.co_filename in numpy_ref:
                 raise AssertionError("simulator called the reference")
             called |= frame.f_code is witness
+        if old is not None:                 # a nested witness: the enclosing one sees the same calls
+            old(frame, event, arg)
 
-    old = sys.getprofile()
     sys.setprofile(observe)
     try:
         yield
     finally:
         sys.setprofile(old)
-    assert called, "NKI simulator did not execute"
+    if launch:
+        assert called, "NKI simulator did not execute"
+    else:
+        assert not called, "NKI simulator launched for a call with no work"
 
 
 def resident_view(model, data):

@@ -20,13 +20,15 @@ from tests.solver.core.test_cg_zero_step_row_force import MODEL, c_point
 SEGMENT = 'solve_cg@training'
 
 
-def execute(kernel, fields, compiled, folder):
+def execute(kernel, fields, compiled, folder, launch=True):
+    """``launch=False``: the simulated call has no kernel work (every written field is empty), so nothing
+    launches."""
     from tests.support import kernel_contract_checks as _testing
 
     nenv = len(fields['qacc'])
     data = make_data_class(fields)(nenv=nenv, dtype=np.float32, **fields)
     if not compiled:
-        with _testing.simulator_only():
+        with _testing.simulator_only(launch):
             result = kernel.simulate(data)
         return {name: getattr(result, name) for name in kernel.writes}
     compiler = compiled_support.fresh()
@@ -117,7 +119,7 @@ def test_empty_layout(body, compiled, tmp_path):
     fields = dict(qacc=data.qacc + 1., search=data.qacc + 4., alpha=np.array([.5], np.float32),
                   current_force=data.efc_force, candidate_force=data.efc_force, efc_active=data.efc_active,
                   efc_J=data.efc_J, qfrc_constraint=data.qfrc_constraint + 9.)
-    got = execute(commit.build(model), fields, compiled, tmp_path)
+    got = execute(commit.build(model), fields, compiled, tmp_path, launch=bool(model.nv))
     np.testing.assert_array_equal(got['qacc'], data.qacc + 3., strict=True)
     np.testing.assert_array_equal(got['qfrc_constraint'], np.zeros_like(data.qacc), strict=True)
 

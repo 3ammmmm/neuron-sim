@@ -19,14 +19,17 @@ def temperatures(count=COUNT):
     return np.broadcast_to(300 + 4 * np.arange(grid[-1], dtype=np.float32), grid).copy()
 
 
-def heated(*terms, state, count=COUNT, **options):
+def heated(*terms, state, count=COUNT, length=None, **options):
     """A Sim on the simulator with the first frame of the step entry cases, ``terms`` switched on and the
-    added ``state``; also the frame's target and controls."""
+    added ``state``; also the frame's target and controls. ``length`` maps a segment slot to the length it gets
+    in every environment instead of the case's."""
     from neuron_sim.sim import Sim
     from tests.cable.core.test_step_cable_behaviour import XML
 
     sim = Sim(XML, count, 'sim')
     target, controls = cases.inputs(count, 0, None)
+    for slot, value in (length or {}).items():
+        target['length'][..., slot] = value
     sim.attach(ns.cable.Options(target, cases.MATERIALS, controls, terms=terms, state=state, **options))
     return sim, target, controls
 

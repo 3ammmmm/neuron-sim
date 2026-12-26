@@ -14,11 +14,12 @@ from tests.support import compiled as compiled_support
 from tests.support import fixtures as testing
 
 
-def run(kernel, data, compiled, folder):
+def run(kernel, data, compiled, folder, launch=True):
+    """``launch=False``: the simulated call has no kernel work (qfrc_constraint is empty), so nothing launches."""
     from tests.support import kernel_contract_checks as _testing
 
     if not compiled:
-        with _testing.simulator_only():
+        with _testing.simulator_only(launch):
             return kernel.simulate(data).qfrc_constraint
     compiler = compiled_support.fresh()
     dofs = data.qfrc_constraint.shape[1]
@@ -85,7 +86,7 @@ def test_empty_layout(body, compiled, tmp_path):
     data = loader.put_data(mjm, [mujoco.MjData(mjm)], model, dtype=np.float32)
     assert data.efc_active.shape == (1, 0)
     data.qfrc_constraint.fill(19.)
-    actual = run(exit_force.build(model), data, compiled, tmp_path)
+    actual = run(exit_force.build(model), data, compiled, tmp_path, launch=bool(model.nv))
     np.testing.assert_array_equal(actual, np.zeros_like(data.qfrc_constraint), strict=True)
 
 

@@ -18,7 +18,11 @@ SPOOL = dict(ends=(False, True), drive_torque=0.0625, core_radius=0.125, width=0
 @pytest.mark.simulator
 def test_layered_spool_term():
     angle = np.full((COUNT, 1, 2), 10, np.float32)
-    sim, _, _ = heated(ops.Use('cable_layered_spool', **SPOOL), state={'cable_drum_angle': angle})
+    # The case grid is slack (lengths 1.25 over node spacings near 0.9): the last segment gets a length below its
+    # spacing (0.875 in the pose), so the drum's end segment is taut after the first step and the second step's
+    # drum feels a tension.
+    sim, _, _ = heated(ops.Use('cable_layered_spool', **SPOOL), state={'cable_drum_angle': angle},
+                       length={-1: 0.8125})
     sim.step()
     snapshot = sim.solver('cable').read()
     state = added(sim, 'cable_drum_angle', 'cable_drum_speed')

@@ -35,7 +35,9 @@ def test_material_transport_rebind():
     solver = sim.solver('cable')
     last = solver.read()
     stored = solver.read('cable_marker', 'cable_scalar')
-    bound, controls = cases.inputs(COUNT, 1, last)
+    # read() also returns the added fields (cable_marker, cable_scalar); the case builds the next grid from the
+    # cable snapshot fields alone.
+    bound, controls = cases.inputs(COUNT, 1, {name: last[name] for name in cases.schema.AXES})
     solver.write(target=bound, **controls)
     kept = solver.read('cable_marker')['cable_marker']
     sim.step()

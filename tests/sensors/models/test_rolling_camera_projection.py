@@ -310,7 +310,8 @@ def test_empty_selection(cameras, objects, points):
     args = (camera, poses(np.float32, 3, objects), np.zeros((points, 3), np.float32), [64, 32, 80, 60], 5)
     options = dict(offset=.125, span=.75, direction=-1)
     expected = reference(*args, **options)
-    with _testing.simulator_only():
+    # Without cameras every output has zero elements: nothing to launch, and the reference must not run.
+    with _testing.simulator_only(launch=bool(cameras)):
         result = rolling.run(*args, **options)
     for name in expected._fields:
         value, target = getattr(result, name), getattr(expected, name)

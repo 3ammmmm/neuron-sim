@@ -88,6 +88,7 @@ from neuron_sim.runtime.exchange_ops import kernel as _exchange
 from neuron_sim.runtime.exchange_ops import static as _slots
 from neuron_sim.mpm.core.mpm_step_entry import kernel as _entry
 from neuron_sim.mpm.core.mpm_grid_update import kernel as mpm_grid_update
+from neuron_sim.mpm.core.mpm_grid_update import static as _floor
 from neuron_sim.mpm.domain.mpm_grid_boundary import kernel as mpm_grid_boundary
 from neuron_sim.mpm.core.mpm_particle_advection import kernel as mpm_particle_advection
 from neuron_sim.mpm.material.mpm_stress_scatter import kernel as mpm_stress_scatter
@@ -483,7 +484,7 @@ def _reaction(cx, reaction, partitions):
     cx.release(zero)
 
 
-def _grid(cx, dims, ports, partitions):
+def _grid(cx, dims, ports, partitions, mass_floor=0.0):
     """Grid update and plane boundary, as ``mpm_step_entry._grid`` on the wide node tiles."""
     fields = cx.fields
     external = ports.load('external_force')
@@ -492,7 +493,7 @@ def _grid(cx, dims, ports, partitions):
     ports.drop('grid_force')
     free = ports.output('free_velocity')
     cx.fields = dict(fields, mass=fields['grid_mass'], momentum=fields['grid_momentum'], force=force, velocity=free)
-    mpm_grid_update.emit(cx)
+    mpm_grid_update.emit(cx, mass_floor)
     cx.fields = fields
     cx.release(force)
     ports.drop('grid_momentum')
@@ -676,7 +677,7 @@ def emit(cx, model, plan, ports, bricks):
     for name in ('grid_mass', 'grid_momentum', 'grid_force'):
         ports.store(name)
 
-    _grid(cx, dims, ports, partitions)
+    _grid(cx, dims, ports, partitions, _floor.mass_floor(model))
     nodal = _from_grid(cx, bricks, local)
     cx.release(local)
 
@@ -1295,7 +1296,7 @@ def _emit_rebucketed(cx, model, plan, ports, bricks):
     for name in ('grid_mass', 'grid_momentum', 'grid_force'):
         ports.store(name)
 
-    _grid(cx, dims, ports, partitions)
+    _grid(cx, dims, ports, partitions, _floor.mass_floor(model))
     _bucket_from_grid(cx, bricks, ports, local)
     cx.release(local)
     for name in _UPDATED:

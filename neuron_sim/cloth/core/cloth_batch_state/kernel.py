@@ -68,15 +68,18 @@ def _match(cx, left, right):
 
 
 def _take(cx, match, data):
-    """One-hot reads; unclaimed rows are zero, including when unused slots contain NaNs."""
+    """One-hot reads; unclaimed rows are zero, including when unused slots contain NaNs.
+
+    Each column is copied across the rows of the match only where it holds (``take``), into one zeroed matrix:
+    no second matrix of the match's shape holds the unselected copy."""
     rows = match.shape[0]
     result = cx.temp(rows, data.shape[1])
+    selected = cx.temp(*match.shape)
     for column in range(data.shape[1]):
-        values = _across(cx, data.cols(column), rows)
-        selected = cx.select(match, values, 0.)
+        cx.issue('fill', selected, selected, 0.)
+        _issue(cx, 'take', selected, data.cols(column), match)
         cx.issue('sum_cols', result.cols(column), selected)
-        cx.release(values)
-        cx.release(selected)
+    cx.release(selected)
     return result
 
 
@@ -276,6 +279,11 @@ def _execute_ops(slots, ops):
         if kind == 'reshape':
             source = _conv._view(slots, left)
             nisa.tensor_copy(dst=slots[dest[0]].reshape(source.shape), src=source, engine=nisa.vector_engine)
+        elif kind == 'take':
+            # _take: the source column across every row of the match, written only where the match holds
+            dst = _conv._view(slots, dest)
+            source = _conv._view(slots, left).permute((0, 1, 3, 2)).broadcast(2, dst.shape[2])
+            nisa.tensor_copy_predicated(dst=dst, src=source, predicate=_conv._view(slots, right).view(nl.uint32))
         elif kind == 'same' and left[4] - left[3] > 1:
             nisa.tensor_tensor(dst=_conv._view(slots, dest), data1=_conv._view(slots, left),
                                data2=_conv._view(slots, right), op=nl.equal, engine=nisa.vector_engine)

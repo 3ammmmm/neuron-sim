@@ -5,9 +5,10 @@ from math import isfinite
 
 from neuron_sim.ops.operator import Operator
 from neuron_sim.runtime.layout import FieldSpec
-from neuron_sim.runtime.plan import ACCELERATION, JOINT_STEP, Implementation, StepExtension
+from neuron_sim.runtime.plan import ACCELERATION, Implementation, StepExtension
 from neuron_sim.rigid.core.body_override_com_pos import static as body_override_com_pos
 from neuron_sim.contact.material.material_response_step import static as material_response_step
+from neuron_sim.solver.tgs.tgs_integrated_solve import static as tgs_integrated_solve
 from neuron_sim.types import Binding
 
 OPERATOR = Operator(
@@ -109,9 +110,8 @@ def coupled_acceleration():
                          implementation=Implementation(COUPLED, _coupled_run, _coupled_build))
 
 
-# In a step the TGS frame follows the smooth acceleration directly and nothing else applies the smooth forces:
-# every form reads qacc_smooth (plan.JOINT_STEP) and starts the sweeps from the free velocity, the entry
-# velocity plus timestep * qacc_smooth.
+# Every form of the step's TGS solve starts the sweeps from the free velocity: the entry velocity plus the
+# smooth forces of the frame, timestep * qacc_smooth (the acceleration segment writes it before solve_integrate).
 def _tgs_run(model, data):
     from neuron_sim.solver.tgs.tgs_integrated_solve.reference import run
 
@@ -122,14 +122,13 @@ def _tgs_run(model, data):
 def _tgs_build(model, G=1):
     from neuron_sim.solver.tgs.tgs_integrated_solve.kernel import build
 
-    return build(model, G, **dict(model.stat['tgs.options']), free_velocity=True)
+    return build(model, G, **dict(model.stat['tgs.options']), free=True)
 
 
 def _tgs_resident(model, G=1):
     from neuron_sim.solver.tgs.tgs_resident_plan import build
 
-    return build(model, G, **dict(model.stat['tgs.options']), **dict(model.stat['tgs.response']),
-                 free_velocity=True)
+    return build(model, G, **dict(model.stat['tgs.options']), **dict(model.stat['tgs.response']), free=True)
 
 
 def tgs(*, substeps=1, iterations=1, restitution=0., threshold=0.):
@@ -137,7 +136,7 @@ def tgs(*, substeps=1, iterations=1, restitution=0., threshold=0.):
         raise ValueError('positive integer substeps and iterations required')
     if not isfinite(restitution) or not 0 <= restitution <= 1 or not isfinite(threshold) or threshold < 0:
         raise ValueError('expected restitution in [0, 1] and a nonnegative threshold')
-    binding = JOINT_STEP
+    binding = tgs_integrated_solve.BINDING
     options = (('substeps', substeps), ('iterations', iterations))
     response = (('restitution', restitution), ('threshold', threshold))
     config = (('tgs.options', options), ('tgs.response', response))

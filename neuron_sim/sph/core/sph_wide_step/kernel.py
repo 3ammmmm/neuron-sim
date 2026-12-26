@@ -60,8 +60,9 @@ Numbers against the reference model (``sph_sorted_step.reference``):
   computed as ``static.cells`` computes them, and the list test is ``sum((x_i - x_j)**2) < (support + skin)**2``
   in float32 in the reference's order. The skin test compares ``4 * |dx|**2`` with ``skin**2``: a slot within a
   rounding error of half the skin can decide the other way than the reference's norm.
-- The same arithmetic in the same order, so equal where the Vector engine's divide matches NumPy's: density,
-  boundary increment, pressures and the fold order of every force sum. ``sqrt`` (GpSimd engine) and
+- The same arithmetic in the same order, except that every quotient is a product with the Vector reciprocal
+  (the engine has no float divide), so density, boundary increment, pressures and every force sum agree to a few
+  float32 ulps, folded in the reference's order. ``sqrt`` (GpSimd engine) and
   ``radius ** 6`` (here ``(h2 * h2) * h2``) may differ in the last bit, so the viscous terms, and everything after
   them, agree to float32 rounding. Tests compare floats to a tolerance.
 - Reaction and torque sum per partition, then over partitions: another order than the reference, to rounding.
@@ -79,7 +80,7 @@ destination into HBM scratch followed by reads of that scratch in the same kerne
 ``nl.ds`` row windows of SBUF tiles and of wide ports inside ``nl.fori_loop`` (DMA between a ``(128, 1, 1, w)``
 window and a ``(128, w)`` tile, as ``range_scan`` does), ``scalar_offset`` windows of the compact tables as DMA
 destinations inside the loop, the strided DMA patterns of ``key_blocks`` and ``cache_blocks``, ``max8`` over
-``sources * 128`` columns (at most 16384 with ``static.MAX_SOURCES``), the Vector divide, and descriptor throughput
+``sources * 128`` columns (at most 16384 with ``static.MAX_SOURCES``), the Vector reciprocal, and descriptor throughput
 of the per-neighbour gathers (``neighbors`` indirect DMAs of one row per partition per target block).
 """
 
@@ -183,6 +184,20 @@ class _Emit:
         else:
             nisa.tensor_scalar(dst=dst, data=data, op0=op0, operand0=operand0, op1=op1, operand1=operand1,
                                engine=nisa.vector_engine)
+
+    def div(self, dst, data, divisor):
+        """``dst = data * (1 / divisor)``: the Vector engine has no float divide, so the quotient is the product
+        with the Vector reciprocal (float32), within an ulp or two of the reference's exact division. ``divisor``
+        is a tile of ``data``'s shape or a per-partition ``(128, 1)`` tile, broadcast over the free axes."""
+        inverse = self.tile(divisor.shape)
+        self._count('Vector')
+        if self.device:
+            nisa.reciprocal(dst=inverse, data=divisor)
+        if tuple(divisor.shape) == tuple(data.shape):
+            self.tt(dst, data, inverse, nl.multiply)
+        else:
+            self.ts(dst, data, nl.multiply, inverse)
+        self.free(inverse)
 
     def reduce(self, dst, data, op, axis):
         self._count('Vector')
@@ -925,7 +940,7 @@ def _kernel_constants(e, support):
     e.tt(scale, square, support, nl.multiply)
     factor = e.tile((_B, 1))
     e.fill(factor, _POLY6)
-    e.tt(scale, factor, scale, nl.divide)
+    e.div(scale, factor, scale)
     e.free(factor)
     return support, square, scale
 
@@ -992,7 +1007,7 @@ def _geometry(e, lay, target, other, present, square):
 def _base(e, squared, square, width):
     """``1 - squared / h2``."""
     base = e.tile((_B, width))
-    e.ts(base, squared, nl.divide, square)
+    e.div(base, squared, square)
     e.ts(base, base, nl.multiply, -1., nl.add, 1.)
     return base
 
@@ -1110,13 +1125,13 @@ def _forces(e, lay, ins, outs, viscosity):
     _, square, scale = _kernel_constants(e, support)
     slope = e.tile((_B, 1))
     e.ts(slope, scale, nl.multiply, -6.)
-    e.tt(slope, slope, square, nl.divide)
+    e.div(slope, slope, square)
     sixth = e.tile((_B, 1))
     e.tt(sixth, square, square, nl.multiply)
     e.tt(sixth, sixth, square, nl.multiply)
     laplacian = e.tile((_B, 1))
     e.fill(laplacian, _LAPLACIAN)
-    e.tt(laplacian, laplacian, sixth, nl.divide)
+    e.div(laplacian, laplacian, sixth)
     e.free(sixth)
     dt = _scalar(e, ins['dt'])
     stepping = e.tile((_B, 1))
@@ -1182,10 +1197,10 @@ def _forces(e, lay, ins, outs, viscosity):
             safe = e.tile((_B, size))
             e.fill(safe, 1.)
             e.select(safe, squared_rho, ok)
-            e.tt(term, press, safe, nl.divide)
+            e.div(term, press, safe)
             e.fill(safe, 1.)
             e.select(safe, rho, dense)
-            e.tt(volume, mass, safe, nl.divide)
+            e.div(volume, mass, safe)
             e.free(safe, squared_rho, check)
 
         # Fluid pressure (sph_pair_pressure_force): -m_i m_j (p_i/rho_i**2 + p_j/rho_j**2) grad W.
@@ -1260,9 +1275,9 @@ def _forces(e, lay, ins, outs, viscosity):
             push = e.tile((_B, 1))
             e.ts(push, press_b, nl.multiply, 2.)
             e.tt(check, safe, safe, nl.multiply)
-            e.tt(push, push, check, nl.divide)
+            e.div(push, push, check)
             volume_b = e.tile((_B, 1))
-            e.tt(volume_b, mass_i, safe, nl.divide)
+            e.div(volume_b, mass_i, safe)
             mask = e.tile((_B, width))
             e.ts(mask, boundary, nl.multiply, bound_ok)
             e.ts(scratch, base, nl.multiply, slope)
@@ -1301,7 +1316,7 @@ def _forces(e, lay, ins, outs, viscosity):
                     e.select(point[axis], spin[axis], flag)
                     e.select(arms[axis], arm[axis], flag)
                 e.free(*spin, *omega, *arm)
-            e.ts(flag, mass_j, nl.divide, safe)
+            e.div(flag, mass_j, safe)
             e.ts(flag, flag, nl.multiply, volume_b)
             e.ts(flag, flag, nl.multiply, mu)
             e.tt(flag, flag, reach, nl.multiply)
@@ -1382,7 +1397,7 @@ def _forces(e, lay, ins, outs, viscosity):
         e.tt(moving, moving, stepping, nl.multiply)
         e.ts(owner3, owner3, nl.multiply, 0., nl.add, moving)
         speed = e.tile((_B, 3))
-        e.ts(speed, total, nl.divide, mass_i)
+        e.div(speed, total, mass_i)
         e.ts(speed, speed, nl.add, 0.)
         e.ts(speed, speed, nl.multiply, dt)
         e.tt(speed, target[:, 3:6], speed, nl.add)

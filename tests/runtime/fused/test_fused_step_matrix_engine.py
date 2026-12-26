@@ -1,9 +1,14 @@
 """The fused step with a dense mass matrix and the Newton Hessian on the matrix engine.
 
 Both switches change only the summation order of the Newton solve, so the results are compared with the
-plain fused step at the kernel tolerance of the Newton solve, never bit for bit.
+plain fused step at the kernel tolerance of the Newton solve, never bit for bit. That tolerance is the one of
+the validation point (tolerance 1e-8, at most 100 rounds), so the comparison runs the solve to convergence there
+(``convergence_exit`` stops it once converged). After one round qacc is ``qacc0 + alpha H^-1 g``: a rounding
+of H moves it by the condition number of H times that rounding (6e-3 on the humanoid), which no converged
+tolerance bounds.
 """
 
+import copy
 from collections import Counter
 
 import mujoco
@@ -14,7 +19,8 @@ from neuron_sim.runtime import launcher, layout_constraint, loader, plan
 from tests.runtime.fused.test_fused_step import identical, validation
 from tests.runtime.fused.test_fused_step_balance_engines import prepare, record
 from tests.runtime.fused.test_fused_step_convergence_exit import names
-from tests.support.mujoco_reference import metrics
+from tests.support import fixtures as testing
+from tests.support.mujoco_reference import metrics, mjref, runner
 
 KEY = 'solve_newton@validation'
 SOLVED = ('qacc', 'qfrc_constraint', 'efc_force')
@@ -34,6 +40,16 @@ def solver_model(name, **options):
     return loader.put_model(source).cast(np.float32)
 
 
+def converged(name, size):
+    """The validation model, data and input states with the point's own Newton budget; three line-search steps
+    as ``prepare``."""
+    source = validation(name)
+    source.opt.ls_iterations = 3
+    model = loader.put_model(source).cast(np.float32)
+    states = testing.states(source, size, 14)
+    return source, states, model, loader.put_data(source, states, model, np.float32)
+
+
 def op_names(blocks):
     """Every op name of the lowered blocks, the names inside the solver loop bodies included."""
     found = []
@@ -51,18 +67,45 @@ def op_names(blocks):
     return Counter(found)
 
 
-def within_tolerance(name, expected, actual, writes):
-    """The Newton outputs agree at the kernel tolerance; every other written field is finite."""
+def case_tolerances(source, states, name):
+    """Per environment, the table widened for that input as the runner widens a kernel against its reference
+    (runner.case_tolerances at 'kernel': 4 x what MuJoCo's own solve makes of it rounded to float32, in float32
+    arithmetic and in eight summation orders), on the step's input state (metrics.solver_case)."""
+    table = metrics.Tolerances.load()
+    rounded = mjref.round_model_f32(source)
+    widened = []
+    for state in states:
+        data = copy.copy(state)
+        mjref.round_data_f32(data)
+        with mjref.unblocked():
+            for stage in ('mj_fwdPosition', 'mj_fwdVelocity', 'mj_fwdActuation', 'mj_fwdAcceleration'):
+                getattr(mjref.mj, stage)(rounded, data)
+        mjref.round_data_f32(data)
+        case = metrics.solver_case(rounded, data, KEY, model=name)
+        widened.append(runner.case_tolerances(case, table, 'kernel').for_model(name))
+    return widened
+
+
+def within_tolerance(name, expected, actual, writes, widened):
+    """The Newton outputs agree at the kernel tolerance; every other written field is finite.
+
+    qacc is held to the table. The forces of each environment get the runner's widening for its input
+    (``widened``, case_tolerances): near the solution J qacc and aref cancel, so the forces carry the rounding of
+    two numbers much larger than their difference (mjref.constraint_force_arith; boxstack at the validation
+    point: the plain step's own float32 forces are 2.4e-5 off float64 forces at its own qacc on efc_force,
+    against a table tolerance of 1.03e-5).
+    """
     table = metrics.Tolerances.load().for_model(name)
     for field in SOLVED:
         assert field in writes, field
-        floor, tolerance = table.lookup(KEY, field, 'kernel')
         want = np.asarray(expected[field], dtype=np.float64)
         got = np.asarray(actual[field], dtype=np.float64)
         assert want.shape == got.shape, field
         assert np.isfinite(got).all(), field
-        error = np.abs(got - want) / (np.abs(want) + floor)
-        assert error.max(initial=0.) <= tolerance, (field, float(error.max(initial=0.)), tolerance)
+        for env, tolerances in enumerate(widened):
+            floor, tolerance = (table if field == 'qacc' else tolerances).lookup(KEY, field, 'kernel')
+            error = np.abs(got[env] - want[env]) / (np.abs(want[env]) + floor)
+            assert error.max(initial=0.) <= tolerance, (field, env, float(error.max(initial=0.)), tolerance)
     for field in set(writes) - set(SOLVED):
         assert np.isfinite(actual[field]).all(), field
 
@@ -92,7 +135,13 @@ def test_solve_within_tolerance(monkeypatch, name, K, size, option):
         assert (ops['te_jacobian_t'], ops['te_hessian']) == (1, 2)
     else:
         assert not any(ops[op] for op in hessian_matrix_engine.OPS)
-    within_tolerance(name, vars(plain.simulate(data)), vars(kernel.simulate(data)), plain.writes)
+    source, states, model, data = converged(name, size)
+    plain = fused_step.build(model, K=K, convergence_exit=True)
+    kernel = fused_step.build(model, K=K, convergence_exit=True, **{option: True})
+    assert plain.convergence_exit is kernel.convergence_exit is True
+    assert kernel.matrix_engine_hessian is (option == 'matrix_engine_hessian')
+    within_tolerance(name, vars(plain.simulate(data)), vars(kernel.simulate(data)), plain.writes,
+                     case_tolerances(source, states, name))
 
 
 @pytest.mark.simulator

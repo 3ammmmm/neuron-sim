@@ -155,7 +155,7 @@ def test_empty(dofs, rows):
     fields = {'efc_J': np.empty((7, rows, dofs), np.float32), 'p': np.zeros((7, dofs, 1), np.float32),
               'jv': np.full((7, rows, 1), 1., np.float32)}
     data = make_data_class(fields)(nenv=7, dtype=np.float32, **fields)
-    with _testing.simulator_only():
+    with _testing.simulator_only(launch=rows > 0):  # no rows: jv is empty, nothing to launch (Kernel.idle)
         actual = kernel.simulate(data)
     np.testing.assert_array_equal(actual.jv, np.zeros_like(data.jv))
 

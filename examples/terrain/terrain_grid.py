@@ -10,7 +10,8 @@ What main() does:
 
 1. Make the terrain and write its height grid as a gray PNG (``terrain_heights.png``: low is black,
    high is white, +y points up in the image).
-2. Add the terrain and one free ball per tile; build the scene on the chosen device.
+2. Add the terrain and one free ball per tile, keep at most four contacts per ball (the deepest; the
+   ``max_contact_points`` numeric of the model); build the scene on the chosen device.
 3. Move every ball by its environment's x offset, then run ``--steps`` simulation steps.
 4. Print, per tile, the final ball height of every environment and the terrain height under it plus the
    radius (where a resting ball's centre would be on a smooth patch), and the table of
@@ -39,6 +40,8 @@ SPACING = 0.1              # metres between height samples
 RADIUS = 0.1               # ball radius in metres
 DROP = 0.3                 # metres of free fall above the tile centre
 SPREAD = 0.3               # metres: the x offsets of the environments span [-SPREAD, SPREAD]
+CONTACTS_PER_BALL = 4      # contact slots kept per ball (the deepest), so the constraint rows of all 12 balls fit
+                           # one SBUF partition of the simulator and trainium kernels
 
 
 def height_image(terrain):
@@ -80,6 +83,9 @@ def main(argv=None):
         for c in range(cols):
             start = terrain.origins[r, c] + (0.0, 0.0, RADIUS + DROP)
             balls[r, c] = (start, scene.add_sphere(RADIUS, name=f'ball_{r}_{c}', pos=start))
+    # Without a cap every ball gets the whole contact window of the height field (1,800 constraint rows for the
+    # 12 balls), more than the simulator and trainium hold; the cap keeps the same deepest contacts on every device.
+    scene.spec.add_numeric(name='max_contact_points', data=[CONTACTS_PER_BALL * len(balls)])
     sim = scene.build(nenv=args.nenv, device=args.device)
     print(sim)
 

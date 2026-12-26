@@ -216,7 +216,7 @@ def test_mixed_launcher(count, level, tmp_path):
         result = launcher.run_segment(model, data, 'contact_assemble', device='sim')
     plan = contact_assemble.build(model)
     assert plan.info == (('broadphase', 'narrowphase_capsule_ellipsoid', 'narrowphase_ellipsoid_cylinder',
-                          '_contact_compact'),)
+                          'contact_compact'),)
     assert calls == list(plan.steps) * ((count + 127) // 128)
     assert len(records) == 4
     assert records[1:3] == [(native.execute_ops, 1), (native.execute_ops, 2)]

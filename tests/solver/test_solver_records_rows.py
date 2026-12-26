@@ -201,6 +201,50 @@ def test_tgs_resting_force_cycle_is_the_host_solve(dtype):
         np.testing.assert_allclose(rows, MASS * GRAVITY, rtol=0.05)
 
 
+def _touch_rows(device, method, steps):
+    """(steps, 2) per step: the contact-row force sum and the touch sensor; and the Sim after the last step."""
+    sim = Sim(TOUCH, 1, device, np.float32, options=(_options(method),))
+    rows = []
+    for _ in range(steps):
+        sim.step()
+        rows.append((_contact_force(sim)[0], sim.read('sensordata')['sensordata'][0, 0]))
+    return np.array(rows, np.float64), sim
+
+
+@pytest.mark.simulator
+def test_pgs_kernel_fills_the_rows_that_sensors_and_reports_read():
+    """Touch sensors and contact_report read the row forces of the pgs_solve kernel: the weight of the resting box."""
+    sim = Sim(TOUCH, 1, 'simulator', options=(_options('pgs'),))
+    sim.step(50)
+    np.testing.assert_allclose(sim.read('sensordata')['sensordata'][:, 0], MASS * GRAVITY, rtol=0.05)
+    report = sim.query('contact_report', geom_ids=(1,))
+    np.testing.assert_allclose(np.abs(report.net_force[:, 0, 2]), MASS * GRAVITY, rtol=0.05)
+
+
+@pytest.mark.simulator
+def test_tgs_kernel_fills_the_rows_that_sensors_and_reports_read():
+    """Touch sensors and contact_report read the row forces of the TGS kernel, step by step as on "cpu".
+
+    In float32 (the only dtype of the kernel) the resting box does not settle under TGS, on "cpu" either: the solve
+    lifts it back to zero distance, where no contact is generated for the next step, so the rows carry 3, 0, 1 and
+    0 times the weight in turn (float64 settles; tests above). The rows average the weight over whole cycles.
+    """
+    weight = MASS * GRAVITY
+    (actual, sim), (expected, _) = _touch_rows('simulator', 'tgs', 40), _touch_rows('cpu', 'tgs', 40)
+    np.testing.assert_allclose(actual[:, 1], actual[:, 0], rtol=1e-5, atol=1e-5 * weight, err_msg='touch sensor')
+    for _ in range(4):  # a step whose rows carry a force
+        if _contact_force(sim)[0] > weight / 2:
+            break
+        sim.step()
+    force = _contact_force(sim)[0]
+    assert force > weight / 2
+    report = sim.query('contact_report', geom_ids=(1,))
+    np.testing.assert_allclose(np.abs(report.net_force[0, 0, 2]), force, rtol=1e-5, atol=1e-5 * weight,
+                               err_msg='contact_report')
+    np.testing.assert_allclose(actual, expected, rtol=1e-3, atol=1e-3 * weight)
+    np.testing.assert_allclose(actual[-32:, 1].mean(), weight, rtol=0.05)
+
+
 def test_whole_solve_variants_refuse_sensors_that_read_the_row_forces():
     with pytest.raises(UnsupportedSettingError, match='leave pgs_solve unset'):
         Sim(TOUCH, 1, 'cpu', options=(Options(method='pgs', pgs_solve='island_step'),))

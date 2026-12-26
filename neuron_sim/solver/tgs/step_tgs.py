@@ -28,7 +28,7 @@ def _resident(model, G=1):
     from neuron_sim.solver.tgs.tgs_resident_plan import build
 
     return build(model, G, load_steps=model.stat['tgs.load_steps'],
-                 **dict(model.stat['tgs.options']), **dict(model.stat['tgs.response']), free_velocity=True)
+                 **dict(model.stat['tgs.options']), **dict(model.stat['tgs.response']), free=True)
 
 
 def _unsupported(*args, **kwargs):
@@ -37,10 +37,12 @@ def _unsupported(*args, **kwargs):
 
 
 def tgs(*, load_steps=(), **options):
-    """Apply xfrc_applied at selected zero-based resident substeps, in addition to free velocity.
+    """Apply xfrc_applied at selected zero-based resident substeps instead of through the free velocity.
 
-    load_steps run in the resident plan, so they run on device ``"trainium"`` only; the host and
-    simulator forms raise NotImplementedError.
+    The sweeps start from the free velocity of the frame without the xfrc_applied part of qacc_smooth, and
+    each selected substep adds the wrench over its duration, so xfrc_applied is counted once. load_steps run
+    in the resident plan, so they run on device ``"trainium"`` only; the host and simulator forms raise
+    NotImplementedError.
     """
     extension = step_physics_hooks.tgs(**options)
     indices = tuple(load_steps)
@@ -82,12 +84,13 @@ def _variant(extension, hooks=(), state=(), reads=()):
     state holds further ``FieldSpec`` fields the hooks read and write; they become ports of the
     segment ``step_tgs`` and are carried from frame to frame. reads names further simulation fields
     the hooks read. With no hooks it is the plain solve in its host form. It also reads the fields that
-    carry per-environment body records (``cinert``, ``xpos``), so the solve follows them, and
-    ``qacc_smooth``: the sweeps start from the free velocity, the entry velocity plus timestep * qacc_smooth.
+    carry per-environment body records (``cinert``, ``xpos``), so the solve follows them, and (through the
+    tgs_integrated_solve binding) ``qacc_smooth``: the sweeps start from the free velocity, the entry velocity
+    plus timestep * qacc_smooth.
     """
     source = extension.binding
     names = tuple(spec.name for spec in state)
-    extra = tuple(name for name in dict.fromkeys((*reads, *_RECORD_READS, 'qacc_smooth'))
+    extra = tuple(name for name in dict.fromkeys((*reads, *_RECORD_READS))
                   if name not in source.reads and name not in names)
     binding = Binding(_SEGMENT, (*source.reads, *extra, *names), (*source.writes, *names))
     return plan.StepExtension(binding, extension.phase, state=tuple(state),

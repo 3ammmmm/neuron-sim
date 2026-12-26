@@ -259,7 +259,8 @@ class Artifact:
 
 
 def _compile(function, inputs, folder, slots):
-    assert not Path("/dev/neuron0").exists()
+    from neuron_sim.runtime import device
+
     folder.mkdir(parents=True)
     compile_trn2 = compiled_support.namespace()["compile_trn2"]
     compile_neff = compile_trn2.__globals__["_compile_bir_to_neff"]
@@ -276,7 +277,11 @@ def _compile(function, inputs, folder, slots):
             (inputs[1].shape, "float32")] * len(BINDING.writes)
         return program
 
-    with patch.dict(compile_trn2.__globals__, _compile_bir_to_neff=observe):
+    # The build runs without a device whether or not the machine has one: compiled outputs come from the
+    # instruction simulator, and opening the Neuron runtime would mean the run reached a NeuronCore.
+    no_runtime = AssertionError("the compiled build opened the Neuron runtime")
+    with (patch.dict(compile_trn2.__globals__, _compile_bir_to_neff=observe),
+          patch.object(device, "_runtime", side_effect=no_runtime)):
         path, outputs = compile_trn2(function, *inputs, artifacts_dir=str(folder), simulate_compiled=True)
     assert Path(path) == folder / "kernel.neff"
     return Artifact(function, Path(path), slots, resources(folder)), outputs

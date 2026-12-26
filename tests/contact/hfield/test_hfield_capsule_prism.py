@@ -209,10 +209,14 @@ def test_capacity():
 
 
 @pytest.mark.simulator
-def test_epa_iterations_are_capped():
-    """The EPA polytope holds at most 1000 expansion steps, as in the sibling cylinder and convex pairs.
+def test_epa_iterations_are_capped(monkeypatch):
+    """The EPA polytope holds at most 1000 expansion steps, MuJoCo's EPA cap, as in the sibling cylinder and
+    convex pairs.
 
-    A larger ccd_iterations emits the same tiles as 1000, so the polytope never grows past SBUF.
+    A larger ccd_iterations emits the same tiles as 1000. The cap does not keep the polytope inside SBUF: its
+    tiles grow by about 0.56 KB per step and lane, so 1000 steps need about 569 KB of a 208 KB partition even
+    at G=1, and the emitter refuses them with a CapacityError. The shapes and peaks are therefore compared
+    with the capacity check lifted.
     """
     from neuron_sim.contact.hfield import hfield_capsule_prism as _hfield_capsule_prism
     from neuron_sim.runtime import conv as _conv
@@ -223,4 +227,7 @@ def test_epa_iterations_are_capped():
         _hfield_capsule_prism.emit(cx, *inputs, ccd_iterations=iterations)
         return cx.shapes, cx.peak
 
+    with pytest.raises(_conv.CapacityError):
+        emitted(1000)
+    monkeypatch.setattr(_conv, 'CAPACITY', 2**30)
     assert emitted(5000) == emitted(1000)

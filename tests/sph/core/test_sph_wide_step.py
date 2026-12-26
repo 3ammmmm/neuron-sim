@@ -520,7 +520,8 @@ def _back(values, order, count):
 
 @pytest.mark.simulator
 def test_two_steps_against_run():
-    """The five kernels in a row, two steps (the second keeps the build), against ``reference.run``."""
+    """The five kernels in a row, two steps against ``reference.run``: on the second, environment 0 keeps the build
+    and environment 1 (the larger dt) builds again, a surface particle having moved more than half the skin."""
     scene, dims = _scene()
     lay = static.layout(dims)
     kernels = {stage: _build(dims, stage) for stage in ('sort', 'ranges', 'lists', 'density', 'forces')}
@@ -545,4 +546,6 @@ def test_two_steps_against_run():
                                                              'wall', 'order', 'key', 'cache_pos', 'cache_active',
                                                              'cache_support', 'cache_skin')}}
         inputs['pos'] = out['pos']
-    assert_array_equal(out['rebuild'], 0)
+    # The reference's skin rule on step 2: env 0 moves at most 0.0016 (kept), env 1 (dt 2e-3) moves a surface
+    # particle 0.0076 > skin / 2 = 0.005 (rebuilt). Both branches of the sort run.
+    assert_array_equal(out['rebuild'], [0, 1])

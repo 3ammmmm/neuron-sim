@@ -306,7 +306,9 @@ def _advance(model, data, launch, held):
         else:
             kernel = model.cache('cloth_project', lambda: project.build(model, model.nbody))
             coupling = _execute(kernel, project.pack(*args), launch).qfrc_coupling
-        updates = moved._asdict()
+        # The wet step has no hinge, seam or external load: that scratch of the step is zero.
+        updates = {name: np.zeros_like(getattr(current, name)) for name in cloth.SCRATCH}
+        updates.update(moved)
     elif launch is None:
         from neuron_sim.cloth.core.cloth_node_step.reference import cloth_node_step as integrate
 

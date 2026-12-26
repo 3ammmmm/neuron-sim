@@ -86,9 +86,6 @@ def substeps(K, *, unroll=False):
 RK4_LEAVES = 'rk4_leaves'
 ACCELERATION_OUTPUTS = frozenset(ACCELERATION.writes)
 JOINT_OUTPUTS = frozenset(JOINT.writes)
-# The TGS frame in a simulation step: it follows the smooth acceleration directly, so it also reads qacc_smooth
-# and starts its sweeps from the free velocity (step_physics_hooks.tgs).
-JOINT_STEP = Binding(JOINT.segment, (*JOINT.reads, 'qacc_smooth'), JOINT.writes)
 
 
 @dataclass(frozen=True)

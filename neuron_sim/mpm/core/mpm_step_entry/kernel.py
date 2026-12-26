@@ -37,6 +37,7 @@ from neuron_sim.mpm.core.mpm_deformation_update import kernel as mpm_deformation
 from neuron_sim.mpm.domain.mpm_grid_boundary import kernel as mpm_grid_boundary
 from neuron_sim.mpm.core.mpm_grid_to_particle import kernel as mpm_grid_to_particle
 from neuron_sim.mpm.core.mpm_grid_update import kernel as mpm_grid_update
+from neuron_sim.mpm.core.mpm_grid_update import static as _floor
 from neuron_sim.mpm.core.mpm_particle_advection import kernel as mpm_particle_advection
 from neuron_sim.mpm.material.mpm_stress_scatter import kernel as mpm_stress_scatter
 from neuron_sim.mpm.material.mpm_elastic_step import kernel as elastic
@@ -283,7 +284,7 @@ def _stress(cx, model, plan, ports, roll):
     ports.store('grid_force')
 
 
-def _grid(cx, dims, lines, ports):
+def _grid(cx, dims, lines, ports, mass_floor=0.0):
     fields = cx.fields
     external = ports.load('external_force')
     force = cx.binary('add', fields['grid_force'], external)
@@ -291,7 +292,7 @@ def _grid(cx, dims, lines, ports):
     ports.drop('grid_force')
     free = ports.output('free_velocity')
     cx.fields = dict(fields, mass=fields['grid_mass'], momentum=fields['grid_momentum'], force=force, velocity=free)
-    mpm_grid_update.emit(cx)
+    mpm_grid_update.emit(cx, mass_floor)
     cx.fields = fields
     cx.release(force)
     ports.drop('grid_momentum')
@@ -361,7 +362,7 @@ def emit(cx, model, plan, ports, roll=False):
     ports.store('grid_momentum')
 
     _stress(cx, model, plan, ports, roll)
-    _grid(cx, dims, lines, ports)
+    _grid(cx, dims, lines, ports, _floor.mass_floor(model))
 
     recovered = ports.output('particle_velocity_new')
     position = ports.load('particle_position')
@@ -417,6 +418,24 @@ def _execute(slots, ops, sources, results):
             fibers._execute(slots, (instruction,))
         else:
             elastic.execute_ops(slots, (instruction,))
+
+
+def _segments(ops):
+    """``ops`` cut at the rolled node loops: ``(looped, ops)`` pairs in program order. The trn2 compiler refuses a
+    runtime loop inside ``nl.no_reorder()``, so each straight run between loops is its own ordered region and each
+    loop runs between them, in order with both by the data it reads and writes."""
+    segments, run = [], []
+    for instruction in ops:
+        if instruction[0] == 'node_loop':
+            if run:
+                segments.append((False, tuple(run)))
+                run = []
+            segments.append((True, (instruction,)))
+        else:
+            run.append(instruction)
+    if run:
+        segments.append((False, tuple(run)))
+    return tuple(segments)
 
 
 def build(m, G=1, *, roll=None):
@@ -475,10 +494,15 @@ def _build(model, groups, roll=None):
         for port, source in passes:
             nisa.dma_copy(dst=results[port], src=sources[source])
         slots = [None] * len(shapes)
-        with nl.no_reorder():
-            _execute(slots, ops, sources, results)
+        for looped, chunk in segments:
+            if looped:
+                _execute(slots, chunk, sources, results)
+            else:
+                with nl.no_reorder():
+                    _execute(slots, chunk, sources, results)
         return tuple(results)
 
+    segments = _segments(ops)
     dtypes = tuple(np.float32 if layout[name][1] == np.float32 else np.int32 for name in inputs)
     result = _BatchKernel(BINDING.segment, reads, writes, groups, cx.instructions, cx.peak,
                           kernel, in_shapes, dtypes, inputs, outputs)

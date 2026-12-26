@@ -826,5 +826,12 @@ def test_simulator_sorted_step_of_a_large_liquid_matches_cpu(monkeypatch):
     reference, kernels = cpu.solver("sph").read(), simulator.solver("sph").read()
     for name in ("order", "key", "start", "neighbor", "count", "degree", "overflow", "rebuild"):
         np.testing.assert_array_equal(kernels[name], reference[name], err_msg=name)
-    for name in ("density", "pressure", "boundary_density"):
+    for name in ("density", "boundary_density"):
         np.testing.assert_allclose(kernels[name], reference[name], rtol=1e-5, atol=1e-5, err_msg=name)
+    # pressure = (density - rest) x stiffness (sph_pressure), so it carries the density's error times the stiffness
+    # and is held to the density's tolerance through that slope. Against its own size it is not: p ~ 10 next to
+    # rho ~ 1000, where one float32 step of density (6.1e-5) is already 6e-6 of the pressure.
+    stiffness = reference["material_params"][..., 1]
+    bound = stiffness * (1e-5 * np.abs(reference["density"]) + 1e-5)
+    error = np.abs(kernels["pressure"].astype(np.float64) - reference["pressure"])
+    assert (error <= bound).all(), ("pressure", float((error / bound).max()))

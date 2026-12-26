@@ -323,7 +323,8 @@ def test_empty_selection(cameras, bodies, points):
             [64, 32, 80, 60], [10, 12], 6, [5, 0, 2])
     options = dict(exposure_start=10.5, line_delay=.25, exposure=.125, direction=-1)
     expected = reference(*args, **options)
-    with _testing.simulator_only():
+    # Without cameras every output has zero elements: nothing to launch, and the reference must not run.
+    with _testing.simulator_only(launch=bool(cameras)):
         result = shutter.run(*args, **options)
     for name in expected._fields:
         value, target = getattr(result, name), getattr(expected, name)

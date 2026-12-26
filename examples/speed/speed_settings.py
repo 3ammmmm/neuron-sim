@@ -94,10 +94,17 @@ RUNS = (
 REFUSED = (ns.Error,)
 
 
-def box_stack():
-    """The shipped box stack with islands switched off, as a ``mujoco.MjModel``."""
+def box_stack(iterations=None):
+    """The shipped box stack with islands switched off, as a ``mujoco.MjModel``.
+
+    ``iterations`` caps the Newton iterations and the line-search steps of each (the file asks for 50 and 50);
+    the simulator runs every one of them in each step, so a quick run there passes a small cap.
+    """
     model = mujoco.MjModel.from_xml_path(str(ns.asset('boxstack')))
     model.opt.disableflags |= mujoco.mjtDisableBit.mjDSBL_ISLAND
+    if iterations is not None:
+        model.opt.iterations = min(model.opt.iterations, iterations)
+        model.opt.ls_iterations = min(model.opt.ls_iterations, iterations)
     return model
 
 
@@ -138,13 +145,17 @@ def main(argv=None):
     parser.add_argument('--nenv', type=int, default=4, help='number of environments')
     parser.add_argument('--steps', type=int, default=100, help='timed simulation steps of every run (2 ms each)')
     parser.add_argument('--out', default='speed_settings_out', help='folder for summary.json')
+    parser.add_argument('--iterations', type=int, default=None,
+                        help='cap the Newton iterations and line-search steps of the box stack (its own: 50 and 50)')
     args = parser.parse_args(argv)
     if args.nenv < 1 or args.steps < 1:
         parser.error('--nenv and --steps must be at least 1')
+    if args.iterations is not None and args.iterations < 1:
+        parser.error('--iterations must be at least 1')
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
 
-    model = box_stack()
+    model = box_stack(args.iterations)
     if args.device == 'cpu':
         print('the speed settings act on the simulator and trainium; on cpu (the NumPy reference) every run '
               'takes the same route')
@@ -175,7 +186,7 @@ def main(argv=None):
 
     summary = dict(
         example='speed/speed_settings.py', device=args.device, nenv=args.nenv, steps=args.steps,
-        model='boxstack, islands off', runs=runs,
+        model='boxstack, islands off', iterations=args.iterations, runs=runs,
     )
     (out / 'summary.json').write_text(json.dumps(summary, indent=2))
     print(f'wrote {out.resolve()}')

@@ -76,7 +76,11 @@ def test_mixed_writeback(order, nenv, backend, dtype, tmp_path, record_property)
         _check_contacts(mjm, states, model, data)
         numpy_ref = data
         for writer in WRITERS.values():
-            numpy_ref = run_segment(model, numpy_ref, writer, device='reference')
+            # The contact writer is the test-support NumPy oracle (a callable); the other two are segments.
+            if callable(writer):
+                numpy_ref = writer(model, numpy_ref)
+            else:
+                numpy_ref = run_segment(model, numpy_ref, writer, device='reference')
         if backend == 'reference':
             actual = numpy_ref.sensordata
         else:
