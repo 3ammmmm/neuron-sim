@@ -75,7 +75,8 @@ def _product(cx, matrix, vector, transpose):
         if rows:
             cx.issue('fill', result, result, 0.)
         return result
-    room = _conv.CAPACITY - cx.live - getattr(cx, 'reserve', 0)
+    # ``reserve``: bytes a caller holds back so its slots still pack (``fused_step._build``).
+    room = _conv.CAPACITY - getattr(cx, 'reserve', 0) - cx.live
     block = min(rows, max(1, room // (4 * cx.G * width)))
     products = cx.temp(block, width)
     for start in range(0, rows, block):
@@ -112,16 +113,10 @@ def emit_mp(cx, model, mass, vector):
 
 
 class Workspace(_conv.Context):
-    """Track simultaneous uses across all lifetimes of each reusable slot.
+    """Track simultaneous uses across all lifetimes of each reusable slot."""
 
-    ``reserve`` bytes/partition are kept out of the room that capacity-sized scratch (the matvec product
-    blocks) may take, so that the packed placement (``allocation``), which can exceed the live peak, still
-    fits.
-    """
-
-    def __init__(self, group, reserve=0):
+    def __init__(self, group):
         super().__init__(group)
-        self.reserve = int(reserve)
         self.conflicts = []
         self.retired = set()
 

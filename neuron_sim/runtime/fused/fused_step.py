@@ -453,10 +453,12 @@ def _build(model, group, count, unroll, convergence_exit=False, balance_engines=
         raise plan.UnsupportedPlanError('step contains an unsupported segment or extension')
     batch = next((family.pairs.stop - family.pairs.start for family in make_contact_layout(model).families
                   if family.name == 'box_box'), 1)
+    reserve, packed = 0, None
     while True:
         try:
             context = _Step(model, group, convergence_exit=convergence_exit, balance_engines=balance_engines,
                             dense_inertia=dense_inertia, matrix_engine_hessian=matrix_engine_hessian)
+            context.reserve = reserve
             if count > 1:
                 single = _cached(model, group, 1, False, convergence_exit, balance_engines,
                                  dense_inertia=dense_inertia, matrix_engine_hessian=matrix_engine_hessian)
@@ -466,11 +468,26 @@ def _build(model, group, count, unroll, convergence_exit=False, balance_engines=
             context.evaluate(model, groups, batch)
             if groups[-1][-1] == 'integrate_rk4':
                 context.rk4(model, batch)
-            return _lower(context, count, unroll)
         except _conv.CapacityError:
             if batch == 1:
                 raise
             batch = (batch + 1) // 2
+            continue
+        try:
+            return _lower(context, count, unroll)
+        except _conv.CapacityError:
+            if batch > 1:
+                batch = (batch + 1) // 2
+                continue
+            # Every temporary fits, but the slots do not pack beside each other. Matrix-vector products size
+            # their scratch to the room left (``matvec._product``): hold the overshoot back from them and build
+            # again while that keeps shrinking the packed size. Their blocks only split rows, so results are
+            # unchanged.
+            size = context.allocation(compact=True)[0] + (hessian_matrix_engine.IDENTITY_BYTES
+                                                         if context.instructions['Tensor'] else 0)
+            if packed is not None and size >= packed:
+                raise
+            packed, reserve = size, reserve + size - _conv.CAPACITY
 
 
 def _validate(G, K, unroll, convergence_exit, balance_engines, *, dense_inertia=False, matrix_engine_hessian=False):
