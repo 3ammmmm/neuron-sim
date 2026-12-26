@@ -831,7 +831,8 @@ def test_step_bytes_are_what_the_kernel_builds_count(model):
         built = build_fem.build([body], _context(model, nenv=1))
         sim = Sim(model, 1, "cpu", options=built.options)
         count = len(body.geometry.tets), body.count
-        assert fem_step_entry.build(sim._model).sbuf_estimate == build_fem._step_bytes(*count, "sim")
+        # the kernel is built from the float32 model, as step_fem builds it for the simulator and trainium
+        assert fem_step_entry.build(sim._model.cast(np.float32)).sbuf_estimate == build_fem._step_bytes(*count, "sim")
         stages = tuple(leaf.kernel.sbuf_estimate for leaf in fem_resident.build(sim._model).steps)
         assert stages == build_fem._resident_stage_bytes(*count)
         assert max(stages) == build_fem._step_bytes(*count, "trn")

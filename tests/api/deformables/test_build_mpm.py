@@ -477,8 +477,8 @@ LARGE_SPACING = 0.01                                            # examples/mpm/j
 LARGE_DOMAIN = DEVICE_DOMAIN                                    # particles on 19 x 19 x 27 nodes
 
 
-def _jelly(resolution=0.02, domain=JELLY_DOMAIN, material=None):
-    return _body(shapes.Box((0.2, 0.2, 0.2)), material, pos=(0.0, 0.0, 0.3), resolution=resolution, domain=domain)
+def _jelly(resolution=0.02, domain=JELLY_DOMAIN, material=None, pos=(0.0, 0.0, 0.3)):
+    return _body(shapes.Box((0.2, 0.2, 0.2)), material, pos=pos, resolution=resolution, domain=domain)
 
 
 def _cube_on_the_smallest_grid(per_axis):

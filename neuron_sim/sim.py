@@ -1768,7 +1768,8 @@ class Sim:
                 self._store(name, ids, value[ids])
         else:
             for name, value in getattr(self, '_step_initial', {}).items():
-                getattr(self._data, name)[ids] = value[ids] if isinstance(value, np.ndarray) else value
+                # _store: a field no kernel has written yet may still be make_data's read-only broadcast.
+                self._store(name, ids, value[ids] if isinstance(value, np.ndarray) else value)
         if redraw is not None:
             randomizer._install(redraw, drawn)
         if self._terms:

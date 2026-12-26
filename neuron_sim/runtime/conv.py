@@ -508,9 +508,18 @@ class Kernel:
         """Launch this leaf once and return its physical outputs unchanged."""
         return executor.launch(self, *args)
 
+    def idle(self, d):
+        """True when every field the kernel writes is empty, as factor_m's of a model with nv = 0 (a soft-body
+        scene): there is nothing to compute, so nothing is launched (the simulator refuses a zero-sized tile)."""
+        fields = [getattr(d, name, None) for name in self.writes]
+        return bool(fields) and all(isinstance(field, np.ndarray) and field.ndim > 1 and not np.prod(field.shape[1:])
+                                    for field in fields)
+
     def simulate(self, d):
         if d.dtype != np.float32:
             raise TypeError("kernel simulation requires float32 Data")
+        if self.idle(d):
+            return d.replace(**{name: getattr(d, name).copy() for name in self.writes})
         chunks = {name: [] for name in self.writes}
         for args in self.batches(d):
             outputs = self.simulate_batch(*args)
@@ -642,7 +651,7 @@ def _dispatch(m, d, segment, parents):
 
         result = kernel.run(d, launch)
         return result, _schedule_info(name, steps)
-    batches = layout.batch_count(d.nenv, kernel.G, getattr(kernel, 'partitions', 1))
+    batches = 0 if kernel.idle(d) else layout.batch_count(d.nenv, kernel.G, getattr(kernel, 'partitions', 1))
     return kernel.simulate(d), {"executed": "simulator", "kernel_module": name, "kernel": name,
                                 "instructions": {key: count * batches for key, count in kernel.instructions.items()},
                                 "sbuf_peak": kernel.sbuf_peak}

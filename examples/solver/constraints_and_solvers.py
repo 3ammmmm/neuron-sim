@@ -109,13 +109,26 @@ def ramp(nenv, top):
     return np.linspace(0.0, top, nenv) if nenv > 1 else np.zeros(1)
 
 
-def box_stack(islands_off):
-    """The shipped box stack: its file path as it is, or a ``mujoco.MjModel`` with islands switched off."""
-    if not islands_off:
+def capped(model, iterations):
+    """``model`` with its solver iterations and line-search steps capped at ``iterations`` (None: as it is).
+
+    The simulator runs every iteration and line-search step in each step, so a quick run there passes a cap.
+    """
+    if iterations is not None:
+        model.opt.iterations = min(model.opt.iterations, iterations)
+        model.opt.ls_iterations = min(model.opt.ls_iterations, iterations)
+    return model
+
+
+def box_stack(islands_off, iterations=None):
+    """The shipped box stack: its file path as it is, or a ``mujoco.MjModel`` with islands switched off or the
+    solver capped."""
+    if not islands_off and iterations is None:
         return ns.asset('boxstack')
     model = mujoco.MjModel.from_xml_path(str(ns.asset('boxstack')))
-    model.opt.disableflags |= mujoco.mjtDisableBit.mjDSBL_ISLAND
-    return model
+    if islands_off:
+        model.opt.disableflags |= mujoco.mjtDisableBit.mjDSBL_ISLAND
+    return capped(model, iterations)
 
 
 def push_loose_box(sim):
@@ -131,7 +144,7 @@ def run_solvers(args):
     results = {}
     for label, method, islands_off in SOLVERS:
         options = [] if method is None else [ns.solver.Options(method=method)]
-        sim = ns.Sim(box_stack(islands_off), nenv=args.nenv, device=args.device, options=options)
+        sim = ns.Sim(box_stack(islands_off, args.iterations), nenv=args.nenv, device=args.device, options=options)
         sim.warmup()                     # one step, then the state is put back: on trainium it compiles the step
         push_loose_box(sim)
         start = time.perf_counter()
@@ -148,7 +161,10 @@ def run_constraints(args):
     """Part 2: the chain with each solref setting; return ``{setting: result}``."""
     results = {}
     for setting, (timeconst, damping) in SOLREFS.items():
-        sim = ns.Sim(CHAIN.replace('SOLREF', f'{timeconst:g} {damping:g}'), nenv=args.nenv, device=args.device)
+        chain = CHAIN.replace('SOLREF', f'{timeconst:g} {damping:g}')
+        if args.iterations is not None:
+            chain = capped(mujoco.MjModel.from_xml_string(chain), args.iterations)
+        sim = ns.Sim(chain, nenv=args.nenv, device=args.device)
         block = sim.entity('block')
         velocity = np.zeros((sim.nenv, block.n_dofs))
         velocity[:, 1] = ramp(sim.nenv, BLOCK_PUSH)
@@ -187,9 +203,13 @@ def main(argv=None):
     parser.add_argument('--nenv', type=int, default=4, help='number of environments')
     parser.add_argument('--steps', type=int, default=300, help='simulation steps of every run (0.002 s each)')
     parser.add_argument('--out', default='constraints_and_solvers_out', help='folder for summary.json')
+    parser.add_argument('--iterations', type=int, default=None,
+                        help='cap the solver iterations and line-search steps of every model (default: their own)')
     args = parser.parse_args(argv)
     if args.nenv < 1 or args.steps < 1:
         parser.error('--nenv and --steps must be at least 1')
+    if args.iterations is not None and args.iterations < 1:
+        parser.error('--iterations must be at least 1')
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
 
@@ -200,7 +220,7 @@ def main(argv=None):
 
     summary = dict(
         example='solver/constraints_and_solvers.py', device=args.device, nenv=args.nenv, steps=args.steps,
-        solvers=solvers, constraints=constraints,
+        iterations=args.iterations, solvers=solvers, constraints=constraints,
     )
     (out / 'summary.json').write_text(json.dumps(summary, indent=2))
     print(f'wrote {out.resolve()}')

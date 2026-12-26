@@ -19,8 +19,8 @@ convex pieces, so the bracket can rest in its real shape. That needs ``scipy`` (
 
 What ``main()`` does:
 
-1. Make the terrain and the scene, and add the shape kinds whose height-field contact is verified on this
-   device.
+1. Make the terrain and the scene, and add the shape kinds of ``--kinds`` (default: all four) whose
+   height-field contact is verified on this device.
 2. Build; give every environment its own drop height with ``Entity.set_pos`` (0.2 m to 0.35 m above the
    ground under each drop point).
 3. Step ``--steps`` times; every 100 steps print the lowest clearance (body height minus the terrain height
@@ -74,9 +74,14 @@ def main(argv=None):
     parser.add_argument('--out', default='meshes_on_terrain_out', help='folder for summary.json')
     parser.add_argument('--nonconvex', action='store_true',
                         help='split meshes into convex pieces when the scene is built (needs scipy)')
+    parser.add_argument('--kinds', default=','.join(KINDS),
+                        help=f'comma-separated shape kinds to drop, of {",".join(KINDS)} (default: all)')
     args = parser.parse_args(argv)
     if args.nenv < 1 or args.steps < 1:
         parser.error('--nenv and --steps must be at least 1')
+    chosen = [kind for kind in args.kinds.split(',') if kind]
+    if not chosen or set(chosen) - set(KINDS):
+        parser.error(f'--kinds takes a comma-separated list of {",".join(KINDS)}')
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
 
@@ -86,7 +91,9 @@ def main(argv=None):
     table = ns.terrain.contact_shapes()
     kinds, skipped = [], []
     for kind in KINDS:
-        if args.device in table[kind]:
+        if kind not in chosen:
+            skipped.append(f'{kind}: not in --kinds')
+        elif args.device in table[kind]:
             kinds.append(kind)
         else:
             print(f'{kind}: height-field contact not verified on {args.device}; left out')
