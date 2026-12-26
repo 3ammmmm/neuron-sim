@@ -177,6 +177,10 @@ LIMIT_XML = '''<mujoco>
 </mujoco>'''
 _LIMIT_PRESS = .01
 _LIMIT_TILT = math.radians(.5)
+# The tilt axis lies along no edge of the box: about x or y, the box would keep a bottom edge level and its side
+# faces upright, and every prism under that edge (or beside those faces) would touch it along a shared edge or
+# face at one depth, where the witness is any point of the overlap.
+_LIMIT_AXIS = (math.cos(math.radians(30)), math.sin(math.radians(30)))
 
 
 def _limit_inputs(nenv, dtype, cap=None):
@@ -190,8 +194,10 @@ def _limit_inputs(nenv, dtype, cap=None):
         x, y = rng.uniform(-.08, .08, 2)
         yaw = rng.uniform(0, np.pi)
         cz, sz = math.cos(yaw / 2), math.sin(yaw / 2)
-        cx, sx = math.cos(_LIMIT_TILT / 2), math.sin(_LIMIT_TILT / 2)
-        quat = (cz * cx, cz * sx, sz * sx, sz * cx)  # yaw about z after a half-degree tilt about x
+        ct, st = math.cos(_LIMIT_TILT / 2), math.sin(_LIMIT_TILT / 2)
+        ax, ay = _LIMIT_AXIS
+        # yaw about z after a half-degree tilt about the horizontal axis _LIMIT_AXIS of the box frame
+        quat = (cz * ct, st * (cz * ax - sz * ay), st * (cz * ay + sz * ax), sz * ct)
         height = half + .2 if env % 4 == 3 else half - _LIMIT_PRESS
         placements.append([((x, y, height), quat)])
     return _inputs(mjm, _place(mjm, placements), dtype)
@@ -199,8 +205,9 @@ def _limit_inputs(nenv, dtype, cap=None):
 
 def limit_inputs(nenv, dtype=np.float32):
     """(mjm, model, data, poses) of LIMIT_XML: the flat box pressed .01 into the flat field with a random
-    shift and yaw and a half-degree tilt that keeps the prism depths distinct, except every fourth env, where
-    it hangs .2 above the field."""
+    shift and yaw and a half-degree tilt about an axis along no box edge, so that no prism touches it along
+    a shared edge or face (where its witness would not be unique), except every fourth env, where it hangs .2
+    above the field."""
     return _limit_inputs(nenv, dtype)
 
 

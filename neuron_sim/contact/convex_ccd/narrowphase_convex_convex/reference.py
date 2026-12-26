@@ -296,6 +296,24 @@ def _penetration_incident(hull, features, indices, opposite, witness, pose):
     return faces, edges
 
 
+def _face_axis(verts_a, verts_b, ids_a, ids_b, witness_axis):
+    """Unit normal of EPA's final Minkowski face, in the second body's frame, oriented like witness_axis.
+
+    C's normal is the difference of the two witness points, the projection of the origin onto that face. In exact
+    arithmetic it is the face's normal; in float32 the witnesses are world points, so a contact of depth d at
+    distance |x| from the origin rounds the difference by about eps32 |x| / d (6e-5 at 2 m and 2 mm), while the
+    face's edges span the hulls and fix its normal to about eps32. A face whose corners are collinear keeps
+    witness_axis.
+    """
+    rows = np.arange(len(ids_a))[:, None]
+    corners = verts_a[rows, ids_a] - verts_b[ids_b]
+    normal = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+    square = _dot(normal, normal)
+    usable = square >= 2.**-100
+    scale = np.where(_dot(normal, witness_axis) < 0, -1, 1) / np.sqrt(np.where(usable, square, 1))
+    return np.where(usable[:, None], normal * scale[:, None].astype(normal.dtype), witness_axis)
+
+
 def _penetrating_features(hull_a, hull_b, pose_a, pose_b, search_a, search_b, iterations):
     return _penetration(hull_a, hull_b, pose_a, pose_b, search_a, search_b, iterations)[:3]
 
@@ -391,7 +409,8 @@ def _collide(pose_a, pose_b, hull_a, hull_b, features_a, features_b, margin, mod
         basis = inverse[penetrating]
         midpoint = (first_point[hit] + second_point[hit]) * .5
         single[penetrating] = _dot(basis, (midpoint - pose_b[0][penetrating])[:, None, :])
-        axis[penetrating] = _dot(basis, _math.normalize(first_point[hit] - second_point[hit])[:, None, :])
+        witness_axis = _dot(basis, _math.normalize(first_point[hit] - second_point[hit])[:, None, :])
+        axis[penetrating] = _face_axis(verts[penetrating], hull_b.vert, tri_a[hit], tri_b[hit], witness_axis)
         depth[penetrating] = -penetration[hit]
         slack[penetrating] = penetration[hit]
         adj_a[penetrating], eligible_a[penetrating] = _penetration_incident(
