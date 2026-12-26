@@ -95,9 +95,17 @@ class RestartCase:
     def save(self, sim, path):
         archive.save_state(sim, path, env_ids=self.ids)
 
-    def restore(self, path):
+    def template(self, ids):
+        """A Sim whose rows are the environments ``ids``, the destination of a restore with ``env_ids=ids``.
+
+        A restore keeps each destination row's own cloth ``env_id`` (checkpoint_step_extension.identity_fields),
+        so a restore in another row order needs a template whose rows already carry the target identities.
+        """
         model = _model()
-        sim = _enable(model, cloth.create(model.binding, self.ids), {})
+        return _enable(model, cloth.create(model.binding, ids), {})
+
+    def restore(self, path):
+        sim = self.template(self.ids)
         archive.restore_state(sim, path, env_ids=self.ids)
         return sim
 

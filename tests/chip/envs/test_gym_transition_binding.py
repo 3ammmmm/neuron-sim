@@ -9,6 +9,7 @@ import pytest
 from numpy.testing import assert_array_equal
 
 from tests.support import fixtures as testing
+from neuron_sim.envs import gym_batch
 from neuron_sim.envs.gym_episode_events import EpisodeEnd, GymEpisodeEvents
 from neuron_sim.envs.gym_transition_binding import GymTransitionBinding
 from tests.support.cases import gym_sequence as sequence
@@ -49,13 +50,19 @@ def measured_transition(batch, event, record):
     sim._recorder.reset()
     if isinstance(event, sequence.Reset):
         reset = sim.reset
+        forward_reset_rows = gym_batch._forward_reset_rows
 
         def observed(*args, **kwargs):
             reset(*args, **kwargs)
             record['reset'] = sim.accounting()
             sim._recorder.reset()
 
-        with patch.object(sim, 'reset', observed):
+        def forwarded(target, env_ids):
+            forward_reset_rows(target, env_ids)
+            record['forward'] = sim.accounting()
+            sim._recorder.reset()
+
+        with patch.object(sim, 'reset', observed), patch.object(gym_batch, '_forward_reset_rows', forwarded):
             result = batch.reset(event.ids, **event.overrides)
         ids = np.arange(batch.nenv) if event.ids is None else event.ids
         record['ids'] = ids.tolist()
@@ -63,8 +70,15 @@ def measured_transition(batch, event, record):
             # Sim.reset writes the rows into the resident batch from the host; it launches no kernel.
             assert record['reset']['totals']['bytes_in'] > 0
             assert record['reset']['total_segments'] == 0
+            # GymBatch then runs the reset rows forward on their own (Sim.forward with env_ids): on trainium the
+            # rows are read, placed as a batch of their own, run forward on the chip, read back and written into
+            # their rows.
+            forward = record['forward']
+            assert forward['totals']['bytes_out'] > 0 and forward['totals']['bytes_in'] > 0
+            assert forward['total_segments'] == forward['device_segments'] > 0
         else:
-            assert not record['reset']['host_copies'] and not record['reset']['total_segments']
+            for stage in ('reset', 'forward'):
+                assert not record[stage]['host_copies'] and not record[stage]['total_segments'], stage
     else:
         step = sim.step
 
