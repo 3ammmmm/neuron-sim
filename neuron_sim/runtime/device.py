@@ -441,12 +441,18 @@ def _compile_neff(kernel, folder):
 
 
 class _Executable(tuple):
-    """Keep the three-item resident ABI while tagging the loaded build."""
+    """Keep the three-item resident ABI while tagging the loaded build.
 
-    def __new__(cls, parts, kernel):
+    ``output_shapes`` maps output keys to the shapes the kernel declared for them (``{}`` when unknown). The
+    loaded program reports its tensors with contiguous axes merged (a ``(128, 8, 1, 3)`` output as
+    ``(1024, 3)``); the bytes are the same.
+    """
+
+    def __new__(cls, parts, kernel, output_shapes=None):
         result = super().__new__(cls, parts)
         result.build_key = kernel.build_key
         result.sbuf_allocated = kernel.sbuf_allocated
+        result.output_shapes = dict(output_shapes or {})
         return result
 
 
@@ -464,7 +470,8 @@ def _compile(kernel):
     targets = dict(zip((spec.name for spec in compiled.output_specs), writes, strict=True))
     if targets.keys() != model.output_tensors_info.keys():
         raise RuntimeError(f'{kernel.segment}: unexpected NEFF outputs')
-    return _Executable((model, sources, targets), kernel)
+    shapes = {spec.name: tuple(int(axis) for axis in spec.shape) for spec in compiled.output_specs}
+    return _Executable((model, sources, targets), kernel, shapes)
 
 
 def _on_core(owner, executable, core):

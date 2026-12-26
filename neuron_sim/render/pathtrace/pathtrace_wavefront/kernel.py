@@ -353,7 +353,8 @@ def _fields(cx, kind, tables=None):
     tiles = []
     for name in (*_KINDS[kind].reads, *_KINDS[kind].writes):
         tile = cx.fields.get(name)
-        shape = tables.get(name, (1, _WIDTHS[name]))
+        # Not tables.get(name, default): the default would look the table names up in _WIDTHS.
+        shape = tables[name] if name in tables else (1, _WIDTHS[name])
         if not isinstance(tile, conv.Tile) or tile.shape != shape:
             raise ValueError(f'pathtrace_wavefront: cx.fields[{name!r}] must be a tile of shape {shape}')
         tiles.append(tile)

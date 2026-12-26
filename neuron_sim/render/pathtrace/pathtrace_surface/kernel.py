@@ -96,7 +96,7 @@ class _Table(NamedTuple):
 
     ids     (nvisible,) float32 geom ids of the visible geoms, ascending: the one-hot columns.
     values  (K, nvisible) float32 constant rows.
-    rows    name -> (first row, row count) in ``values``.
+    rows    name -> (first row, row count) in ``values``; a texture slot's row is ``_slot_row(slot)``.
     slots   the texture slots in use, in ``_SLOTS`` order.
     size    float32 values in the packed texture row.
     """
@@ -116,6 +116,11 @@ def _layout(scene):
         layout.append((width, height, offset))
         offset += height * width * 3
     return np.asarray(layout, np.float64).reshape(-1, 3), offset
+
+
+def _slot_row(slot):
+    """The ``_Table.rows`` name of a texture slot's ``(present, width, height, offset)`` row."""
+    return f'texture:{slot}'
 
 
 def _capacity_error(texture_bytes, detail):
@@ -162,7 +167,8 @@ def _table(scene, kind):
             texid = np.asarray(getattr(scene, _SLOT_FIELD[slot])).astype(np.int64)[visible]
             present = (texid >= 0) & (texid < len(scene.textures))
             entry = np.where(present[:, None], layout[np.where(present, texid, 0)], 0.)
-            add(slot, np.column_stack((present, entry)))
+            # Keyed apart from the value rows: 'emission' and 'alpha' name both a value row and a texture slot.
+            add(_slot_row(slot), np.column_stack((present, entry)))
     rows, first = {}, 0
     for name, count in names:
         rows[name] = (first, count)
@@ -289,7 +295,7 @@ def _texels(work, uv, packed, k, slots):
     indices = work.keep(cx.temp(1, 3 * len(slots), nl.uint32))
     sampled = []
     for index, slot in enumerate(slots):
-        present, width, height, offset = k[slot]
+        present, width, height, offset = k[_slot_row(slot)]
         use = work.op('mul', _mask(work, present), ok)
         column, row = _texel(work, u, width), _texel(work, v, height)
         address = work.op('add', offset, work.op('scale', work.op('add', work.op('mul', row, width), column), 3.))
