@@ -31,7 +31,7 @@ def leaves():
     model = Sim(XML, 1)._model
     item, _ = step.resident_extension(mesh, snapshot, links, nbody=model.nbody, dt=DT, seam=dict(stiffness=1.5),
                                       lame_lambda=0., lame_mu=0., bending_stiffness=0.)
-    model = step_extension.with_extensions(model, item)
+    model = step_extension.with_extensions(model, *step._items(item))
     plan = resident.build_resident(model)
     stages = {stage.name: stage for stage in plan.steps}
     assert list(stages) == ['boundary', 'cloth', 'project']

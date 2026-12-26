@@ -174,8 +174,11 @@ def test_public_step(backend, count, history, edges, frames):
 
 
 @pytest.mark.simulator
-@pytest.mark.parametrize('fault,field', [('omit', 'impulse'), ('double', 'drive'), ('center', 'moment')])
+@pytest.mark.parametrize('fault,field', [('omit', 'impulse'), ('double', 'velocity'), ('center', 'moment')])
 def test_nki_detect_fault(monkeypatch, fault, field):
+    """A corrupted merge input shows in the impulse or the moment; a settlement that applies the link load twice
+    (the coupled acceleration reads ``qfrc_coupling`` doubled) shows in the body velocity, while the drive
+    (``qfrc_actuator``) and the projection (``qfrc_coupling``) stay right."""
     from neuron_sim.runtime import conv as _conv
 
     original = _conv.Kernel.simulate_batch
@@ -190,8 +193,10 @@ def test_nki_detect_fault(monkeypatch, fault, field):
                 args[index][:, :, :3] = 0
             else:
                 args[index][:, :, :2] = args[0][:, :, 1:2]
-        if kernel.segment == 'fem_rigid_add' and fault == 'double':
-            args = args[0], 2 * args[1]
+        if kernel.segment == 'coupled_acceleration' and fault == 'double':
+            args = list(args)
+            index = kernel.input_names.index('qfrc_coupling')
+            args[index] = 2 * args[index]
         return original(kernel, *args)
 
     monkeypatch.setattr(_conv.Kernel, 'simulate_batch', corrupt)
