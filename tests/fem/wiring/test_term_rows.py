@@ -26,6 +26,12 @@ def _faces(mesh):
     return ops.reference('fem_boundary_mesh')(mesh.reference, mesh.tets, mesh.reference[None]).faces
 
 
+def _owner(mesh):
+    """The tetrahedron of each face of :func:`_faces`."""
+    surface = ops.reference('fem_boundary_mesh')(mesh.reference, mesh.tets, mesh.reference[None])
+    return surface.owner.astype(np.int32)
+
+
 def _interface(mesh):
     faces = _faces(mesh)
     face_a, face_b = np.array([0]), np.array([len(faces) - 1])
@@ -69,7 +75,8 @@ def _terms(mesh):
         'fem_implicit_heat': dict(conductivity=np.float32(1.5), heat_capacity=np.float32(4), iterations=3,
                                   source=np.float32(2)),
         'fem_damping_heat': dict(conversion=np.float32(.75), nodal_capacity=np.float32(3)),
-        'fem_chamber_heat': dict(faces=faces, cavity=np.zeros(len(faces), np.int32), capacity=np.float32(2),
+        # one chamber per tet: the mesh's two tets share only an edge, so their boundary is no single shell
+        'fem_chamber_heat': dict(faces=faces, cavity=_owner(mesh), capacity=np.float32(2),
                                  gas_capacity=np.float32(10), gamma=np.float32(1.4),
                                  external_pressure=np.float32(1), coefficient=np.float32(.5), insulated=False,
                                  active=True, internal_energy=np.float32(100), previous_volume=np.float32(.3)),
