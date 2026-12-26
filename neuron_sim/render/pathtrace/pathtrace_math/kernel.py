@@ -61,8 +61,7 @@ class PathWork(_ray_extra._Math):
         Computed as ``x * rsqrt(x)`` with the refined reciprocal square root.
         """
         value = self.maximum(a, 0.)
-        positive = self.op('lt', self.op('le', value, 0.), 0.5)
-        inverse = self.keep(prim_rsqrt.emit_rsqrt(self.cx, self.select(positive, value, 1.)))
+        inverse = self.keep(prim_rsqrt.emit_rsqrt(self.cx, self.select(_positive(self, value), value, 1.)))
         root = self.op('mul', value, inverse)
         return self.select(self.op('lt', value, float('inf')), root, float('inf'))
 
@@ -129,8 +128,8 @@ def _not(work, mask):
 
 
 def _positive(work, value):
-    """1 where ``value > 0``, else 0 (also 0 for NaN)."""
-    return _not(work, work.op('le', value, 0.))
+    """1 where ``value > 0``, else 0 (also 0 for NaN, as the reference's ``value > 0``)."""
+    return work.op('gt', value, 0.)
 
 
 def _one_minus(work, value):

@@ -283,6 +283,19 @@ def simulate(emit, inputs):
 
     ``inputs`` are float32 arrays of shape ``(128, LANES)``; each becomes a ``(1, LANES)`` tile.
     """
+    program, data, count = build(emit, inputs)
+    result = program.simulate_batch(data)
+    return unpack(result[0] if isinstance(result, tuple) else result, count)
+
+
+def unpack(result, count):
+    """The ``count`` outputs of a ``build`` kernel's result as ``(128, LANES)`` arrays."""
+    result = np.asarray(result).reshape(128, count, LANES)
+    return [result[:, row, :] for row in range(count)]
+
+
+def build(emit, inputs):
+    """``(kernel, data, output count)`` of ``emit(work, *tiles)`` on ``inputs``, as ``simulate`` launches it."""
     import nki
     import nki.isa as nisa
     import nki.language as nl
@@ -314,9 +327,7 @@ def simulate(emit, inputs):
     program = conv.Kernel('pathtrace_math_test', ('data',), ('result',), 1, cx.instructions, cx.peak, function,
                           (shapes[0],))
     data = np.stack([np.asarray(value, np.float32) for value in inputs], axis=1).reshape(shapes[0])
-    result = program.simulate_batch(data)
-    result = np.asarray(result[0] if isinstance(result, tuple) else result).reshape(128, len(results), LANES)
-    return [result[:, row, :] for row in range(len(results))]
+    return program, data, len(results)
 
 
 def _vec(values, start):
@@ -482,6 +493,63 @@ def test_emitter_edges():
     np.testing.assert_array_equal(got[7], 0.)
     np.testing.assert_array_equal(got[8], 0.)
     np.testing.assert_allclose(got[9], np.clip(cos, 0.05, 0.5))
+
+
+# Every comparison with NaN is false: the reference's ``x > 0`` masks are 0 on NaN lanes, and so are the kernels'.
+POSITIVE_MODULES = ('pathtrace_math', 'pathtrace_environment', 'pathtrace_surface', 'pathtrace_bsdf',
+                    'pathtrace_light_sample')
+
+
+def nan_inputs():
+    """Two ``(128, LANES)`` float32 inputs that hold NaN, signed zeros, infinities and a subnormal-range value."""
+    first = np.tile(np.array([np.nan, -1., 0., 1e-30], np.float32), (128, LANES // 4))
+    second = np.tile(np.array([np.inf, np.nan, -np.inf, -0.], np.float32), (128, LANES // 4))
+    return [first, second]
+
+
+def nan_emit(work, x, y):
+    """Each module's ``_positive`` on both inputs, ``sqrt`` (after the engine's ``max(x, 0)``) and masked emitters."""
+    import importlib
+
+    from neuron_sim.render.pathtrace.pathtrace_math import kernel as k
+
+    masks = []
+    for name in POSITIVE_MODULES:
+        module = importlib.import_module(f'neuron_sim.render.pathtrace.{name}.kernel')
+        masks += [module._positive(work, x), module._positive(work, y)]
+    clipped = work.maximum(x, 0.), work.maximum(y, 0.)
+    return (*masks, *clipped, *(work.sqrt(value) for value in clipped), k.emit_power_heuristic(work, x, y),
+            k.emit_power_heuristic(work, y, x), k.emit_normalize(work, (x, y, x)))
+
+
+def nan_expected(x, y, clipped):
+    """What ``nan_emit`` gives, from the NumPy reference; ``clipped`` is the engine's ``max(x, 0), max(y, 0)``.
+
+    NaN through ``max`` is the engine's (``np.maximum`` keeps it, the NKI simulator gives 0), so ``sqrt`` is checked
+    against ``np.sqrt`` of what the engine's ``max`` returned; ``clipped`` itself is checked off the NaN lanes.
+    """
+    with np.errstate(invalid='ignore'):
+        masks = [(x > 0).astype(np.float32), (y > 0).astype(np.float32)] * len(POSITIVE_MODULES)
+        bounds = [np.where(np.isnan(value), engine, np.maximum(value, 0.)) for value, engine in zip((x, y), clipped)]
+        normal = _split(pm.normalize(np.stack([x, y, x], axis=-1)))
+        return (*masks, *bounds, *(np.sqrt(value) for value in clipped), pm.power_heuristic(x, y),
+                pm.power_heuristic(y, x), *normal)
+
+
+def check_nan(got, inputs):
+    """``got`` (the outputs of ``nan_emit``) equals ``nan_expected``, NaN lanes included."""
+    count = 2 * len(POSITIVE_MODULES)
+    expected = nan_expected(*inputs, got[count:count + 2])
+    assert len(got) == len(expected)
+    for index, (actual, wanted) in enumerate(zip(got, expected, strict=True)):
+        np.testing.assert_array_equal(actual, np.asarray(wanted, np.float32), err_msg=str(index))
+
+
+@pytest.mark.simulator
+def test_emitter_nan_matches_reference():
+    """``_positive`` of all five modules is 0 for NaN (the reference's ``x > 0``), and so are the masks built on it."""
+    inputs = nan_inputs()
+    check_nan(simulate(nan_emit, inputs), inputs)
 
 
 @pytest.mark.simulator

@@ -110,8 +110,8 @@ def _not(work, mask):
 
 
 def _positive(work, value):
-    """1 where ``value > 0``, else 0."""
-    return _not(work, work.op('le', value, 0.))
+    """1 where ``value > 0``, else 0 (also 0 for NaN, as the reference's ``value > 0``)."""
+    return work.op('gt', value, 0.)
 
 
 def _mask(work, value):
@@ -230,13 +230,9 @@ def _turn(work, axes, v, transpose=False):
 
 
 def _unit_or_up(work, v):
-    """``v`` where it is non-zero (and not NaN), else +z: a direction every table lookup can take.
-
-    ``v . v > 0`` is ``ge(0) and not le(0)``: every comparison with NaN is false, so ``not le(0)`` alone (as in
-    ``_positive``) would keep a NaN direction.
-    """
+    """``v`` where ``v . v > 0`` (so not zero and not NaN), else +z: a direction every table lookup can take."""
     square = _math.emit_dot(work, v, v)
-    usable = work.op('mul', work.op('ge', square, 0.), _positive(work, square))
+    usable = _positive(work, square)
     return (work.select(usable, v[0], 0.), work.select(usable, v[1], 0.), work.select(usable, v[2], 1.))
 
 

@@ -134,7 +134,8 @@ class Context:
         if op in ("mul", "sub", "add") and right is None:
             right = left
         unary = ("copy", *_ACTIVATIONS, "recip_exact", "rsqrt_exact", "min_cols", "sum_cols", "signbit", "neg")
-        immediate = ("fill", "lt", "ge", "le", "or_mask", "recip_step", "rsqrt_step", "scale", "offset", "mask_bits")
+        immediate = ("fill", "lt", "ge", "gt", "le", "or_mask", "recip_step", "rsqrt_step", "scale", "offset",
+                     "mask_bits")
         if op not in (*unary, *immediate, "mul", "mul_rows", "add", "sub", "copy_if", "greater"):
             raise ValueError(f"unknown tile operation: {op}")
         if op in unary and right is not None:
@@ -253,8 +254,8 @@ def execute_ops(slots, ops):
             nisa.tensor_scalar(dst=dst, data=lhs, op0=nl.less_equal, operand0=right, engine=nisa.vector_engine)
         elif op == "or_mask":
             nisa.tensor_scalar(dst=dst, data=lhs, op0=nl.bitwise_or, operand0=right, engine=nisa.vector_engine)
-        elif op in ("lt", "ge"):
-            func = nl.less if op == "lt" else nl.greater_equal
+        elif op in ("lt", "ge", "gt"):
+            func = {"lt": nl.less, "ge": nl.greater_equal, "gt": nl.greater}[op]
             nisa.tensor_scalar(dst=dst, data=lhs, op0=func, operand0=right, engine=nisa.vector_engine)
         elif op in ("recip_step", "rsqrt_step"):
             scale = -1.0 if op == "recip_step" else -0.5

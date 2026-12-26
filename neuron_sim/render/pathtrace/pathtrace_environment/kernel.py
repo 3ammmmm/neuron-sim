@@ -118,8 +118,8 @@ def _finite(work, value):
 
 
 def _positive(work, value):
-    """1 where ``value > 0``, else 0 (also 0 for NaN)."""
-    return _not(work, work.op('le', value, 0.))
+    """1 where ``value > 0``, else 0 (also 0 for NaN, as the reference's ``value > 0``)."""
+    return work.op('gt', value, 0.)
 
 
 def _bcast(work, function, data, scalar, shared):
