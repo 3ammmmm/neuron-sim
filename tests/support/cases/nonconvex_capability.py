@@ -46,7 +46,8 @@ def _build(model, G=1):
     for field in ('geom_pos', 'geom_quat', 'geom_type', 'geom_dataid', 'geom_bodyid'):
         np.testing.assert_array_equal(getattr(model, field), getattr(source, field).astype(model.dtype))
     leaf, = nonconvex_contacts.build(source, G).steps
-    require(leaf.regions == ('broadphase', KEY, '_SourceCompact'), 'missing convex or recovery region')
+    # region names are registry units (``ops.unit_of``), which drop leading underscores
+    require(leaf.regions == ('broadphase', KEY, 'SourceCompact'), 'missing convex or recovery region')
     require(leaf.output_names == PORTS.writes, 'incompatible assembly outputs')
     return replace(leaf, segment=SEGMENT, writes=BINDING.writes, output_names=BINDING.writes)
 
