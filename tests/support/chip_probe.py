@@ -7,6 +7,7 @@ from dataclasses import replace
 from pathlib import Path
 from statistics import median
 from time import perf_counter
+from types import MappingProxyType
 from unittest.mock import patch
 
 import numpy as np
@@ -50,6 +51,11 @@ def inline(name, context, function, *inputs):
 
 class Probe:
     """One device executable, with independent HBM batches for non-segment bindings."""
+
+    # A probe stands in for the model in the device calls (_launch asks it for the executable) and in the
+    # Sim reader of resident_view, whose read() looks up model tables such as geom_source. A probe binds
+    # every input itself and carries no model tables: its outputs are the kernel's raw fields.
+    arrays = MappingProxyType({})
 
     def __init__(self, kernel):
         from nki.compiler import driver
