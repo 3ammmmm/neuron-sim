@@ -71,6 +71,39 @@ def test_step_matches_segments(G, size):
 
 
 @pytest.mark.simulator
+@pytest.mark.parametrize('G,size', [(1, 5), (2, 130)])
+def test_every_family_type_matches_segments(G, size):
+    """Every sensor type of the four families (sensor scene, contacts off) gives the segment step's bytes."""
+    import mujoco
+
+    from neuron_sim import assets
+    from neuron_sim.runtime.fused import fused_smooth, fused_step
+
+    spec = mujoco.MjSpec.from_file(str(assets.MODELS_DIR / 'sensor' / 'sensor.xml'))
+    sensor = mujoco.mjtSensor
+    keep = {sensor.mjSENS_JOINTPOS, sensor.mjSENS_BALLQUAT, sensor.mjSENS_TENDONPOS, sensor.mjSENS_ACTUATORPOS,
+            sensor.mjSENS_CLOCK, sensor.mjSENS_SUBTREECOM, sensor.mjSENS_MAGNETOMETER, sensor.mjSENS_CAMPROJECTION,
+            sensor.mjSENS_FRAMEPOS, sensor.mjSENS_FRAMEXAXIS, sensor.mjSENS_FRAMEYAXIS, sensor.mjSENS_FRAMEZAXIS,
+            sensor.mjSENS_FRAMEQUAT, sensor.mjSENS_JOINTVEL, sensor.mjSENS_TENDONVEL, sensor.mjSENS_ACTUATORVEL,
+            sensor.mjSENS_BALLANGVEL, sensor.mjSENS_VELOCIMETER, sensor.mjSENS_GYRO, sensor.mjSENS_FRAMELINVEL,
+            sensor.mjSENS_FRAMEANGVEL}
+    for item in list(spec.sensors):
+        if item.type not in keep:
+            spec.delete(item)
+    spec.option.disableflags |= int(mujoco.mjtDisableBit.mjDSBL_CONTACT)
+    source = spec.compile()
+    assert {int(kind) for kind in source.sensor_type} == {int(kind) for kind in keep}
+    model = loader.put_model(source).cast(np.float32)
+    data = loader.put_data(source, testing.states(source, size, 3), model, np.float32)
+    groups = plan.fusion_groups(plan.build_plan(model))
+    assert set(SENSOR_SEGMENTS) == {name for name in groups[0] if name in fused_smooth.SENSORS}
+    expected = launcher.run_plan(model, data, device='sim')
+    actual = fused_step.build(model, G=G).simulate(data)
+    identical(vars(expected), vars(actual), FIELDS[:7])
+    assert np.any(actual.sensordata != data.sensordata)
+
+
+@pytest.mark.simulator
 def test_group_fallback_keeps_sensors(monkeypatch):
     """When the whole step does not fit, the separate group launches would skip the sensors: segments run."""
     from neuron_sim.runtime import conv as _conv

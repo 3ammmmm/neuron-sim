@@ -613,3 +613,10 @@ def fusion_groups(schedule):
                          for name in smooth):
         return ()
     return smooth, collision, constraints, finish
+
+
+def whole_step_sensors(groups):
+    """Smooth-phase sensor steps of ``fusion_groups`` that only the whole fused step evaluates."""
+    from neuron_sim.runtime.fused import fused_smooth
+
+    return tuple(name for name in groups[0] if name in fused_smooth.SENSORS)
