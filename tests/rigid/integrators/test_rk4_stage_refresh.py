@@ -148,9 +148,8 @@ def test_disabled_activation_keeps_snapshot_input():
         assert stage.outputs['act_dot'] != 'act_dot'
 
 
-@pytest.mark.simulator
 def test_declared_dependency_propagates_to_consumers(monkeypatch):
-    module = ops.locate('crb', 'kernel')
+    module = ops.locate('crb', 'static')
     monkeypatch.setattr(module, 'BINDING', replace(module.BINDING, reads=(*module.BINDING.reads, 'act')))
     for stage in refresh.build(_model('drive')).stages:
         calls = _calls(stage)
@@ -221,9 +220,8 @@ def test_equal_time_different_velocity_and_activation():
             np.testing.assert_array_equal(versions[calls[segment].inputs[field]], frame[field])
 
 
-@pytest.mark.simulator
 def test_missing_mass_producer(monkeypatch):
-    module = ops.locate('factor_m', 'kernel')
+    module = ops.locate('factor_m', 'static')
     monkeypatch.setattr(module, 'BINDING', replace(module.BINDING, writes=('qLD',)))
     with pytest.raises(ValueError, match='qLDiagInv'):
         refresh.build(_model('drive'))
