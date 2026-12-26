@@ -519,8 +519,12 @@ class Kernel:
             names = self.writes if self.output_names is None else self.output_names
             physical = dict(zip(names, outputs, strict=True))
             for name in self.writes:
+                if name not in physical:
+                    # ``output_names`` leaves this declared write out: the kernel does not write it this build
+                    # (a zero-size field, or one another step segment owns), so the stored value stays.
+                    continue
                 host = getattr(d, name)
-                array = physical[name] if name in physical else np.empty(0, dtype=host.dtype)
+                array = physical[name]
                 if self.partitions != 1:
                     array = self.placement(name).join(np.asarray(array), self.batch_envs, host.shape[1:])
                     chunks[name].append(array.astype(host.dtype, copy=False))
