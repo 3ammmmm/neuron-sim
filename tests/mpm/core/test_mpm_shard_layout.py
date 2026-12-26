@@ -146,6 +146,14 @@ def test_registered_extension_cannot_add_other_ports(change):
     if change == 'read_unknown':
         reads = (*reads, 'not_a_field')
     binding = replace(advance.binding, reads=reads, writes=writes)
+    if change == 'read_unknown':
+        # A field no model, Data or extension state declares is refused when the extension is registered
+        # (step_extension's own check), so the layout sees it only as an unregistered declaration.
+        with pytest.raises(ValueError, match='unknown extension fields'):
+            step_extension.with_extensions(source, replace(advance, binding=binding))
+        with pytest.raises(ValueError, match='ports'):
+            shard.build(source, 2, 2, [(0, 1)], extension=replace(advance, binding=binding))
+        return
     configured = step_extension.with_extensions(source, replace(advance, binding=binding))
     with pytest.raises(ValueError, match='ports'):
         shard.build(configured, 2, 2, [(0, 1)])

@@ -32,8 +32,9 @@ def _domain(values, grid_velocity, stress=None, volume=None, nneighbor=27):
     for name in type(rows[0])._fields:
         parts = [getattr(result, name) for result in rows]
         if name in SLOTS:
-            pad = [(0, 0), (0, 0), (0, nneighbor - part.shape[2])] + [(0, 0)] * (part.ndim - 3)
-            parts = [np.pad(part, pad, constant_values=-1 if name == 'node_index' else 0) for part in parts]
+            fill = -1 if name == 'node_index' else 0
+            parts = [np.pad(part, [(0, 0), (0, 0), (0, nneighbor - part.shape[2])] + [(0, 0)] * (part.ndim - 3),
+                            constant_values=fill) for part in parts]
         fields[name] = np.concatenate(parts)
     return fields
 

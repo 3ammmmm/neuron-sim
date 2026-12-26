@@ -7,11 +7,14 @@ from neuron_sim.errors import OptionsError
 from neuron_sim.mpm.wiring import state
 
 
+PER_SLOT = 'must be an array with one entry per slot on its last axis, not a scalar'
+
+
 @pytest.mark.parametrize('operator, key, value, message', [
-    ('mpm_inlet_spawn', 'mass_rate', 2., 'not a scalar'),
-    ('mpm_thermal_inlet', 'mass_rate', 2., 'not a scalar'),
-    ('mpm_open_port', 'count', 3, 'not a scalar'),
-    ('mpm_contact_heat_network', 'resistance', 1., 'not a scalar'),
+    ('mpm_inlet_spawn', 'mass_rate', 2., PER_SLOT),
+    ('mpm_thermal_inlet', 'mass_rate', 2., PER_SLOT),
+    ('mpm_open_port', 'count', 3, PER_SLOT),
+    ('mpm_contact_heat_network', 'resistance', 1., PER_SLOT),
     ('mpm_active_grid', 'capacity', 2.5, 'must be an int table capacity'),
     ('mpm_active_grid', 'capacity', True, 'must be an int table capacity'),
     ('mpm_recirculation', 'capacity', -1, 'must be at least zero'),

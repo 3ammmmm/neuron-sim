@@ -142,12 +142,13 @@ def _commit(plan, specs, writes, computed):
 def _source(model):
     """The declared PBD advance of ``model``, or None.
 
-    A cpu or simulator Sim declares the advance itself (binding ``step_pbd.BINDING``). A Trainium Sim
+    A cpu or simulator Sim declares the advance itself (segment ``step_pbd``: binding ``step_pbd.BINDING``, or
+    that binding with the fields of an ``Options.advance`` operator). A Trainium Sim
     declares the leaves of this program instead (``step_pbd._Resident``), each keeping the advance it
     was built from, so a call by name builds the same program the step runs.
     """
     items = declarations(model)
-    item = next((item for item in items if item.binding == BINDING), None)
+    item = next((item for item in items if item.binding.segment == BINDING.segment), None)
     if item is None:
         item = next((item.source for item in items if isinstance(item, _Resident) and item.source is not None),
                     None)
@@ -164,6 +165,9 @@ def build(model):
     item = _source(model)
     if item is None or not isinstance(getattr(item, 'topology', None), ports.Plan):
         raise ValueError('PBD is not enabled')
+    if getattr(item, 'variant', None) is not None:
+        raise NotImplementedError(f'the resident PBD program runs only the plan\'s own projection; advance '
+                                  f'{item.variant!r} is not available in it')
     plan = item.topology
     if not plan.distance and plan.mode in (*ports.HISTORY_MODES, 'compliant'):
         raise ValueError('resident history and compliant steps require a nonempty distance port')

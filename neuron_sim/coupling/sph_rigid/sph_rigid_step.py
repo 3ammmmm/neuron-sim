@@ -122,10 +122,11 @@ def enable(sim, config, initial, *, boundary_local, wall_body_id, boundary_id=No
 
 
 def prepare(sim, config, initial, *, boundary_local, wall_body_id, boundary_id=None):
-    """Return the same declaration and initial fields for public extension runners."""
+    """Return the same declaration and initial fields for public extension runners.
+
+    The config is checked first: a config the link cannot run on is refused whatever the Sim holds.
+    """
     model = sim._model
-    if not sim._data.nenv:
-        raise ValueError('the sph-rigid link needs at least one environment; this Sim has nenv=0')
     if isinstance(config, step_sph_sorted.Config):
         raise ValueError('the sph-rigid link runs on the all-pairs SPH step (ns.sph.Config): it moves and reads the '
                          'boundary pairs of that step, which the cell-sorted step (ns.sph.SortedConfig, for a scene '
@@ -133,6 +134,8 @@ def prepare(sim, config, initial, *, boundary_local, wall_body_id, boundary_id=N
                          '(device cpu has no size limit there), or run the large liquid without couple=')
     if not isinstance(config, Config) or not min(config.nparticle, config.nboundary, config.nboundary_pair):
         raise ValueError('expected a Cartesian SPH config with particles, samples and pair slots')
+    if not sim._data.nenv:
+        raise ValueError('the sph-rigid link needs at least one environment; this Sim has nenv=0')
     if model.opt.integrator != IntegratorType.EULER or plan._constraint_slots(model, missing_solve=False)[1]:
         raise ValueError('requires unconstrained Euler dynamics')
     if not model.nv or np.any(model.body_parentid[1:] != 0) or model.nmocap:
