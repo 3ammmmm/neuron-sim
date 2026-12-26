@@ -392,8 +392,10 @@ def _repo_path(code):
     """
     token = code.strip().split()[0] if code.strip() else ''
     token = token.split('::', 1)[0]                 # a pytest node id: its file is the path
+    if '...' in token:                              # an elision, tested before trailing punctuation is stripped
+        return None
     token = LINE_REFERENCE.sub('', token.rstrip('.,;:'))
-    if not token.startswith(PATH_PREFIXES) or '...' in token or PLACEHOLDER_CHARS & set(token):
+    if not token.startswith(PATH_PREFIXES) or PLACEHOLDER_CHARS & set(token):
         return None
     if token.endswith('/') or Path(token).suffix:
         return token

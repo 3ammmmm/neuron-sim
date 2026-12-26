@@ -468,6 +468,7 @@ def test_partition_size_is_the_kernel_capacity():
     assert build_mpm._PARTITION_BYTES == conv.CAPACITY == 212984
 
 
+@pytest.mark.simulator
 def test_roll_settings_are_the_kernels():
     entry = pytest.importorskip("neuron_sim.mpm.core.mpm_step_entry.kernel")    # needs the nki package
     from neuron_sim.mpm.material.mpm_stress_scatter import kernel as scatter

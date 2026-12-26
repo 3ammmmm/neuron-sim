@@ -17,8 +17,9 @@ from neuron_sim.ops.operator import Operator
 from neuron_sim.runtime import plan, step_extension
 from neuron_sim.runtime.device_names import canonical
 from neuron_sim.runtime.layout import FieldSpec
+# cable_step_entry builds NKI kernels, so it is imported by the functions that bind or unpack a frame: this module,
+# cable_resident and their host helpers import on every device, without the toolchain.
 from neuron_sim.cable.core import cable_resident as resident
-from neuron_sim.cable.core import cable_step_entry as entry
 from neuron_sim.cable.core import cable_step_state as schema
 
 OPERATOR = Operator(
@@ -41,6 +42,7 @@ def _host_only(*args, **kwargs):
 def extension(model, *, device='sim', variants=None, state=()):
     """Declare only static capacities, not a batch or its controls; ``state`` adds further declared fields
     (host path only)."""
+    from neuron_sim.cable.core import cable_step_entry as entry
     device = canonical(device)
     dims = schema.dimensions(model)
     cables, size = int(dims.ncable), int(dims.capacity)
@@ -72,6 +74,7 @@ def extension(model, *, device='sim', variants=None, state=()):
 
 
 def _inputs(sim, target, bindings, previous, controls):
+    from neuron_sim.cable.core import cable_step_entry as entry
     if len(target['arc']) != sim._data.nenv:
         raise ValueError('cable environment count must match Sim')
     packed = entry.bind(sim._model, target, bindings, sim._model.opt.timestep, previous=previous, **controls)
@@ -231,6 +234,7 @@ class Cable:
     def _snapshot(self, strict):
         """The commit of every row, unpacked on the row's own grid. A row without a commit (``_fresh``) gives
         its bound frame; with ``strict`` it is refused when no row that holds a node has a commit."""
+        from neuron_sim.cable.core import cable_step_entry as entry
         values = self._rows('restored', 'diagnostics', *_IDS)
         model = self._frames.model if self._frames is not None else self._sim._model
         ids = self._bound(values, identities=True)
@@ -299,6 +303,7 @@ class Cable:
         ValueError
             A row of ``target`` holds a NaN or an Inf while its last commit is finite.
         """
+        from neuron_sim.cable.core import cable_step_entry as entry
         frames = self._frames
         entry.check_controls(frames._target if frames is not None else self._target, controls,
                              kept=frames._controls if frames is not None else self._controls)
@@ -349,6 +354,7 @@ def enable(sim, target, bindings, **controls):
 
     The controls are checked first, on every device (``cable_step_entry.check_controls``, an OptionsError).
     """
+    from neuron_sim.cable.core import cable_step_entry as entry
     entry.check_controls(target, controls)
     if getattr(sim, '_adapter', None) is not None:
         if len(target['arc']) != sim._data.nenv:

@@ -314,7 +314,6 @@ def _resident_reset(sim, env_ids, *, initial=None, keyframe=None, qpos=None, qve
     from neuron_sim.io.reset import reset_pose_publication
     from neuron_sim.render.export import step_pose_export
     from neuron_sim.runtime import device as _device
-    from neuron_sim.io.reset import indexed_reset_resident
     from neuron_sim.io.reset.indexed_reset_step import static as contract
 
     data = sim._data
@@ -356,6 +355,9 @@ def _resident_reset(sim, env_ids, *, initial=None, keyframe=None, qpos=None, qve
     placed = _placed(data, history)
     history = tuple(name for name in history if name not in placed)
     layout = tuple((name, *data.fields[name]) for name in history)
+    # the reset program (NKI kernels) only here: the host paths above need no toolchain
+    from neuron_sim.io.reset import indexed_reset_resident
+
     plan = indexed_reset_resident.build(sim._model, capacity=max(256, len(ids)), history=layout)
     current = _convert(sim, data, contract.FIELDS + history, plan.inputs['current'])
     if initial is not None:

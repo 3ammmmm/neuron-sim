@@ -8,7 +8,10 @@ head itself are skipped), or -1 when it hits nothing, with the id of the geom hi
 ``--beams`` angles ``2 pi k / beams``. The site name is the short one: the scene calls it ``lidar/scan``, and
 the query finds it because exactly one site ends with ``/scan``. Boxes and cylinders stand around the post;
 the head of environment ``e`` spins at its own rate under a velocity servo
-(``Scene.add_robot(..., control="velocity", kv=...)``).
+(``Scene.add_robot(..., control="velocity", kv=...)``). The head turns in place and never touches anything,
+so its geom takes no contacts (``contype`` and ``conaffinity`` 0): a cylinder and a box have no contact
+routine, and a model whose moving cylinder could meet a box is refused when it is built. The beams do not
+read those bitmasks, so the scan is the same.
 
 What main() does:
 
@@ -59,7 +62,7 @@ LIDAR_MJCF = f"""
       <geom name="post" type="cylinder" size="0.03 {HEAD_Z / 2 - 0.02:.4f}" pos="0 0 {HEAD_Z / 2 - 0.02:.4f}"/>
       <body name="head" pos="0 0 {HEAD_Z}">
         <joint name="spin" type="hinge" axis="0 0 1" armature="{ARMATURE}"/>
-        <geom name="head" type="cylinder" size="0.04 0.015" mass="0.1"/>
+        <geom name="head" type="cylinder" size="0.04 0.015" mass="0.1" contype="0" conaffinity="0"/>
         <site name="scan" size="0.005"/>
       </body>
     </body>

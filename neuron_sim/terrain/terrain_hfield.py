@@ -258,7 +258,8 @@ def to_mjcf(terrain, *, name="terrain", pos=(0, 0, 0), base=1.0, friction=None, 
     -------
     str
         ``<mujoco model="terrain">`` with an ``<hfield>`` asset whose ``elevation`` attribute lists the
-        normalised data row-major, and one ``hfield`` geom on the world body.
+        normalised data row-major, last row (largest y) first, the order MuJoCo reads it in, and one
+        ``hfield`` geom on the world body.
 
     Raises
     ------
@@ -273,7 +274,10 @@ def to_mjcf(terrain, *, name="terrain", pos=(0, 0, 0), base=1.0, friction=None, 
         extras += f' friction="{_numbers(_friction(_DEFAULT_FRICTION, friction))}"'
     if rgba is not None:
         extras += f' rgba="{_numbers(_rgba(rgba))}"'
-    elevation = " ".join(f"{item:.9g}" for item in field.data.tolist())
+    # MuJoCo reads the elevation attribute top row first, like an image: the row of largest y comes first and the
+    # compiler flips the rows into hfield_data (MjSpec userdata is taken as it is, in hfield_data order).
+    rows = field.data.reshape(field.nrow, field.ncol)[::-1]
+    elevation = " ".join(f"{item:.9g}" for item in rows.ravel().tolist())
     return (
         '<mujoco model="terrain">\n'
         '  <asset>\n'

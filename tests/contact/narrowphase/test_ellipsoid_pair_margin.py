@@ -119,15 +119,24 @@ def test_sphere_center_inside_ellipsoid_with_margin(margin):
 
 @pytest.mark.parametrize('margin', [0., MARGIN])
 def test_sphere_center_on_ellipsoid_surface(margin):
-    """A center on the surface is not strictly inside; the shallow query hands it to EPA."""
+    """A center on the surface is not strictly inside; the shallow query hands it to EPA.
+
+    That EPA runs at zero margin with or without one (see test_sphere_center_inside_ellipsoid_with_margin), so
+    the contact is MuJoCo's zero-margin one. MuJoCo itself runs EPA on the shapes inflated by the margin: the
+    exact depth is the same (the sphere's radius, 0.1), but the iteration-limited EPA stops on another polytope,
+    so its distance differs from the zero-margin one by about 1e-4 and its normal by a few hundredths here.
+    """
     mjm = _model(SPHERE, OVAL, margin)
     model, data, states = _states(mjm, [(-.5, 0, 0)], np.float64)
+    _, _, plain = _states(_model(SPHERE, OVAL, 0.), [(-.5, 0, 0)], np.float64)
     result = run_segment(model, data, 'narrowphase_sphere_ellipsoid', device='reference')
     slot = _slot(model, 'sphere_ellipsoid')
-    contact, = states[0].contact
+    contact, = plain[0].contact
     np.testing.assert_allclose(result.cand_dist[0, slot], contact.dist, atol=1e-5)
     np.testing.assert_allclose(result.cand_pos[0, slot], contact.pos, atol=1e-5)
     np.testing.assert_allclose(result.cand_frame[0, slot, 0], contact.frame[:3], atol=1e-5)
+    inflated, = states[0].contact
+    np.testing.assert_allclose(result.cand_dist[0, slot], inflated.dist, atol=2e-4)
     assert result.cand_dist[0, slot] < -.05
 
 

@@ -15,7 +15,7 @@ import os
 import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 OUTCOMES = ('passed', 'failed', 'error', 'skipped', 'xfailed')
 
@@ -131,8 +131,10 @@ def area(path):
     """The area of a test file: the top-level folder under ``tests/``.
 
     ``tests/rigid/core/test_x.py`` -> ``rigid``; ``tests/chip/rigid/test_x.py`` -> ``chip/rigid``;
-    ``tests/chip/test_x.py`` -> ``chip``; ``tests/test_x.py`` -> ``tests``; ``''`` -> ``unknown``. A path
-    outside ``tests/`` gives its first folder, or ``(root)`` for a file at the top.
+    ``tests/chip/test_x.py`` -> ``chip``; ``tests/test_x.py`` -> ``tests``; ``''`` -> ``unknown``. A folder
+    (the path of a conftest error, ``node_id``) is its own area: ``tests/contact`` -> ``contact``,
+    ``tests/chip/rigid`` -> ``chip/rigid``. A path outside ``tests/`` gives its first folder, or ``(root)``
+    for a file at the top.
     """
     if not path:
         return 'unknown'
@@ -141,12 +143,12 @@ def area(path):
         return 'unknown'
     if parts[0] != 'tests':
         return parts[0] if len(parts) > 1 else '(root)'
-    rest = parts[1:]
-    if len(rest) <= 1:
+    folders = parts[1:] if not PurePosixPath(parts[-1]).suffix else parts[1:-1]
+    if not folders:
         return 'tests'
-    if rest[0] == 'chip' and len(rest) > 2:
-        return f'chip/{rest[1]}'
-    return rest[0]
+    if folders[0] == 'chip' and len(folders) > 1:
+        return f'chip/{folders[1]}'
+    return folders[0]
 
 
 def _result(element, collect):

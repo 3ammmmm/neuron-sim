@@ -15,7 +15,13 @@ NENV = 2
 
 
 def test_channels_attach_after_the_noslip_declaration():
-    sim = Sim(ns.asset('humanoid'), NENV, 'reference')
+    import mujoco
+
+    # NoSlip runs after a Newton solve with islands disabled (step_noslip); the humanoid keeps MuJoCo's default
+    # islands, so they are turned off here
+    mjm = mujoco.MjModel.from_xml_path(str(ns.asset('humanoid')))
+    mjm.opt.disableflags |= mujoco.mjtDisableBit.mjDSBL_ISLAND
+    sim = Sim(mjm, NENV, 'reference')
     sim.attach(ns.solver.Options(noslip_iterations=1), ns.actuation.Options(channels=(ns.actuation.Channel(0),)))
     sim.step()
     assert np.isfinite(sim.read('qvel')['qvel']).all()

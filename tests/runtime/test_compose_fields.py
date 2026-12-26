@@ -47,7 +47,8 @@ def test_shared_names_are_qualified_per_topic():
 
 
 def test_distinct_names_are_kept():
-    groups = (('fem', (_item('fem_advance', 'position'),)), ('pbd', (_item('pbd_advance', 'pbd_position'),)))
+    # a list, as Sim.attach passes the groups
+    groups = [('fem', (_item('fem_advance', 'position'),)), ('pbd', (_item('pbd_advance', 'pbd_position'),))]
     assert _qualified_fields(groups, frozenset()) == (groups, {})
 
 
@@ -78,7 +79,12 @@ def test_field_of_another_topic_follows_its_qualified_name():
 
 @pytest.mark.parametrize('link, topic', [(('fem', 'cloth', 'cable'), 'cable'), (('rigid', 'sph', 'fem'), 'fem')])
 def test_topic_of_a_stepped_triple_is_not_attached(link, topic):
-    options = (SimpleNamespace(topic='coupling', links=(ns.coupling.Link(*link),)), SimpleNamespace(topic=topic))
+    def attach(sim):
+        raise AssertionError('the refusal comes before any topic attaches')
+
+    # stand-ins with an attach, as every Options has (an argument without one is refused first)
+    options = (SimpleNamespace(topic='coupling', links=(ns.coupling.Link(*link),), attach=attach),
+               SimpleNamespace(topic=topic, attach=attach))
     with pytest.raises(ValueError, match=f'{topic}: advanced by the coupling link'):
         Sim(XML, NENV, 'reference').attach(*options)
 

@@ -34,7 +34,12 @@ UNITS = {
 }
 
 
-@pytest.mark.parametrize('name', sorted(UNITS))
+# Units whose module is an NKI kernel builder: importing it, to read its OPERATOR, needs the nki package.
+KERNEL_MODULES = frozenset({'batch_views_resident', 'indexed_reset_resident'})
+
+
+@pytest.mark.parametrize('name', [pytest.param(name, marks=pytest.mark.simulator) if name in KERNEL_MODULES
+                                  else name for name in sorted(UNITS)])
 def test_unit_declares_internal(name):
     operator = importlib.import_module(UNITS[name]).OPERATOR
     assert operator.name == name
