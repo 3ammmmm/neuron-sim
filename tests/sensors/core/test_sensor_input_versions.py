@@ -71,6 +71,7 @@ def _check(model, expected):
     return result
 
 
+@pytest.mark.simulator
 @pytest.mark.parametrize('xml,stage,segment,fields', [
     ('<clock/>', 'position', 'sensor_pos_scalar', ('time',)),
     ('<actuatorpos actuator="motor"/>', 'position', 'sensor_pos_scalar', ('actuator_length',)),
@@ -88,6 +89,7 @@ def test_pruned_ports(xml, stage, segment, fields):
     _check(_model(xml), [(stage, segment, fields)])
 
 
+@pytest.mark.simulator
 @pytest.mark.parametrize('floor', [False, True])
 def test_force_after_constraint_or_copy(floor):
     _check(_model('<force site="tip"/>', floor=floor), [
@@ -96,6 +98,7 @@ def test_force_after_constraint_or_copy(floor):
     ])
 
 
+@pytest.mark.simulator
 @pytest.mark.parametrize('integrator', ['Euler', 'RK4', 'implicitfast'])
 def test_mixed_same_site_and_contact_stages(integrator):
     result = _check(_model(MIXED, floor=True, integrator=integrator), [
@@ -121,6 +124,7 @@ def test_empty(xml, disabled):
     assert result.producers == result.reads == result.resolve({}) == ()
 
 
+@pytest.mark.simulator
 def test_repeated_velocity_writer_is_scoped_to_each_read(monkeypatch):
     model = _model('<gyro site="tip"/><accelerometer site="tip"/>')
     schedule = plan.build_plan(model)
@@ -134,6 +138,7 @@ def test_repeated_velocity_writer_is_scoped_to_each_read(monkeypatch):
             if version.field == 'cvel'] == [first, second, second]
 
 
+@pytest.mark.simulator
 @pytest.mark.parametrize('field,wrong', [
     ('qpos', 'integrate_euler'), ('qvel', 'integrate_euler'), ('cvel', 'previous'),
     ('qacc', 'acceleration'), ('cacc', 'rne'), ('efc_force', 'previous'),
