@@ -178,6 +178,17 @@ def verify(events, expected=None):
     return [event[1] for event in observed if event[0] == 'report' and event[2] == 'call']
 
 
+def _part(value):
+    """``CHIP_SUITE_PART`` as (index from 0, count); empty means the whole run."""
+    if not value:
+        return 0, 1
+    index, _, count = value.partition('/')
+    index, count = int(index), int(count)
+    if not 1 <= index <= count:
+        raise SystemExit(f'CHIP_SUITE_PART must be i/n with 1 <= i <= n, not {value!r}')
+    return index - 1, count
+
+
 def run(root, args):
     if '--chip' not in args:
         args = ['--chip', *args]
@@ -194,7 +205,15 @@ def run(root, args):
     completed = Counter()
     groups = list(shards(baseline))
     print(f'collected={len(baseline)} shards={len(groups)}', flush=True)
+    part, parts = _part(os.environ.get('CHIP_SUITE_PART', ''))
+    if parts > 1:
+        # One part of a run split over several chips: shards part, part + parts, ...; the numbers stay global so
+        # the journals of all parts can share one folder.
+        baseline = [node for number, group in enumerate(groups, 1) if (number - 1) % parts == part for node in group]
+        print(f'part {part + 1} of {parts}: {len(baseline)} tests', flush=True)
     for number, group in enumerate(groups, 1):
+        if (number - 1) % parts != part:
+            continue
         code, events = invoke(root, directory, str(number), [*args, *group])
         if not code:
             try:
