@@ -39,6 +39,13 @@ def restored(ops):
     return tuple((MOVED.get(op[0], op[0]), *op[1:]) for op in ops)
 
 
+def same(left, right):
+    """Op tuples equal element by element, with a NaN fill value equal to a NaN (each build makes its own NaN)."""
+    if isinstance(left, tuple) and isinstance(right, tuple):
+        return len(left) == len(right) and all(map(same, left, right))
+    return bool(left == right) or (left != left and right != right)
+
+
 @pytest.mark.simulator
 @pytest.mark.parametrize('name,K', [('humanoid', 1), ('pendula', 1), ('humanoid', 2)])
 def test_balanced_step(monkeypatch, name, K):
@@ -62,7 +69,7 @@ def test_balanced_step(monkeypatch, name, K):
     for (kind, ops), (plain_kind, plain_ops) in zip(balanced_blocks, plain_blocks, strict=True):
         if any(op[0] in MOVED for op in ops):
             assert (kind, plain_kind) == ('balanced', 'plain')
-            assert restored(ops) == plain_ops
+            assert same(restored(ops), plain_ops)
         else:
             assert kind == plain_kind != 'balanced'
             assert [op[0] for op in ops] == [op[0] for op in plain_ops]

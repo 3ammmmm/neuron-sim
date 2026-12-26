@@ -63,6 +63,12 @@ EXTRA = {                       # smaller sizes for examples whose own options c
     'render/raster_lighting.py': ('--width', '32', '--height', '24'),
     'robotics/inverse_kinematics_arm.py': ('--iters', '20'),
     'sensors/lidar_ring.py': ('--beams', '8'),
+    # the simulator runs every Newton iteration and line-search step (the box stack asks for 50 and 50): five
+    # minutes a step uncapped
+    'speed/speed_settings.py': ('--iterations', '4'),
+    'solver/constraints_and_solvers.py': ('--iterations', '4'),
+    # the capsule, box and mesh height-field contacts take most of an hour a step in the simulator
+    'contact/meshes_on_terrain.py': ('--kinds', 'sphere'),
 }
 TIMEOUT = {'cpu': 600, 'simulator': 1800, 'trainium': 3600}
 

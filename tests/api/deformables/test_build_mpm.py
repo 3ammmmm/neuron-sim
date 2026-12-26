@@ -458,8 +458,8 @@ LARGE_SPACING = 0.01                                            # examples/mpm/j
 LARGE_DOMAIN = DEVICE_DOMAIN                                    # particles on 19 x 19 x 27 nodes
 
 
-def _jelly(resolution=0.02, domain=JELLY_DOMAIN, material=None):
-    return _body(shapes.Box((0.2, 0.2, 0.2)), material, pos=(0.0, 0.0, 0.3), resolution=resolution, domain=domain)
+def _jelly(resolution=0.02, domain=JELLY_DOMAIN, material=None, pos=(0.0, 0.0, 0.3)):
+    return _body(shapes.Box((0.2, 0.2, 0.2)), material, pos=pos, resolution=resolution, domain=domain)
 
 
 def _cube_on_the_smallest_grid(per_axis):
@@ -1185,7 +1185,12 @@ def test_block_falls_on_the_simulator():
 def test_wide_path_agrees_with_the_reference_on_the_simulator(resolution, domain):
     # 125 particles on 9 x 13 x 13 nodes and the cpu jelly (1,000 particles on 23 x 23 x 23) go wide. The exchange
     # sums in the matrix engine's order, so the two paths agree to a tolerance, not bit for bit.
-    body = _jelly(resolution=resolution, domain=domain)
+    # The jelly sits a quarter particle spacing off the node planes. Centred, every second particle lies exactly on
+    # a node plane next to an empty node, where trilinear PIC depends on the last bit of the stencil fraction: the
+    # reference's exact division gives a zero weight with a one-sided gradient onto the empty node (velocity 0),
+    # which bends F in free fall and blows up within four steps; the kernel's reciprocal product gives a 1e-7
+    # weight instead. That is the same step on both paths only by luck of rounding, so it is no agreement test.
+    body = _jelly(resolution=resolution, domain=domain, pos=(resolution / 4, resolution / 4, 0.3))
     sim, built, numerics = _scene([body], nenv=2, device="simulator")
     assert numerics["mpm_partitions"] == (128.0,)
     reference, reference_built, _ = _scene([body], nenv=2)

@@ -1,7 +1,11 @@
 """The fused step with a dense mass matrix and the Newton Hessian on the matrix engine.
 
 Both switches change only the summation order of the Newton solve, so the results are compared with the
-plain fused step at the kernel tolerance of the Newton solve, never bit for bit.
+plain fused step at the kernel tolerance of the Newton solve, never bit for bit. That tolerance is the one of
+the validation point (tolerance 1e-8, at most 100 rounds), so the comparison runs the solve to convergence there
+(``convergence_exit`` stops it once converged). After one round qacc is ``qacc0 + alpha H^-1 g``: a rounding
+of H moves it by the condition number of H times that rounding (6e-3 on the humanoid), which no converged
+tolerance bounds.
 """
 
 from collections import Counter
@@ -14,6 +18,7 @@ from neuron_sim.runtime import launcher, layout_constraint, loader, plan
 from tests.runtime.fused.test_fused_step import identical, validation
 from tests.runtime.fused.test_fused_step_balance_engines import prepare, record
 from tests.runtime.fused.test_fused_step_convergence_exit import names
+from tests.support import fixtures as testing
 from tests.support.mujoco_reference import metrics
 
 KEY = 'solve_newton@validation'
@@ -32,6 +37,14 @@ def solver_model(name, **options):
     for key, value in options.items():
         setattr(source.opt, key, value)
     return loader.put_model(source).cast(np.float32)
+
+
+def converged(name, size):
+    """The validation model and data with the point's own Newton budget; three line-search steps as ``prepare``."""
+    source = validation(name)
+    source.opt.ls_iterations = 3
+    model = loader.put_model(source).cast(np.float32)
+    return model, loader.put_data(source, testing.states(source, size, 14), model, np.float32)
 
 
 def op_names(blocks):
@@ -92,6 +105,11 @@ def test_solve_within_tolerance(monkeypatch, name, K, size, option):
         assert (ops['te_jacobian_t'], ops['te_hessian']) == (1, 2)
     else:
         assert not any(ops[op] for op in hessian_matrix_engine.OPS)
+    model, data = converged(name, size)
+    plain = fused_step.build(model, K=K, convergence_exit=True)
+    kernel = fused_step.build(model, K=K, convergence_exit=True, **{option: True})
+    assert plain.convergence_exit is kernel.convergence_exit is True
+    assert kernel.matrix_engine_hessian is (option == 'matrix_engine_hessian')
     within_tolerance(name, vars(plain.simulate(data)), vars(kernel.simulate(data)), plain.writes)
 
 

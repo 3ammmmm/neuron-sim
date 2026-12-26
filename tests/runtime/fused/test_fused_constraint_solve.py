@@ -100,7 +100,8 @@ def test_identity_counted(monkeypatch, case):
     monkeypatch.setattr(hessian_matrix_engine, 'slot_allocation', recorded)
     model, _ = problem(case, 1)
     fused.build(model)
-    (tensor, (size, _offsets, identity)), = seen
+    # the group build first builds constraint_assemble's kernel (its input ports), which allocates too
+    _assembly, (tensor, (size, _offsets, identity)) = seen
     assert identity == (hessian_matrix_engine.IDENTITY_BYTES if tensor else 0)
     assert size + identity <= _conv.CAPACITY
 
