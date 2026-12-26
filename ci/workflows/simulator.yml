@@ -1,0 +1,86 @@
+# Simulator tier: the NKI kernels in the NKI simulator, on a CPU.
+#   pull_request:                 the short "required" subset (job "required").
+#   schedule, workflow_dispatch:  every simulator and compiled test, in four folder groups (job "full").
+# Not active in this folder. See ci/README.md for how to enable it.
+name: Simulator
+
+on:
+  pull_request:
+    branches: [main]
+  schedule:
+    # Nightly at 02:00 UTC. A nightly run may be skipped when main has not changed since the last green run;
+    # this file does not do that check.
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NEURON_INDEX: https://pip.repos.neuron.amazonaws.com
+
+jobs:
+  required:
+    name: Simulator tests, required subset
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4  # pin to a commit SHA before enabling
+      - uses: actions/setup-python@v5  # pin to a commit SHA before enabling
+        with:
+          python-version: "3.12"
+      - name: Install with the NKI toolchain from the Neuron index
+        run: python -m pip install ".[test,simulator]" pytest-xdist --extra-index-url "$NEURON_INDEX"
+      - name: The simulator device is ready
+        # Fails here, with the reason, when the toolchain is missing, a placeholder or too old,
+        # instead of letting every simulator test skip.
+        run: python -m neuron_sim.ops.toolchain --require simulator
+      - name: Test
+        run: python -m pytest -m "simulator and required" -n auto -ra
+
+  full:
+    name: Simulator and compiled tests (${{ matrix.name }})
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        # Together the groups cover every folder under tests/ except tests/chip (chip tier), tests/support
+        # (helpers) and tests/assets (tables). A new test folder must be added to one group.
+        include:
+          - name: rigid
+            folders: tests/rigid tests/actuation tests/constraint tests/primitives tests/robotics tests/terrain
+          - name: contact and runtime
+            folders: tests/contact tests/solver tests/runtime tests/api tests/envs tests/ops tests/tools tests/test_*.py
+          - name: continuum
+            folders: tests/mpm tests/sph tests/fem tests/pbd tests/cloth tests/cable
+          - name: coupling, sensors and output
+            folders: tests/coupling tests/sensors tests/render tests/io tests/scenarios tests/examples
+    steps:
+      - uses: actions/checkout@v4  # pin to a commit SHA before enabling
+      - uses: actions/setup-python@v5  # pin to a commit SHA before enabling
+        with:
+          python-version: "3.12"
+      - name: Install with the NKI toolchain and the compiler from the Neuron index
+        run: |
+          python -m pip install ".[test,simulator]" "neuronx-cc>=2.29" pytest-xdist --extra-index-url "$NEURON_INDEX"
+      - name: The simulator device is ready
+        run: python -m neuron_sim.ops.toolchain --require simulator
+      - name: Show the environment
+        run: python -m neuron_sim.ops.toolchain
+      - name: Test
+        # The folder list is left unquoted on purpose: the shell splits it and expands tests/test_*.py.
+        run: python -m pytest ${{ matrix.folders }} -m "simulator or compiled" -n auto -ra --junitxml=junit.xml
+      - name: Upload the JUnit report
+        if: always()
+        uses: actions/upload-artifact@v4  # pin to a commit SHA before enabling
+        with:
+          name: junit-${{ strategy.job-index }}
+          path: junit.xml
+          if-no-files-found: warn

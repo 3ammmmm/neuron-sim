@@ -1,0 +1,64 @@
+"""Force-stage member ``drive_dc_link``: DC link capacitors that ration motor current on a shortage.
+
+Constant ``group_id`` (nu,) connects each actuator's drive to a link capacitor (-1: not connected; such
+actuators keep their force); the link count is ``max(group_id) + 1``. The motor current of each
+connected actuator is its law force over ``torque_constant`` in magnitude (zero where the constant is
+zero): drive current where the force and the actuator velocity of the step do not oppose, regeneration
+current where they do. Input ``drive_dc_link_supply_current`` (A per actuator, nonnegative;
+``Options(initial=...)`` and ``Solver.write``) charges the link. A link that runs out of charge shares it
+among its drives in proportion; the force of a rationed drive becomes ``|torque_constant|`` times its
+delivered current, with the sign of the law force. Surplus at ``voltage_limit`` goes to the shunt. State
+``drive_dc_link_sag`` (per link, ``voltage_limit`` minus the link voltage; zero: charged to the limit) is
+fed back on the next step; ``_drive_current``, ``_regen_current`` and ``_shunt_current`` report the step.
+Optional ``connected`` is a scalar or one flag per actuator; a drive that is not connected keeps its force.
+"""
+
+import numpy as np
+
+from neuron_sim import ops
+from neuron_sim.actuation.wiring.motor_current import parameters, timestep
+
+STAGE = 'force'
+READS = ()
+CONSTANTS = ('group_id', 'capacitance', 'voltage_limit', 'torque_constant')
+OPTIONAL = ('connected',)
+INPUTS = ('supply_current',)
+
+
+def _links(constants):
+    return int(np.max(constants['group_id'])) + 1
+
+
+def state(constants):
+    links = _links(constants)
+    return (('supply_current', ('nu',), 'real'), ('sag', (links,), 'real'), ('drive_current', ('nu',), 'real'),
+            ('regen_current', ('nu',), 'real'), ('shunt_current', (links,), 'real'))
+
+
+def check(model, constants):
+    from neuron_sim.errors import OptionsError
+
+    group = np.asarray(constants['group_id'])
+    if group.shape != (model.nu,) or group.dtype.kind not in 'iu' or np.any(group < -1) or np.all(group < 0):
+        raise OptionsError('actuation Options.inserts: drive_dc_link needs group_id as nu link indices or -1, at '
+                           'least one link')
+
+
+def apply(m, d, ctrl, force, state, *, group_id, capacitance, voltage_limit, torque_constant, connected=True):
+    candidate = force['actuator_force']
+    dtype, nu = candidate.dtype, candidate.shape[1]
+    group_id = np.asarray(group_id)
+    (constant,) = parameters(dtype, (nu,), torque_constant)
+    (limit,) = parameters(dtype, (_links({'group_id': group_id}),), voltage_limit)
+    current = np.abs(np.divide(candidate, constant, out=np.zeros_like(candidate), where=constant != 0))
+    regen = candidate * d.actuator_velocity < 0
+    drive = np.where(regen, 0, current).astype(dtype)
+    result = ops.reference('drive_dc_link')(
+        limit - state['sag'], capacitance, limit, group_id, state['supply_current'], drive,
+        np.where(regen, current, 0).astype(dtype), timestep(m, dtype), connected=np.asarray(connected, dtype=bool))
+    active = np.asarray(connected, dtype=bool) & (group_id >= 0)
+    rationed = active & (result.drive_current != drive)
+    after = np.where(rationed, np.sign(candidate) * np.abs(constant) * result.drive_current, candidate)
+    return ({'actuator_force': after},
+            {'sag': limit - result.voltage, 'drive_current': result.drive_current,
+             'regen_current': result.regen_current, 'shunt_current': result.shunt_current})

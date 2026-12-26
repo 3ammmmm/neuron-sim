@@ -1,0 +1,61 @@
+#usda 1.0
+# A slider and a pendulum, a rigid USDA stage written for the neuron_sim examples.
+#
+# - Units: metres and kilograms, Z up. Gravity 9.81 m/s^2 along -Z, 500 physics steps per second.
+# - Ball: a sphere of radius 0.05 m and mass 1 kg that starts 0.6 m up. A prismatic joint along Z lets it
+#   slide from 0.3 m below its start to 0.1 m above it, so it falls onto its lower limit.
+# - Paddle: a cube of edge 0.1 m and mass 0.5 kg that starts level with the ball, 0.3 m along +X. A revolute
+#   joint about Y with its pivot at the ball centre carries it on the ball, with no limits. The paddle
+#   starts level and swings down: a positive hinge angle turns it towards -Z, and at +90 degrees it hangs
+#   straight below the ball.
+# - Body poses define joint zero. The paddle stays 0.3 m from the ball centre, so the two never touch.
+(
+    upAxis = "Z"
+    metersPerUnit = 1
+)
+
+def PhysicsScene "Physics"
+{
+    vector3f physics:gravityDirection = (0, 0, -1)
+    float physics:gravityMagnitude = 9.81
+    int physics:timeStepsPerSecond = 500
+}
+
+def Sphere "Ball" (
+    prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI", "PhysicsCollisionAPI"]
+)
+{
+    double radius = 0.05
+    float physics:mass = 1
+    double3 xformOp:translate = (0, 0, 0.6)
+    uniform token[] xformOpOrder = ["xformOp:translate"]
+}
+
+def Cube "Paddle" (
+    prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI", "PhysicsCollisionAPI"]
+)
+{
+    double size = 0.1
+    float physics:mass = 0.5
+    double3 xformOp:translate = (0.3, 0, 0.6)
+    uniform token[] xformOpOrder = ["xformOp:translate"]
+}
+
+# Limits of a prismatic joint are in stage units (metres here), measured from the start pose.
+def PhysicsPrismaticJoint "Slider"
+{
+    rel physics:body1 = </Ball>
+    uniform token physics:axis = "Z"
+    float physics:lowerLimit = -0.3
+    float physics:upperLimit = 0.1
+}
+
+# The pivot is the ball centre: localPos0 in the ball frame, localPos1 in the paddle frame.
+def PhysicsRevoluteJoint "Hinge"
+{
+    rel physics:body0 = </Ball>
+    rel physics:body1 = </Paddle>
+    uniform token physics:axis = "Y"
+    point3f physics:localPos0 = (0, 0, 0)
+    point3f physics:localPos1 = (-0.3, 0, 0)
+}

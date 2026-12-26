@@ -1,0 +1,333 @@
+"""One resident XPBD frame with dynamic material and force-history policies."""
+
+from types import SimpleNamespace
+from typing import NamedTuple
+
+import nki
+import nki.isa as nisa
+import nki.language as nl
+import numpy as np
+
+from neuron_sim.runtime import conv
+from neuron_sim.pbd.core.pbd_velocity_recovery import kernel as pbd_velocity_recovery
+from neuron_sim.pbd.core.pbd_distance.kernel import _normalize
+from neuron_sim.primitives.prim_recip import emit_div
+from neuron_sim.types import Binding
+
+KEEP_FORCE, RESET, DISABLE = range(3)
+BINDING = Binding('pbd_compliance_switch',
+                  ('timestep', 'position', 'velocity', 'acceleration', 'inv_mass', 'valid', 'rest_length',
+                   'compliance', 'constraint_valid', 'constraint_id', 'policy', 'old_step', 'old_id', 'old_rest',
+                   'old_valid', 'old_multiplier'),
+                  ('predicted_position', 'projected_position', 'recovered_velocity', 'claimed_slot',
+                   'initial_multiplier', 'solved', 'multiplier'))
+
+
+class Model(NamedTuple):
+    particles: int
+    pairs: tuple
+    old_pairs: tuple
+    iterations: int
+
+
+class FrameHistory(NamedTuple):
+    timestep: np.float32
+    constraint_id: np.ndarray
+    endpoints: np.ndarray
+    rest_length: np.ndarray
+    compliance: np.ndarray
+    valid: np.ndarray
+    multiplier: np.ndarray
+
+
+class FrameStep(NamedTuple):
+    predicted_position: np.ndarray
+    position: np.ndarray
+    velocity: np.ndarray
+    claimed_slot: np.ndarray
+    initial_multiplier: np.ndarray
+    history: FrameHistory
+
+
+def _predict(cx):
+    fields = cx.fields
+    mass = fields['inv_mass']
+    zero = cx.binary('fill', mass, 0.)
+    moving = cx.binary('greater', mass, zero)
+    cx.release(zero)
+    cx.issue('mul', moving, moving, fields['valid'])
+    delta = cx.binary('mul_rows', fields['acceleration'], fields['timestep'])
+    cx.issue('add', delta, fields['velocity'], delta)
+    cx.issue('mul_rows', delta, delta, fields['timestep'])
+    cx.issue('add', delta, fields['position'], delta)
+    predicted = fields['predicted_position']
+    cx.issue('fill', predicted, predicted, 0.)
+    for axis in range(3):
+        cx.issue('copy_if', predicted.cols(axis), fields['position'].cols(axis), fields['valid'])
+        cx.issue('copy_if', predicted.cols(axis), delta.cols(axis), moving)
+    cx.issue('copy', fields['projected_position'], predicted)
+    cx.release(delta)
+    return moving
+
+
+def _claim(cx, model, edge, usable, scale):
+    fields = cx.fields
+    slot = fields['claimed_slot'].rows(edge, 1)
+    initial = fields['initial_multiplier'].rows(edge, 1)
+    keep = cx.binary('lt', fields['policy'].rows(edge, 1), RESET)
+    cx.issue('mul', keep, keep, usable)
+    pair = model.pairs[edge]
+    for index, previous in enumerate(model.old_pairs):
+        if previous not in (pair, pair[::-1]):
+            continue
+        diff = cx.binary('sub', fields['constraint_id'].rows(edge, 1), fields['old_id'].rows(index, 1))
+        cx.issue('abs', diff, diff)
+        distance = cx.temp(1, 1)
+        cx.issue('sum_cols', distance, diff)
+        cx.release(diff)
+        match = cx.binary('le', distance, 0.)
+        cx.release(distance)
+        rest = cx.binary('sub', fields['rest_length'].rows(edge, 1), fields['old_rest'].rows(index, 1))
+        cx.issue('abs', rest, rest)
+        cx.issue('le', rest, rest, 0.)
+        for mask in (rest, keep, fields['old_valid'].rows(index, 1)):
+            cx.issue('mul', match, match, mask)
+        cx.release(rest)
+        number = cx.temp(1, 1, nl.int32)
+        cx.issue('fill', number, number, index)
+        cx.issue('copy_if', slot, number, match)
+        cx.release(number)
+        cx.issue('copy_if', initial, fields['old_multiplier'].rows(index, 1), match)
+        cx.release(match)
+    cx.release(keep)
+    cx.issue('mul', initial, initial, scale)
+    return initial
+
+
+def _project(cx, model, edge, moving, active, alpha, scale):
+    fields = cx.fields
+    left, right = model.pairs[edge]
+    points = fields['projected_position']
+    direction = cx.binary('sub', points.rows(left, 1), points.rows(right, 1))
+    length = _normalize(cx, direction)
+    mass = fields['inv_mass']
+    weight = cx.binary('add', mass.rows(left, 1), mass.rows(right, 1))
+    zero = cx.binary('fill', weight, 0.)
+    usable = cx.binary('greater', length, zero)
+    positive = cx.binary('greater', weight, zero)
+    cx.release(zero)
+    cx.issue('mul', usable, usable, positive)
+    cx.release(positive)
+    cx.issue('mul', usable, usable, active.rows(edge, 1))
+    total = fields['multiplier'].rows(edge, 1)
+    if scale is not None:
+        change = _claim(cx, model, edge, usable, scale)
+        cx.issue('copy', total, change)
+    else:
+        cx.issue('copy', fields['solved'].rows(edge, 1), usable)
+        softness = alpha.rows(edge, 1)
+        cx.issue('add', weight, weight, softness)
+        divisor = cx.select(usable, weight, 1.)
+        cx.issue('sub', length, length, fields['rest_length'].rows(edge, 1))
+        history = cx.binary('mul', softness, total)
+        cx.issue('add', length, length, history)
+        cx.release(history)
+        cx.issue('neg', length, length)
+        quotient = emit_div(cx, length, divisor)
+        cx.release(divisor)
+        change = cx.select(usable, quotient, 0.)
+        cx.release(quotient)
+        cx.issue('add', total, total, change)
+    cx.release(weight)
+    cx.release(length)
+    for axis in range(3):
+        cx.issue('mul', direction.cols(axis), direction.cols(axis), change)
+    if scale is None:
+        cx.release(change)
+    for node, op in ((left, 'add'), (right, 'sub')):
+        update = cx.binary('mul', usable, moving.rows(node, 1))
+        point = points.rows(node, 1)
+        for axis in range(3):
+            offset = cx.binary('mul', direction.cols(axis), mass.rows(node, 1))
+            cx.issue(op, offset, point.cols(axis), offset)
+            cx.issue('copy_if', point.cols(axis), offset, update)
+            cx.release(offset)
+        cx.release(update)
+    cx.release(direction)
+    cx.release(usable)
+
+
+def emit(cx, model, constants):
+    fields = cx.fields
+    moving = _predict(cx)
+    for name in ('claimed_slot', 'initial_multiplier', 'solved', 'multiplier'):
+        cx.issue('fill', fields[name], fields[name], -1 if name == 'claimed_slot' else 0)
+    if model.iterations:
+        active = cx.binary('lt', fields['policy'], DISABLE)
+        cx.issue('mul', active, active, fields['constraint_valid'])
+        for indices in zip(*model.pairs, strict=True):
+            valid = conv.gather_static(cx, fields['valid'], indices)
+            cx.issue('mul', active, active, valid)
+            cx.release(valid)
+        step = fields['timestep'].cols(0)
+        scale = emit_div(cx, step, fields['old_step'])
+        cx.issue('mul', scale, scale, scale)
+        steps = cx.binary('fill', active, 1.)
+        cx.issue('mul_rows', steps, steps, step)
+        cx.issue('mul', steps, steps, steps)
+        material = cx.select(active, fields['compliance'], 0.)
+        alpha = emit_div(cx, material, steps)
+        cx.release(material)
+        cx.release(steps)
+        for sweep in range(model.iterations + 1):
+            for edge in range(len(model.pairs)):
+                _project(cx, model, edge, moving, active, alpha, scale if sweep == 0 else None)
+        cx.release(scale)
+        cx.release(alpha)
+        cx.release(active)
+        final = cx.select(fields['solved'], fields['multiplier'], 0.)
+        cx.issue('copy', fields['multiplier'], final)
+        cx.release(final)
+    cx.release(moving)
+    cx.fields = dict(fields, original_position=fields['position'], velocity=fields['recovered_velocity'])
+    pbd_velocity_recovery.emit(cx, model.particles, ())
+    cx.fields = fields
+
+
+def build(model, G=1):
+    cx = conv.Context(G)
+    for name in (*BINDING.reads, *BINDING.writes):
+        if name in ('position', 'velocity', 'acceleration', 'predicted_position', 'projected_position',
+                    'recovered_velocity'):
+            rows, width = model.particles, 3
+        elif name in ('inv_mass', 'valid'):
+            rows, width = model.particles, 1
+        elif name in ('timestep', 'old_step'):
+            rows, width = 1, 3 if name == 'timestep' else 1
+        else:
+            rows = len(model.old_pairs if name.startswith('old_') else model.pairs)
+            width = 3 if name in ('constraint_id', 'old_id') else 1
+        dtype = nl.int32 if name in ('claimed_slot', 'solved', 'policy', 'valid', 'constraint_valid',
+                                     'old_valid') else nl.float32
+        cx.fields[name] = cx.temp(rows, width, dtype)
+    emit(cx, model, ())
+    shapes, dtypes, ops = tuple(cx.shapes), tuple(cx.dtypes), tuple(cx.ops)
+    inputs = len(BINDING.reads)
+    outputs = tuple(cx.fields[name].slot for name in BINDING.writes)
+    cx.instructions['DMA'] += inputs + len(outputs)
+
+    @nki.jit
+    def switch_kernel(timestep, position, velocity, acceleration, inv_mass, valid, rest_length, compliance,
+                      constraint_valid, constraint_id, policy, old_step, old_id, old_rest, old_valid, old_multiplier):
+        slots = [nl.ndarray(shapes[index], dtype=dtypes[index], buffer=nl.sbuf) for index in range(len(shapes))]
+        for index, field in enumerate((timestep, position, velocity, acceleration, inv_mass, valid, rest_length,
+                                       compliance, constraint_valid, constraint_id, policy, old_step, old_id,
+                                       old_rest, old_valid, old_multiplier)):
+            nisa.dma_copy(dst=slots[index], src=field)
+        conv.execute_ops(slots, ops)
+        result = []
+        for index in outputs:
+            out = nl.ndarray(shapes[index], dtype=dtypes[index], buffer=nl.shared_hbm)
+            nisa.dma_copy(dst=out, src=slots[index])
+            result.append(out)
+        return tuple(result)
+
+    types = tuple(np.int32 if dtype == nl.int32 else np.float32 for dtype in dtypes[:inputs])
+    return conv.Kernel(BINDING.segment, BINDING.reads, BINDING.writes, G, cx.instructions, cx.slot_bytes,
+                       switch_kernel, shapes[:inputs], types)
+
+
+def _pack_ids(ids):
+    """Three exactly representable limbs; retain the sign of the high limb."""
+    wide = ids.astype(np.uint64 if ids.dtype.kind == 'u' else np.int64)
+    mask = (1 << 22) - 1
+    return np.stack((wide & mask, (wide >> 22) & mask, wide >> 44), axis=-1).astype(np.float32)
+
+
+def _check_ids(ids, active):
+    for row, mask in zip(ids, active, strict=True):
+        selected = row[mask]
+        if len(np.unique(selected)) != len(selected):
+            raise ValueError('duplicate active constraint ID')
+
+
+def _pairs(endpoints):
+    return tuple(map(tuple, endpoints.tolist())) or ((0, 0),)
+
+
+def pbd_compliance_switch(timestep, position, velocity, acceleration, inv_mass, rest_length, compliance,
+                          endpoints, valid, constraint_valid, iterations, constraint_id, policy, *, history=None):
+    """Simulate a float32 frame. Pass its position, velocity and snapshot directly to the next call."""
+    step = np.asarray(timestep, np.float32)
+    if step.ndim or not np.isfinite(step) or step <= 0:
+        raise ValueError('expected finite positive scalar timestep')
+    if not isinstance(iterations, (int, np.integer)) or isinstance(iterations, bool) or iterations < 0:
+        raise ValueError('expected nonnegative integer iterations')
+    if (position.ndim != 3 or position.shape[-1] != 3 or velocity.shape != position.shape
+            or acceleration.shape != position.shape or inv_mass.shape != position.shape[:2]
+            or valid.shape != inv_mass.shape or valid.dtype != np.bool_):
+        raise ValueError('expected matching particle arrays and boolean validity')
+    floats = (position, velocity, acceleration, inv_mass, rest_length, compliance)
+    if any(value.dtype != np.float32 for value in floats):
+        raise TypeError('kernel simulation requires float32 arrays')
+    envs, particles = valid.shape
+    if (endpoints.ndim != 2 or endpoints.shape[1] != 2 or endpoints.dtype.kind not in 'iu'
+            or (endpoints < 0).any() or (endpoints >= particles).any()):
+        raise ValueError('expected in-range particle pairs')
+    shape = (envs, len(endpoints))
+    if (policy.shape != shape or policy.dtype.kind not in 'iu' or (policy < 0).any() or (policy > DISABLE).any()):
+        raise ValueError('expected integer switch policies')
+    if (constraint_valid.shape != shape or constraint_valid.dtype != np.bool_ or rest_length.shape != shape
+            or compliance.shape != shape or constraint_id.shape not in (shape, shape[1:])
+            or constraint_id.dtype.kind not in 'iu'):
+        raise ValueError('incompatible constraint layout')
+    ids = np.broadcast_to(constraint_id, shape)
+    active = constraint_valid & (policy != DISABLE) & valid[:, endpoints].all(axis=-1)
+    _check_ids(ids, active)
+    if not (inv_mass[valid] >= 0).all():
+        raise ValueError('expected nonnegative inverse mass')
+    for values in (rest_length, compliance):
+        if not (np.isfinite(values[active]) & (values[active] >= 0)).all():
+            raise ValueError('expected finite nonnegative active parameters')
+    if history is None or not iterations:
+        history = FrameHistory(step[()], ids, endpoints, rest_length, compliance, np.zeros(shape, bool),
+                               np.zeros(shape, np.float32))
+    old_shape = (envs, len(history.endpoints))
+    old_step = np.asarray(history.timestep, np.float32)
+    if (old_step.ndim or not np.isfinite(old_step) or old_step <= 0 or history.endpoints.shape != (old_shape[1], 2)
+            or history.endpoints.dtype.kind not in 'iu' or history.constraint_id.shape != old_shape
+            or history.constraint_id.dtype.kind not in 'iu' or history.valid.shape != old_shape
+            or history.valid.dtype != np.bool_):
+        raise ValueError('incompatible history layout')
+    _check_ids(history.constraint_id, history.valid)
+    for values in (history.rest_length, history.compliance, history.multiplier):
+        if values.shape != old_shape or values.dtype != np.float32 or not np.isfinite(values[history.valid]).all():
+            raise ValueError('incompatible history values')
+    if (history.rest_length[history.valid] < 0).any() or (history.compliance[history.valid] < 0).any():
+        raise ValueError('invalid history parameters')
+
+    def padded(array):
+        return array if array.shape[1] else np.zeros((envs, 1, *array.shape[2:]), array.dtype)
+
+    model = Model(max(1, particles), _pairs(endpoints), _pairs(history.endpoints), int(iterations))
+    data = SimpleNamespace(nenv=envs, timestep=np.broadcast_to(step, (envs, 3)), position=padded(position),
+                           velocity=padded(velocity), acceleration=padded(acceleration), inv_mass=padded(inv_mass),
+                           valid=padded(valid), rest_length=padded(rest_length), compliance=padded(compliance),
+                           constraint_valid=padded(constraint_valid), constraint_id=_pack_ids(padded(ids)),
+                           policy=padded(policy), old_step=np.broadcast_to(old_step, (envs, 1)),
+                           old_id=_pack_ids(padded(history.constraint_id)), old_rest=padded(history.rest_length),
+                           old_valid=padded(history.valid), old_multiplier=padded(history.multiplier))
+    if not envs:
+        snapshot = FrameHistory(step[()], ids.copy(), endpoints.copy(), rest_length.copy(), compliance.copy(),
+                                np.empty(shape, bool), np.empty(shape, np.float32))
+        return FrameStep(position.copy(), position.copy(), velocity.copy(), np.empty(shape, int),
+                         np.empty(shape, np.float32), snapshot)
+    kernel = build(model)
+    batches = [kernel.simulate_batch(*args) for args in kernel.batches(data)]
+    sizes = (particles,) * 3 + (len(endpoints),) * 4
+    arrays = [np.concatenate(parts)[:envs].reshape(envs, max(1, size), 3 if index < 3 else 1)[:, :size]
+              for index, (parts, size) in enumerate(zip(zip(*batches, strict=True), sizes, strict=True))]
+    claimed, initial, solved, multiplier = (array[..., 0] for array in arrays[3:])
+    snapshot = FrameHistory(step[()], ids.copy(), endpoints.copy(), rest_length.copy(), compliance.copy(),
+                            solved.astype(bool), multiplier)
+    return FrameStep(*arrays[:3], claimed.astype(int), initial, snapshot)

@@ -1,0 +1,1112 @@
+{
+  "items": [
+    {
+      "id": "scene-option-builds-model",
+      "area": "api",
+      "check": "A model-building contact option given to a Scene, in the constructor or through add_options, decomposes a file mesh added with add_mesh, and the built Sim steps the engine model the option made.",
+      "tier": "cpu",
+      "nodes": [
+        "tests/api/test_scene_builder.py::test_nonconvex_option_builds_the_model_from_the_scene",
+        "tests/api/test_scene_builder.py::test_contact_options_without_nonconvex_keep_the_compiled_model"
+      ],
+      "command": null,
+      "watch": "The nonconvex test needs scipy; a skip means the mesh extra is not installed."
+    },
+    {
+      "id": "scene-option-with-attached-robot",
+      "area": "api",
+      "check": "A scene specification that holds an attached robot can be copied for a model-building option, and the resulting Sim steps.",
+      "tier": "manual",
+      "nodes": [],
+      "command": "python -c \"import neuron_sim as ns; s = ns.Scene(options=[ns.contact.Options(nonconvex=True)]); s.add_plane(); s.add_robot('arm', fixed_base=True); s.add_mesh(ns.assets.model_path('convex/meshes/tetrahedron.stl'), scale=0.4, pos=(0.5, 0, 0.5)); sim = s.build(nenv=2); sim.step(20); print(sim.read('qpos')['qpos'])\"",
+      "watch": "An error from MjSpec.copy() points at the attach step of add_robot, not at the option."
+    },
+    {
+      "id": "scene-warmup-skips-userdata",
+      "area": "api",
+      "check": "The warm-up reads nhistory and nuserdata from the engine model and skips, with a warning that points at the user's own build or warmup line, when the model has userdata.",
+      "tier": "cpu",
+      "nodes": [
+        "tests/api/test_scene_builder.py::test_warmup_is_skipped_with_a_warning_for_userdata",
+        "tests/api/test_sim_lookup.py::test_warmup_is_skipped_with_a_warning_for_userdata"
+      ],
+      "command": null,
+      "watch": "A wrong warning filename means the stack level passed to Sim._warmup is off by one."
+    },
+    {
+      "id": "scene-robot-angle-units",
+      "area": "api",
+      "check": "Joint ranges of the shipped arm and humanoid are the same through Scene.add_robot as in the model files, so the angle unit survives the attach.",
+      "tier": "manual",
+      "nodes": [],
+      "command": "for n in arm humanoid; do python -c \"import sys, mujoco, numpy as np, neuron_sim as ns; s = ns.Scene(); s.add_robot(sys.argv[1]); m = s.build().mjmodel; d = mujoco.MjModel.from_xml_path(str(ns.asset(sys.argv[1]))); print(sys.argv[1], np.abs(m.jnt_range - d.jnt_range).max())\" \"$n\"; done",
+      "watch": "Every printed difference must be 0; a factor near 57 means degrees and radians were mixed."
+    },
+    {
+      "id": "scene-spec-bindings",
+      "area": "api",
+      "check": "Scene building works with the installed MjSpec bindings: element lookup, the world body in the spec bodies, keyword names on spec elements, and the qpos0 of a free joint that follows the attach frame.",
+      "tier": "cpu",
+      "nodes": [
+        "tests/api/test_scene_robot.py::test_humanoid_is_prefixed_and_placed",
+        "tests/api/test_scene_robot.py::test_fixed_base_false_adds_a_free_joint",
+        "tests/api/test_scene_robot.py::test_kp_and_kv_make_position_actuators_on_every_hinge",
+        "tests/api/test_scene_builder.py::test_source_names_are_reserved_and_its_bodies_are_entities",
+        "tests/api/test_scene_camera.py::test_add_camera_returns_the_sim_handle",
+        "tests/api/test_scene_camera.py::test_each_light_type_compiles"
+      ],
+      "command": null,
+      "watch": "A failure on 'has no bodies to add' points at the element equality fallback in scene._same."
+    },
+    {
+      "id": "scene-robot-urdf",
+      "area": "api",
+      "check": "A URDF robot with a jointless root link loads through MjSpec.from_file, and static bodies stay in the model when the source asks to fuse them.",
+      "tier": "cpu",
+      "nodes": [
+        "tests/api/test_scene_robot.py::test_a_small_urdf_loads",
+        "tests/api/test_scene_builder.py::test_static_bodies_stay_when_the_source_fuses_them"
+      ],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "scene-build-trainium",
+      "area": "api",
+      "check": "Scene.build on trainium compiles the step program, runs the warm-up (get_state, step, set_state) and leaves time at zero, also with packed environments.",
+      "tier": "chip",
+      "nodes": [
+        "tests/api/test_scene_builder.py::test_build_on_trainium",
+        "tests/chip/api/test_scene_build_packed.py"
+      ],
+      "command": null,
+      "watch": "Note the build time; about a minute is expected for a humanoid."
+    },
+    {
+      "id": "preview-error-mapping",
+      "area": "api",
+      "check": "The OpenGL preview renders an environment when a context exists and maps a missing context to DependencyError and bad arguments to CameraError.",
+      "tier": "cpu",
+      "nodes": [
+        "tests/api/test_video.py::test_preview_needs_the_mujoco_model",
+        "tests/api/test_video.py::test_preview_renders_an_environment",
+        "tests/api/test_video.py::test_preview_function_and_buffer_limit"
+      ],
+      "command": "MUJOCO_GL=egl python -m pytest tests/api/test_video.py -k preview -rs",
+      "watch": "A skip reading 'no OpenGL context' means no renderer was found; rerun with MUJOCO_GL set to egl or osmesa."
+    },
+    {
+      "id": "pd-control-tolerance",
+      "area": "api",
+      "check": "PD position control holds its targets within 1e-2 after 2000 steps.",
+      "tier": "cpu",
+      "nodes": [
+        "tests/api/test_pd_control.py",
+        "tests/api/test_scene_robot.py::test_position_control_converges"
+      ],
+      "command": null,
+      "watch": "A miss just above 1e-2 is a tolerance question; a large miss is a gain or actuator problem."
+    },
+    {
+      "id": "api-errors",
+      "area": "api",
+      "check": "Every wrong-use error is an ns.Error and still the builtin class it was before.",
+      "tier": "cpu",
+      "nodes": ["tests/api/test_errors.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "device-names-every-entry-point",
+      "area": "api",
+      "check": "Device names cpu, reference, simulator, trainium and trn are accepted in any case by every entry point, and an unknown name is refused with the public names.",
+      "tier": "cpu",
+      "nodes": ["tests/api/test_devices.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "api-sim",
+      "area": "api",
+      "check": "The public Sim methods behave as documented on the cpu device.",
+      "tier": "cpu",
+      "nodes": ["tests/api/test_sim_api.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "api-state",
+      "area": "api",
+      "check": "Save, restore, get_state and set_state round-trip with labels choosing identities and selected choosing rows.",
+      "tier": "cpu",
+      "nodes": ["tests/api/test_state.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "api-entity",
+      "area": "api",
+      "check": "Entity handles find dofs, joints and links by name and get and set per-environment state, base pose and link poses.",
+      "tier": "cpu",
+      "nodes": ["tests/api/test_entity.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "api-camera",
+      "area": "api",
+      "check": "Camera handles render rgb uint8, depth and segmentation for every environment, and to_rgb8 and published behave as documented.",
+      "tier": "cpu",
+      "nodes": ["tests/api/test_camera.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "api-video",
+      "area": "api",
+      "check": "write_png and VideoWriter write MP4 with imageio and fall back to PNG frames without it.",
+      "tier": "cpu",
+      "nodes": ["tests/api/test_video.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "api-public-names",
+      "area": "api",
+      "check": "The package exposes exactly its documented public names, each importable lazily.",
+      "tier": "cpu",
+      "nodes": ["tests/api/test_public_api.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "api-scene-builder",
+      "area": "api",
+      "check": "Scene composition with shapes, meshes, names, options and keyframes builds the same model as the equivalent MJCF file.",
+      "tier": "cpu",
+      "nodes": ["tests/api/test_scene_builder.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "api-scene-robot",
+      "area": "api",
+      "check": "add_robot places, prefixes and controls robot files, keeps their keyframes and handles the world body as documented.",
+      "tier": "cpu",
+      "nodes": ["tests/api/test_scene_robot.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "api-scene-camera",
+      "area": "api",
+      "check": "Scene cameras and lights compile, share one resolution and move with set_pose.",
+      "tier": "cpu",
+      "nodes": ["tests/api/test_scene_camera.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "api-gym-batch-scene",
+      "area": "api",
+      "check": "GymBatch over a Scene or a Sim builds, steps, autoresets, seeds reset noise and reads the action width after the build.",
+      "tier": "cpu",
+      "nodes": ["tests/api/test_gym_batch_scene.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "robot-world-false-references",
+      "area": "api",
+      "check": "With world=False a robot keeps the world sites and cameras that its sensors, tendons, actuators or equalities name, refuses a used world geom, and the shipped quadruped compiles with its sensor site.",
+      "tier": "cpu",
+      "nodes": [
+        "tests/api/test_scene_robot.py::test_world_false_keeps_the_world_sites_other_elements_use",
+        "tests/api/test_scene_robot.py::test_world_false_refuses_a_world_geom_other_elements_use",
+        "tests/api/test_scene_robot.py::test_world_false_on_the_shipped_quadruped_keeps_its_sensor_site"
+      ],
+      "command": null,
+      "watch": "Likely failures are MjSpec reads of sensor objtype, actuator trntype and tendon path wraps, and keeping a world site through attach."
+    },
+    {
+      "id": "last-run-nstep-with-terms",
+      "area": "api",
+      "check": "last_run() reports the whole call's step count when terms run between steps.",
+      "tier": "cpu",
+      "nodes": ["tests/api/test_sim_lookup.py::test_last_run_counts_the_whole_call_when_terms_run_between_steps"],
+      "command": null,
+      "watch": "The test monkeypatches attach.call; a failure may be the patch target, not the count."
+    },
+    {
+      "id": "sim-lookup",
+      "area": "api",
+      "check": "Sensor values after forward match MuJoCo on the cpu device, element and joint lookups resolve scene names, and the forward record lists its steps.",
+      "tier": "cpu",
+      "nodes": ["tests/api/test_sim_lookup.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "pbd-points-world-spacing",
+      "area": "deformables",
+      "check": "With given points and a placement scale, sph, mpm and pbd all treat resolution as a world spacing and give the same particle spacing and volume.",
+      "tier": "cpu",
+      "nodes": ["tests/api/deformables/test_scene_deformables_usd.py::test_resolution_of_given_points_is_a_world_spacing_under_a_scale"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "deformables-array-sources",
+      "area": "deformables",
+      "check": "Deformable bodies built from stage tetrahedra, particles and given points are small, valid and at rest on the cpu device.",
+      "tier": "cpu",
+      "nodes": ["tests/api/deformables/test_scene_deformables_usd.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "attachment-gaps-body-order",
+      "area": "deformables",
+      "check": "attachment_gaps uses the builders' own body choice, and the body index order of the compiled model matches the order of xpos reads.",
+      "tier": "cpu",
+      "nodes": ["tests/api/deformables/test_handles_attachment_gaps.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "robot-keyframes-capture",
+      "area": "api",
+      "check": "Robot keyframes are kept on the entity through PD actuators, a second robot and fixed_base, and sites are found by name.",
+      "tier": "cpu",
+      "nodes": [
+        "tests/api/test_entity_sites_keyframes.py",
+        "tests/api/test_scene_robot.py::test_a_file_with_a_keyframe_keeps_it_on_the_entity",
+        "tests/api/test_scene_robot.py::test_keyframes_survive_pd_actuators_and_a_second_robot",
+        "tests/api/test_scene_robot.py::test_fixed_base_keeps_the_joint_values_and_drops_the_free_joint"
+      ],
+      "command": null,
+      "watch": "Files whose stand-alone compile differs from the scene's, such as URDF, may fall back to qpos0."
+    },
+    {
+      "id": "equality-inactive-rows",
+      "area": "constraint",
+      "check": "forward() reads eq_active from the cpu batch, so an inactive equality has no violation rows.",
+      "tier": "cpu",
+      "nodes": ["tests/constraint/wiring/test_equality_violation.py::test_inactive_equality_has_no_rows"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "equality-violation-simulator",
+      "area": "constraint",
+      "check": "The equality_violation query on a model stepped in the simulator matches the reference on the rows it reads.",
+      "tier": "simulator",
+      "nodes": ["tests/constraint/wiring/test_equality_violation.py::test_query_matches_the_reference_on_the_read_rows[simulator]"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "range-scan-refusals",
+      "area": "sensors",
+      "check": "range_scan refuses arguments a scan kind does not use, including elevation on a height scan and minimum or maximum on a depth scan, with OptionsError.",
+      "tier": "cpu",
+      "nodes": ["tests/sensors/wiring/test_range_scan.py::test_scan_kind_and_missing_arguments_are_options_errors"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "range-scan-trainium",
+      "area": "sensors",
+      "check": "Range scans on trainium, through sim.query in the lidar example and through the host functions, match the reference.",
+      "tier": "chip",
+      "nodes": [
+        "tests/examples/test_examples.py::test_example_runs[sensors/lidar_ring.py-trainium]",
+        "tests/chip/sensors/test_range_scan.py"
+      ],
+      "command": null,
+      "watch": "The public query takes a host snapshot from a cached model copy; a stale result points there."
+    },
+    {
+      "id": "pair-devices-status-table",
+      "area": "contact",
+      "check": "pair_devices lists, for every pair with a routine, the devices it is verified on, from the one status table shared with terrain.",
+      "tier": "cpu",
+      "nodes": ["tests/contact/test_pair_devices.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "randomize-apply-material",
+      "area": "api",
+      "check": "apply_material installs per-environment material tables and, with persist, makes them what a reset restores.",
+      "tier": "cpu",
+      "nodes": ["tests/api/test_randomize_apply_material.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "randomize-trainium",
+      "area": "api",
+      "check": "The randomize step switch, apply_material followed by a reset, and reset policies run on trainium in the randomize example.",
+      "tier": "chip",
+      "nodes": ["tests/examples/test_examples.py::test_example_runs[randomize/randomize_and_reset.py-trainium]"],
+      "command": null,
+      "watch": "No other device test covers the randomize switch on trainium."
+    },
+    {
+      "id": "camera-published-trainium",
+      "area": "render",
+      "check": "Camera.published before render works on trainium in the raster lighting example.",
+      "tier": "chip",
+      "nodes": ["tests/examples/test_examples.py::test_example_runs[render/raster_lighting.py-trainium]"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "example-usd-fem-and-sph",
+      "area": "examples",
+      "check": "The USD example builds an FEM body and an SPH liquid in one scene and steps it.",
+      "tier": "cpu",
+      "nodes": ["tests/examples/test_examples.py::test_example_runs[usd/usd_import.py-cpu]"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "example-lidar-simulator-time",
+      "area": "examples",
+      "check": "The lidar example, with one scan query per step, finishes inside the simulator timeout.",
+      "tier": "simulator",
+      "nodes": ["tests/examples/test_examples.py::test_example_runs[sensors/lidar_ring.py-simulator]"],
+      "command": null,
+      "watch": "Note its run time; it is expected to be slower than the in-step rangefinders it replaced."
+    },
+    {
+      "id": "hfield-folder-cpu",
+      "area": "contact",
+      "check": "Height-field contact on the cpu device follows the MuJoCo 4.1.0 moving window, the 50-contact limit and the deepest-then-farthest selection.",
+      "tier": "cpu",
+      "nodes": ["tests/contact/hfield/test_hfield_convex_window.py"],
+      "command": "python -m pytest tests/contact/hfield",
+      "watch": null
+    },
+    {
+      "id": "cone-geometry-cpu",
+      "area": "contact",
+      "check": "Declared and attached analytic cones are parsed by one function and give the cone contacts of the reference.",
+      "tier": "cpu",
+      "nodes": ["tests/contact/core/test_cone_geometry.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "layout-contact-cpu",
+      "area": "runtime",
+      "check": "The contact layout gives window pairs 2 x rows x cols slots and every other pair 4, and an unsupported pair fails with a plain 'no contact routine' message naming both geoms.",
+      "tier": "cpu",
+      "nodes": [
+        "tests/runtime/test_layout_contact.py",
+        "tests/runtime/test_layout_contact.py::test_unsupported"
+      ],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "cone-carrier-penetrates",
+      "area": "contact",
+      "check": "A declared or attached cone beside a plain box on one large field puts a penetrating contact in at least one environment and leaves its height-field slots inactive.",
+      "tier": "cpu",
+      "nodes": ["tests/contact/hfield/test_hfield_convex_window.py::test_cone_carrier_beside_plain_box"],
+      "command": null,
+      "watch": "If no environment has a contact, the scene's 0.01 depth at the axis is too shallow, not a kernel fault."
+    },
+    {
+      "id": "hfield-window-kernel-simulator",
+      "area": "contact",
+      "check": "The height-field window kernel in the NKI simulator matches the cpu device field by field, for the window loop, the pair limit, padding, cone carriers and whole small fields.",
+      "tier": "simulator",
+      "nodes": [
+        "tests/contact/hfield/test_hfield_convex_window_kernel.py::test_fields",
+        "tests/contact/hfield/test_hfield_convex_window_kernel.py::test_limit",
+        "tests/contact/hfield/test_hfield_convex_window_kernel.py::test_padding",
+        "tests/contact/hfield/test_hfield_convex_window_kernel.py::test_window_loop",
+        "tests/contact/hfield/test_hfield_convex_window_kernel.py::test_window_loop_limit",
+        "tests/contact/hfield/test_hfield_convex_window_kernel.py::test_cone_carrier_beside_plain_box",
+        "tests/contact/hfield/test_hfield_convex_window_kernel.py::test_whole_field_unchanged"
+      ],
+      "command": "python -m pytest tests/contact/hfield -m simulator",
+      "watch": null
+    },
+    {
+      "id": "hfield-prism-features-simulator",
+      "area": "contact",
+      "check": "The prism feature tables match the hull topology, record their ops and lifetimes, and the tables computed by the kernel in the NKI simulator equal the reference.",
+      "tier": "simulator",
+      "nodes": [
+        "tests/contact/hfield/test_hfield_prism_features.py::test_topology_matches_hull",
+        "tests/contact/hfield/test_hfield_prism_features.py::test_ops_and_lifetimes",
+        "tests/contact/hfield/test_hfield_prism_features.py::test_simulator"
+      ],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "hfield-window-capacity",
+      "area": "contact",
+      "check": "Window kernels of the test fields fit in SBUF as estimated by hand, and a window too large for SBUF raises a CapacityError that names the pair, the geoms and the window.",
+      "tier": "simulator",
+      "nodes": [
+        "tests/contact/hfield/test_hfield_convex_window_kernel.py::test_capacity",
+        "tests/contact/hfield/test_hfield_convex_window_kernel.py::test_capacity_error_names_window"
+      ],
+      "command": null,
+      "watch": "The 65x65 case assumes the error comes while the window tiles are allocated; any CapacityError inside the pair is renamed, so it holds either way."
+    },
+    {
+      "id": "convex-hull-24-sbuf",
+      "area": "contact",
+      "check": "Convex-convex kernels for hulls of 24 or more vertices fit in SBUF at one and two environments per partition.",
+      "tier": "simulator",
+      "nodes": ["tests/contact/convex_ccd/test_convex_hull_scale.py::test_capacity"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "convex-kernels-compile",
+      "area": "contact",
+      "check": "The height-field window, prism feature and large-hull convex kernels compile with the device compiler within its instruction limits.",
+      "tier": "compiled",
+      "nodes": [
+        "tests/contact/hfield/test_hfield_convex_window_kernel.py::test_compile",
+        "tests/contact/hfield/test_hfield_prism_features.py::test_compiled",
+        "tests/contact/convex_ccd/test_convex_hull_scale.py::test_compiles"
+      ],
+      "command": null,
+      "watch": "Instruction count of convex_convex for 24-vertex hulls is the likely limit."
+    },
+    {
+      "id": "mesh-terrain-step-simulator",
+      "area": "contact",
+      "check": "Whole steps of the gripper and terrain scenes in the NKI simulator match the cpu device.",
+      "tier": "simulator",
+      "nodes": ["tests/contact/core/test_mesh_terrain_step.py::test_step_matches_reference"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "packed-outputs-g2-first",
+      "area": "runtime",
+      "check": "Kernel outputs of a launch with two environments per partition read back to the right environments through the packed path of the test support.",
+      "tier": "chip",
+      "nodes": [
+        "tests/chip/contact/test_convex_mesh_pairs.py::test_asset_fields[narrowphase_plane_convex-convex-256-2]",
+        "tests/chip/sensors/test_sensor.py"
+      ],
+      "command": null,
+      "watch": "Run the first node before any other chip test; if it fails, every packed chip test fails with it, so look at kernel_contract_checks._outputs first."
+    },
+    {
+      "id": "convex-mesh-pairs-chip",
+      "area": "contact",
+      "check": "Plane, box, sphere, capsule and mesh contact against convex hulls on the chip matches the reference, so plane_convex, convex_convex and capsule_convex can move to chip status.",
+      "tier": "chip",
+      "nodes": ["tests/chip/contact/test_convex_mesh_pairs.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "hfield-pairs-chip",
+      "area": "contact",
+      "check": "Height field against capsule, box and mesh on the chip, including a fine field that needs the pair limit and the moving window, matches the reference with exact launch coverage.",
+      "tier": "chip",
+      "nodes": [
+        "tests/chip/contact/test_hfield_pairs.py",
+        "tests/chip/contact/test_hfield_convex_window.py"
+      ],
+      "command": null,
+      "watch": "Dynamic row loads with nl.ds(index, 1) inside nl.fori_loop are the known risk on the chip."
+    },
+    {
+      "id": "mesh-terrain-step-chip",
+      "area": "contact",
+      "check": "Fifty whole steps with meshes and terrain on the chip match the cpu device within qpos and qvel rtol 1e-3 and atol 1e-4.",
+      "tier": "chip",
+      "nodes": ["tests/chip/contact/test_mesh_terrain_step.py"],
+      "command": null,
+      "watch": "An exact ncon mismatch on terrain can come from contacts within 1e-6 of zero depth; look at contact_dist before the kernel."
+    },
+    {
+      "id": "docs-site-build",
+      "area": "docs",
+      "check": "The documentation site builds strictly with the theme and plugins at the floors of the docs extra, every ::: reference renders statically, the API object anchors resolve and the numpy docstrings parse.",
+      "tier": "manual",
+      "nodes": [],
+      "command": "pip install -e \".[docs]\" && mkdocs build --strict --site-dir results/site",
+      "watch": "Anchors such as those in docs/api/settings.md exist only at build time; a broken one is a docstring path, not a page."
+    },
+    {
+      "id": "docs-snippets-cpu",
+      "area": "docs",
+      "check": "The Python snippets of the README, the quick start and the topic pages run on the cpu device.",
+      "tier": "manual",
+      "nodes": [],
+      "command": "for f in README.md docs/quickstart.md docs/topics/*.md; do python -c \"import re, sys, pathlib; g = {'__name__': '__main__'}; [exec(compile(b, sys.argv[1], 'exec'), g) for b in re.findall(r'\\x60{3}python\\n(.*?)\\x60{3}', pathlib.Path(sys.argv[1]).read_text(), re.S)]\" \"$f\" || echo \"FAILED $f\"; done",
+      "watch": "The cable snippet needs the simulator, so docs/topics/cable.md is expected to fail on a plain install."
+    },
+    {
+      "id": "docs-catalogue-current",
+      "area": "docs",
+      "check": "The generated operator catalogue pages and counts match the operator manifest.",
+      "tier": "cpu",
+      "nodes": ["tests/tools/test_build_docs_catalogue.py::test_generated_pages_are_current"],
+      "command": "python3 -B tools/build_docs_catalogue.py --check",
+      "watch": null
+    },
+    {
+      "id": "example-quick-start",
+      "area": "examples",
+      "check": "The quick start loads the humanoid with ns.Sim on the cpu device, writes controls, steps, resets one environment and writes summary.json.",
+      "tier": "cpu",
+      "nodes": ["tests/examples/test_examples.py::test_example_runs[quick_start.py-cpu]"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "example-constraints-and-solvers",
+      "area": "examples",
+      "check": "The constraints and solvers example runs every solver setting it shows on the cpu device.",
+      "tier": "cpu",
+      "nodes": ["tests/examples/test_examples.py::test_example_runs[solver/constraints_and_solvers.py-cpu]"],
+      "command": null,
+      "watch": "A 'Missing plan segments' error from runtime/plan.py comes from CG with islands on."
+    },
+    {
+      "id": "examples-cpu",
+      "area": "examples",
+      "check": "Every example uses only public names, takes the four common flags, is listed in the README, and every example that lists cpu runs with two environments and three steps and writes a sound summary.json.",
+      "tier": "cpu",
+      "nodes": ["tests/examples/test_examples.py"],
+      "command": null,
+      "watch": "cable/cable_hang.py has no cpu case; it runs only in the simulator and chip runs."
+    },
+    {
+      "id": "example-pathtrace-materials-cpu",
+      "area": "render",
+      "check": "The path tracer materials example makes an in-step frame and then a camera render in pathtrace mode after step 3.",
+      "tier": "cpu",
+      "nodes": ["tests/examples/test_examples.py::test_example_runs[render/pathtrace_materials.py-cpu]"],
+      "command": null,
+      "watch": "With --every 2 the camera call renders the current state again instead of returning the stored frame."
+    },
+    {
+      "id": "example-ik-local-pos",
+      "area": "robotics",
+      "check": "Inverse kinematics with local_pos converges on the arm's hand_tip site, and site_xpos holds the applied state after apply=True.",
+      "tier": "cpu",
+      "nodes": [
+        "tests/examples/test_examples.py::test_example_runs[robotics/inverse_kinematics_arm.py-cpu]",
+        "tests/robotics/test_batched_ik.py::test_local_point_reaches_target"
+      ],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "example-speed-shards-cpu",
+      "area": "speed",
+      "check": "The speed settings example runs every setting row on the cpu device, including the shards(2) row.",
+      "tier": "cpu",
+      "nodes": ["tests/examples/test_examples.py::test_example_runs[speed/speed_settings.py-cpu]"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "shards-default-one-chip",
+      "area": "runtime",
+      "check": "ns.shards() with no count places a trainium batch on the cores of one chip, also when more than one chip is visible, and an explicit count outside one chip is refused.",
+      "tier": "cpu",
+      "nodes": ["tests/runtime/test_shards_default.py"],
+      "command": null,
+      "watch": "The test fakes the visible core count, so only a trainium host shows the real placement."
+    },
+    {
+      "id": "examples-simulator",
+      "area": "examples",
+      "check": "Every example that lists the simulator runs there with two environments and three steps inside the timeout.",
+      "tier": "simulator",
+      "nodes": ["tests/examples/test_examples.py::test_example_runs"],
+      "command": "python -m pytest tests/examples -m simulator",
+      "watch": null
+    },
+    {
+      "id": "examples-chip",
+      "area": "examples",
+      "check": "Every example that lists trainium runs on the chip with two environments and three steps inside the 3600 s timeout.",
+      "tier": "chip",
+      "nodes": ["tests/examples/test_examples.py::test_example_runs"],
+      "command": "python -m pytest --chip tests/examples -m chip",
+      "watch": null
+    },
+    {
+      "id": "example-pathtrace-resident-simulator",
+      "area": "render",
+      "check": "The path tracer materials scene runs in the simulator, also with the path state kept on the device.",
+      "tier": "simulator",
+      "nodes": ["tests/examples/test_examples.py::test_example_runs[render/pathtrace_materials.py-simulator]"],
+      "command": "python examples/render/pathtrace_materials.py --device simulator --nenv 2 --steps 3 --spp 1 --bounces 1 --resident --out results/examples/pathtrace-resident-simulator",
+      "watch": null
+    },
+    {
+      "id": "example-pathtrace-resident-chip",
+      "area": "render",
+      "check": "The path tracer materials scene runs on trainium, also with the path state kept on the device.",
+      "tier": "chip",
+      "nodes": ["tests/examples/test_examples.py::test_example_runs[render/pathtrace_materials.py-trainium]"],
+      "command": "python examples/render/pathtrace_materials.py --device trainium --nenv 2 --steps 3 --spp 1 --bounces 1 --resident --out results/examples/pathtrace-resident-trainium",
+      "watch": "A CapacityError points at the 32 x 32 texture limit of the on-chip memory."
+    },
+    {
+      "id": "examples-deformables-simulator",
+      "area": "examples",
+      "check": "Deformable scenes with no moving rigid body (mpm, sph, pbd, fem, cloth) build and step in the simulator.",
+      "tier": "simulator",
+      "nodes": [
+        "tests/examples/test_examples.py::test_example_runs[mpm/jelly_on_ground.py-simulator]",
+        "tests/examples/test_examples.py::test_example_runs[sph/liquid_in_box.py-simulator]",
+        "tests/examples/test_examples.py::test_example_runs[pbd/elastic_bar.py-simulator]",
+        "tests/examples/test_examples.py::test_example_runs[fem/beam.py-simulator]",
+        "tests/examples/test_examples.py::test_example_runs[cloth/hanging_cloth.py-simulator]"
+      ],
+      "command": null,
+      "watch": "If a scene is refused for having no rigid body, add a resting ball as the cable example does."
+    },
+    {
+      "id": "examples-deformables-chip",
+      "area": "examples",
+      "check": "Deformable scenes with no moving rigid body (mpm, sph, pbd, fem) build and step on trainium.",
+      "tier": "chip",
+      "nodes": [
+        "tests/examples/test_examples.py::test_example_runs[mpm/jelly_on_ground.py-trainium]",
+        "tests/examples/test_examples.py::test_example_runs[sph/liquid_in_box.py-trainium]",
+        "tests/examples/test_examples.py::test_example_runs[pbd/elastic_bar.py-trainium]",
+        "tests/examples/test_examples.py::test_example_runs[fem/beam.py-trainium]"
+      ],
+      "command": null,
+      "watch": "If a scene is refused for having no rigid body, add a resting ball as the cable example does."
+    },
+    {
+      "id": "example-sph-values",
+      "area": "examples",
+      "check": "The hand-chosen SPH stiffness, viscosity and time step keep the liquid in its box stable over the default 800 steps.",
+      "tier": "manual",
+      "nodes": [],
+      "command": "python examples/sph/liquid_in_box.py --device cpu --out results/examples/sph-liquid && cat results/examples/sph-liquid/summary.json",
+      "watch": "Look for finite positions and particles that stay inside the box."
+    },
+    {
+      "id": "example-coupled-ball-floats",
+      "area": "examples",
+      "check": "The ball in the coupled liquid example floats near 0.12 m.",
+      "tier": "manual",
+      "nodes": [],
+      "command": "python examples/coupling/liquid_and_ball.py --device cpu --out results/examples/liquid-and-ball && cat results/examples/liquid-and-ball/summary.json",
+      "watch": null
+    },
+    {
+      "id": "example-fem-tutorial-stretch",
+      "area": "examples",
+      "check": "The FEM stretch and attachment gaps of the soft and rigid tutorial stay at their hand-chosen values over the default 400 steps.",
+      "tier": "manual",
+      "nodes": [],
+      "command": "python examples/tutorials/05_soft_and_rigid.py --device cpu --out results/examples/soft-and-rigid && cat results/examples/soft-and-rigid/summary.json",
+      "watch": null
+    },
+    {
+      "id": "example-lidar-spin",
+      "area": "examples",
+      "check": "The lidar spin servo of the lidar example turns the ring as intended over the default 100 steps.",
+      "tier": "manual",
+      "nodes": [],
+      "command": "python examples/sensors/lidar_ring.py --device cpu --out results/examples/lidar-ring && cat results/examples/lidar-ring/summary.json",
+      "watch": null
+    },
+    {
+      "id": "example-ik-hold-drift",
+      "area": "examples",
+      "check": "The arm tip drifts only a little while the inverse kinematics solution is held.",
+      "tier": "manual",
+      "nodes": [],
+      "command": "python examples/robotics/inverse_kinematics_arm.py --device cpu --out results/examples/ik-arm && cat results/examples/ik-arm/summary.json",
+      "watch": "Read tip_drift in the summary."
+    },
+    {
+      "id": "example-usd-ball-limit",
+      "area": "examples",
+      "check": "The ball of the USD example reaches its joint limit within the default 200 steps.",
+      "tier": "manual",
+      "nodes": [],
+      "command": "python examples/usd/usd_import.py --device cpu --out results/examples/usd-import && cat results/examples/usd-import/summary.json",
+      "watch": null
+    },
+    {
+      "id": "example-imu-delay",
+      "area": "examples",
+      "check": "The IMU delay lag printed by the IMU example equals the expected value printed next to it.",
+      "tier": "manual",
+      "nodes": [],
+      "command": "python examples/sensors/imu_readings.py --device cpu --out results/examples/imu && cat results/examples/imu/summary.json",
+      "watch": null
+    },
+    {
+      "id": "example-speed-settings-chip",
+      "area": "speed",
+      "check": "The speed settings example reaches its end on trainium, with every refused setting reported as a public error.",
+      "tier": "chip",
+      "nodes": ["tests/examples/test_examples.py::test_example_runs[speed/speed_settings.py-trainium]"],
+      "command": null,
+      "watch": "The example catches ns.Error only (SettingError and UnsupportedSettingError are both ns.Error); any other exception from a refused setting, a raw compiler error included, stops it."
+    },
+    {
+      "id": "example-run-time-chip",
+      "area": "examples",
+      "check": "The constraints and solvers example (five Sims) finishes on trainium inside the 3600 s timeout.",
+      "tier": "chip",
+      "nodes": [
+        "tests/examples/test_examples.py::test_example_runs[solver/constraints_and_solvers.py-trainium]"
+      ],
+      "command": null,
+      "watch": "Note the run time."
+    },
+    {
+      "id": "sim-clone-fork",
+      "area": "api",
+      "check": "sim.clone copies whole environments, refuses swaps and chains, and sim.fork and ns.load branch from a checkpoint.",
+      "tier": "cpu",
+      "nodes": ["tests/api/test_sim_clone_fork.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "sim-clone-fork-simulator",
+      "area": "api",
+      "check": "clone and fork in the simulator give the same trajectories as the cpu device.",
+      "tier": "simulator",
+      "nodes": [
+        "tests/api/test_sim_clone_fork.py::test_clone_on_the_simulator_matches_cpu",
+        "tests/api/test_sim_clone_fork.py::test_fork_on_the_simulator"
+      ],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "sim-clone-fork-chip",
+      "area": "api",
+      "check": "clone copies rows and fork branches from a checkpoint on trainium.",
+      "tier": "chip",
+      "nodes": [
+        "tests/api/test_sim_clone_fork.py::test_clone_on_trainium_copies_the_rows",
+        "tests/api/test_sim_clone_fork.py::test_fork_on_trainium"
+      ],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "fork-branch-ownership",
+      "area": "io",
+      "check": "restore_branch gives a forked Sim its own copy of every mutable per-Sim value, including uint32 and uint64 state kinds.",
+      "tier": "cpu",
+      "nodes": ["tests/io/checkpoint/test_checkpoint_branch_ownership.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "restore-remap",
+      "area": "io",
+      "check": "restore and set_state with remap=True map a version 3 state file onto a model whose named elements were re-ordered, and older versions still restore.",
+      "tier": "cpu",
+      "nodes": [
+        "tests/api/test_sim_restore_remap.py",
+        "tests/io/checkpoint/test_checkpoint_remap.py",
+        "tests/io/archive/test_archive_model_compat.py"
+      ],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "restore-remap-simulator",
+      "area": "io",
+      "check": "A remapped restore works in the simulator.",
+      "tier": "simulator",
+      "nodes": ["tests/api/test_sim_restore_remap.py::test_remap_on_the_simulator"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "reset-policies",
+      "area": "api",
+      "check": "sim.reset with a policy passes rows, start values and episodes to the policy, keeps per-row reset counts, and the built-in ns.reset policies draw as documented.",
+      "tier": "cpu",
+      "nodes": [
+        "tests/api/test_sim_reset_policy.py",
+        "tests/api/test_reset_policies.py"
+      ],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "reset-policy-simulator",
+      "area": "api",
+      "check": "A reset policy in the simulator gives the same state as on the cpu device.",
+      "tier": "simulator",
+      "nodes": ["tests/api/test_sim_reset_policy.py::test_policy_on_the_simulator_matches_cpu"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "reset-policy-chip",
+      "area": "api",
+      "check": "A reset policy writes the returned qpos into the reset rows on trainium.",
+      "tier": "chip",
+      "nodes": ["tests/api/test_sim_reset_policy.py::test_policy_on_trainium"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "randomize-switch",
+      "area": "api",
+      "check": "The randomize functions and step switch draw per environment and per episode, and a reset after restore, set_state, fork or ns.load continues from the restored episodes.",
+      "tier": "cpu",
+      "nodes": [
+        "tests/api/test_randomize.py",
+        "tests/api/test_randomize_options.py"
+      ],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "randomize-switch-simulator",
+      "area": "api",
+      "check": "A step with the randomize switch in the simulator matches the cpu device.",
+      "tier": "simulator",
+      "nodes": ["tests/api/test_randomize_options.py::test_a_step_on_the_simulator_matches_the_cpu"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "reset-after-restore-trainium",
+      "area": "io",
+      "check": "A reset after restore with the randomize switch attached gives the same episodes and topic state on trainium as on the cpu device.",
+      "tier": "manual",
+      "nodes": [],
+      "command": "for d in cpu trainium; do python -c \"import sys, numpy as np, neuron_sim as ns; from neuron_sim.runtime.step_extension import read_state; from tests.api.test_randomize_options import BALL; s = ns.Sim(BALL, 4, sys.argv[1], np.float32); s.attach(ns.randomize.Options(mass=(0.8, 1.2), seed=3)); s.reset([1, 3]); s.save('randomize-check.bin'); s.reset([1]); s.restore('randomize-check.bin'); s.reset([1]); print(sys.argv[1], {k: np.asarray(v).ravel()[:8] for k, v in read_state(s).items()})\" \"$d\"; done",
+      "watch": "On trainium a reset after restore returns topic state to the restored values, on the cpu device to the attach-time values; a difference here is that older behaviour."
+    },
+    {
+      "id": "usd-entries",
+      "area": "api",
+      "check": "ns.Sim on a USDA stage, ns.usd.compile, ns.usd.load and the deformable readers read the stage, raise the same error class for the same stage, and limit_sources maps limit rows back to USD joints.",
+      "tier": "cpu",
+      "nodes": [
+        "tests/api/test_usd.py",
+        "tests/api/test_sim_usda.py",
+        "tests/io/usd/test_usd_step_extension_behaviour.py"
+      ],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "usd-sim-simulator",
+      "area": "api",
+      "check": "A Sim built from a USDA stage in the simulator matches ns.usd.load.",
+      "tier": "simulator",
+      "nodes": ["tests/api/test_sim_usda.py::test_a_usda_sim_on_the_simulator_matches_ns_usd_load"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "packed-indexed-reset",
+      "area": "io",
+      "check": "An indexed reset on packed state scatters the rows in request order, the same as a whole-batch reset.",
+      "tier": "cpu",
+      "nodes": [
+        "tests/io/reset/test_step_index_reset_packed.py::test_scatter_receipt",
+        "tests/io/reset/test_step_index_reset_packed.py::test_rows_in_request_order_match_whole_batch"
+      ],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "packed-indexed-reset-chip",
+      "area": "io",
+      "check": "GymBatch-style indexed resets work on packed trainium state with overrides, keyframes, resident initial values and history fields, refuse a pose stream, and an empty request touches nothing.",
+      "tier": "chip",
+      "nodes": [
+        "tests/io/reset/test_step_index_reset_packed.py::test_overrides",
+        "tests/io/reset/test_step_index_reset_packed.py::test_keyframe",
+        "tests/io/reset/test_step_index_reset_packed.py::test_resident_initial",
+        "tests/io/reset/test_step_index_reset_packed.py::test_history_fields",
+        "tests/io/reset/test_step_index_reset_packed.py::test_pose_stream_refused",
+        "tests/io/reset/test_step_index_reset_packed.py::test_empty_request_touches_nothing"
+      ],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "moved-contact-row-tests",
+      "area": "contact",
+      "check": "Checks moved out of removed operator files still pass against the operators they test, using the reference copies kept in tests/support/contact.",
+      "tier": "cpu",
+      "nodes": [
+        "tests/contact/core/test_contact_force_retained_rows.py",
+        "tests/solver/linesearch/test_search_row_slope_retained_rows.py",
+        "tests/solver/postconstraint/test_postconstraint_contact_wrench_mixed_rows.py"
+      ],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "notices-match-headers",
+      "area": "release",
+      "check": "THIRD_PARTY_NOTICES.md equals what the release check generates from the adaptation headers, and the release check passes on the repository.",
+      "tier": "cpu",
+      "nodes": ["tests/test_release.py::test_repository_passes_the_release_check"],
+      "command": "python3 -B tools/check_release.py --write-notices && git diff --exit-code THIRD_PARTY_NOTICES.md",
+      "watch": "A diff means a hand edit of the notices drifted from the generator; keep the generated file."
+    },
+    {
+      "id": "release-check-tool",
+      "area": "release",
+      "check": "The static release check finds machine paths, stale notices, unknown upstreams, banned wording, secrets and a Python upper bound in planted trees, and passes a minimal clean tree.",
+      "tier": "cpu",
+      "nodes": ["tests/test_release.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "step-settings-messages",
+      "area": "runtime",
+      "check": "Step settings report their exit reasons, envs_per_partition mismatches give plain messages, and convergence_exit on a model with no constraints says there is no Newton solve.",
+      "tier": "cpu",
+      "nodes": [
+        "tests/runtime/test_step_settings.py",
+        "tests/runtime/test_step_settings.py::test_convergence_exit_dropped_without_constraints",
+        "tests/runtime/test_step_settings.py::test_no_rows"
+      ],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "packed-extension-fields",
+      "area": "runtime",
+      "check": "Plain extension fields follow the packed batch size, and a resident topic extension on packed state is refused up front.",
+      "tier": "cpu",
+      "nodes": [
+        "tests/runtime/test_device_envs_per_partition.py::test_extension_fields_follow_batch_rows",
+        "tests/runtime/test_device_envs_per_partition.py::test_resident_extension_refuses_packed_state"
+      ],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "sbuf-identity-simulator",
+      "area": "runtime",
+      "check": "The fused step and the fused_constraint_solve group kernel count the 512 B transpose identity exactly when they use the Tensor engine, pack a workspace within 512 B of capacity, and refuse at build what does not fit.",
+      "tier": "simulator",
+      "nodes": [
+        "tests/runtime/fused/test_fused_step_identity.py",
+        "tests/runtime/fused/test_fused_step_envs_per_partition.py",
+        "tests/runtime/fused/test_fused_constraint_solve.py::test_identity_counted",
+        "tests/runtime/fused/test_fused_constraint_solve.py::test_identity_refusal_reaches_the_build"
+      ],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "sbuf-identity-chip",
+      "area": "runtime",
+      "check": "Fused step and matrix-engine kernels whose SBUF bound includes the transpose identity compile and run on the chip.",
+      "tier": "chip",
+      "nodes": [
+        "tests/chip/runtime/test_fused_step.py",
+        "tests/chip/runtime/test_step_matrix_engine.py"
+      ],
+      "command": null,
+      "watch": "An allocation failure at compile means the bound is still short; compare it with footprint()['identity_bytes']."
+    },
+    {
+      "id": "solver-reasons-name-real-code",
+      "area": "solver",
+      "check": "Every standalone operator reason names only runtime modules that exist, and the reasons read from source equal the imported solver tables.",
+      "tier": "cpu",
+      "nodes": ["tests/solver/test_solver_reasons.py"],
+      "command": null,
+      "watch": "Four render rows are strict xfail; an XPASS failure means the render reasons were fixed and those marks must go."
+    },
+    {
+      "id": "rigid-model-overrides",
+      "area": "rigid",
+      "check": "rigid.solver.model_overrides returns new, writable starting body tables of shape (nenv, ...) for body_override, and ns.randomize starts from them.",
+      "tier": "cpu",
+      "nodes": ["tests/rigid/test_solver_model_overrides.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "machine-facts",
+      "area": "release",
+      "check": "The machine target comes from NEURON_SIM_IMAGE or the instance product name, and a test that wants trn2 skips with a reason on an unknown or other target.",
+      "tier": "cpu",
+      "nodes": ["tests/test_machine_facts.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "trn2-guards-on-chip",
+      "area": "release",
+      "check": "On a trn2 machine the chip tests that need trn2 read the target from the machine and run instead of skipping.",
+      "tier": "chip",
+      "nodes": [
+        "tests/chip/primitives/test_chol.py",
+        "tests/chip/primitives/test_cholesky_matrix_refresh.py",
+        "tests/chip/solver/test_cholesky_resident.py",
+        "tests/chip/solver/test_newton_equality_curvature.py"
+      ],
+      "command": null,
+      "watch": "A skip that names NEURON_SIM_IMAGE means the product name was not read; set the variable and rerun."
+    },
+    {
+      "id": "toolchain-report",
+      "area": "ops",
+      "check": "The toolchain report names a placeholder or too-old package with its floor and the install command that works from a checkout, and says which devices are ready.",
+      "tier": "cpu",
+      "nodes": ["tests/ops/test_toolchain.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "toolchain-module-runs-clean",
+      "area": "ops",
+      "check": "python -m neuron_sim.ops.toolchain runs on a reference install of Python 3.12 or newer without the runpy found-in-sys.modules warning.",
+      "tier": "manual",
+      "nodes": [],
+      "command": "python -m venv .venv-cpu && .venv-cpu/bin/pip install . && .venv-cpu/bin/python -W error::RuntimeWarning -m neuron_sim.ops.toolchain --json",
+      "watch": null
+    },
+    {
+      "id": "install-simulator-extra",
+      "area": "release",
+      "check": "Installing the simulator extra from a checkout with the Neuron index brings the real toolchain, not the placeholder packages, and the toolchain report says the simulator is ready.",
+      "tier": "manual",
+      "nodes": [],
+      "command": "python -m venv .venv-sim && .venv-sim/bin/pip install \".[simulator]\" --extra-index-url https://pip.repos.neuron.amazonaws.com && .venv-sim/bin/python -m neuron_sim.ops.toolchain --require simulator",
+      "watch": "Try uv too; it must take the toolchain from the Neuron index only."
+    },
+    {
+      "id": "toolchain-tests-skip-cleanly",
+      "area": "release",
+      "check": "On an install without the device toolchain every simulator, compiled and chip test is skipped with a reason, and collection imports no toolchain module.",
+      "tier": "manual",
+      "nodes": [],
+      "command": "python -m pytest tests -m \"simulator or compiled or chip\" -q -rs",
+      "watch": "A toolchain module found in sys.modules during collection points at _AbsentToolchain.hidden in tests/conftest.py."
+    }
+  ]
+}

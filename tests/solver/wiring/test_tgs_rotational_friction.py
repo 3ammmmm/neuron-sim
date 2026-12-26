@@ -1,0 +1,34 @@
+"""tgs_rotational_friction with Options(method="tgs", rotational_friction=True): the step against the operator."""
+
+import numpy as np
+
+from neuron_sim import ops
+from neuron_sim.solver.solver import Options
+from neuron_sim.solver.tgs.tgs_contact_joint.reference import tgs_contact_joint
+from tests.solver.wiring.test_tgs_active_rows import QPOS, SETTINGS, XML, check_commit, committed, entry, stepped
+
+SPIN = XML.replace('mass="2"', 'mass="2" condim="6" friction="1 .5 .5"')
+QVEL = np.array([[0, 0, -1, 0, 0, 2]])
+
+
+def test_tgs_rotational_friction_spin():
+    sim = stepped(Options(method='tgs', rotational_friction=True, **SETTINGS), SPIN, QPOS, QVEL)
+    state, args = entry(SPIN, QPOS, QVEL)
+    assert args['valid'].any()
+    friction = state.rigid(SETTINGS['iterations'])['friction'][..., 1:]
+    assert np.any(friction[args['valid']] > 0)
+    body = np.where(args['valid'][..., None], args['body'], 0)
+
+    def insert(linear, angular, position, xquat, impulse, duration):
+        identity = np.zeros((*angular.shape[:2], 4))
+        identity[..., 0] = 1
+        trace = ops.reference('tgs_rotational_friction')(
+            identity, angular.copy(), args['inv_inertia'], body, args['frame'][:, :, None],
+            impulse[:, :, None, 0].copy(), friction, args['valid'], duration, SETTINGS['iterations'])
+        angular[...] = trace.angular[:, :, -1]
+
+    trace = tgs_contact_joint(**args, inserts=(('exit', insert),))
+    qpos, qvel = committed(state, trace)
+    check_commit(sim, qpos, qvel)
+    plain = committed(state, tgs_contact_joint(**args))[1]
+    assert abs(qvel[0, 5]) < abs(plain[0, 5])

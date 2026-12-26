@@ -1,0 +1,41 @@
+"""PD law ``implicit_pd_antiwindup``: coupled implicit joint PID with force limits and an anti-windup integral.
+
+Every joint is a hinge or a slide. The law solves with the joint inertia ``M`` and the held load
+(``qfrc_applied`` plus the joint loads of ordinary actuation), the bounded integral force held fixed
+during the solve, and adds its clipped force to ``qfrc_actuator``. Constants ``integral_min``,
+``integral_max``; optional ``backcalc``, ``conditional``, ``force_min``, ``force_max``. Inputs per degree
+of freedom (``ImplicitPD(initial=...)`` and ``Solver.write``): ``implicit_pd_antiwindup_target_qpos``,
+``_target_qvel``, ``_kp``, ``_kd``, ``_ki`` and ``_enabled`` (false: no force, the integral is held).
+State ``implicit_pd_antiwindup_integral`` (carried from step to step), ``_force``, ``_unlimited_force``
+and ``_saturated``.
+"""
+
+from neuron_sim import ops
+from neuron_sim.actuation.wiring import pd_law
+
+READS = ('M', 'qpos', 'qfrc_applied')
+WRITES = ('qfrc_actuator',)
+CONSTANTS = ('integral_min', 'integral_max')
+OPTIONS = ('implicit_pd',)  # the Options fields a pd_law needs besides its own selection
+OPTIONAL = ('backcalc', 'conditional', 'force_min', 'force_max')
+INPUTS = ('target_qpos', 'target_qvel', 'kp', 'kd', 'ki', 'enabled')
+
+
+def state(constants):
+    return (*((field, ('nv',), 'real') for field in INPUTS[:5]), ('enabled', ('nv',), 'bool'),
+            ('integral', ('nv',), 'real'), ('force', ('nv',), 'real'), ('unlimited_force', ('nv',), 'real'),
+            ('saturated', ('nv',), 'bool'))
+
+
+def check(model, constants):
+    pd_law.joint_space(model, 'implicit_pd_antiwindup')
+
+
+def apply(m, d, state, *, integral_min, integral_max, **optional):
+    result = ops.reference('implicit_pd_antiwindup')(
+        pd_law.inertia(m, d), d.qpos, d.qvel, state['target_qpos'], state['target_qvel'], state['kp'],
+        state['kd'], pd_law.held_load(d), pd_law.timestep(m, d), state['integral'], state['ki'], integral_min,
+        integral_max, enabled=state['enabled'], **optional)
+    return ({'qfrc_actuator': d.qfrc_actuator + result.actuator_force},
+            {'integral': result.next_integral, 'force': result.actuator_force,
+             'unlimited_force': result.unlimited_force, 'saturated': result.saturated})

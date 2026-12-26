@@ -1,0 +1,161 @@
+# Devices
+
+A Sim runs on one of three devices. This page says what each device runs, what it needs, and which parts of
+the engine run on which device.
+
+## The three devices
+
+| `device=` | Also accepted | What runs | dtypes | Needs |
+|---|---|---|---|---|
+| `"cpu"` | `"reference"` | The NumPy reference of every operator, on the host. This is the reference device. | float32 (default) or float64 | `numpy`, `mujoco` (the base install) |
+| `"simulator"` | | The NKI kernels in the NKI simulator, on the host CPU. | float32 | `nki` (the `simulator` extra) |
+| `"trainium"` | `"trn"` | The NKI kernels on a NeuronCore. The state stays in device memory between steps. | float32 | `nki`, `neuronx-cc`, `nrtpy` (the `trn` extra), a Trainium instance with the Neuron driver |
+
+- Device names are matched without regard to case: `"CPU"` and `"Trainium"` work too.
+- The same names are accepted everywhere a device is named: `ns.Sim`, `scene.build`, `ns.GymBatch` and
+  `ns.ops.run`. `ns.Sim`, `scene.build` and `ns.GymBatch` default to `"cpu"`; so does `ns.ops.run`.
+- `sim.device` returns the public name: `"cpu"`, `"simulator"` or `"trainium"`.
+- An unknown name raises `ns.errors.DeviceError`, also a `ValueError`, everywhere a device is named
+  (`ns.ops.run` and `ns.ops.signature` included).
+- A float64 `ns.Sim`, `scene.build` or `ns.GymBatch` on the simulator or trainium raises
+  `ns.errors.InvalidTypeError`. Calling an operator yourself is different:
+  - `ns.ops.run` with float64 arrays on `"simulator"` or `"trainium"` raises the operator's own error. That
+    is a `TypeError` for most operators and a `ValueError` for some prepared operators, not
+    `ns.errors.InvalidTypeError`. Catch `TypeError` and `ValueError`, or pass float32.
+  - `ns.ops.launch` casts each port array to the kernel's port dtype without a warning.
+- [Install](install.md) gives the install command of each device and the platforms each one runs on.
+
+## Never substituted
+
+A device is never replaced by another. When something cannot run on the chosen device (a missing kernel, a
+missing toolchain package, a setting the device has no program for), the call raises, and the message says
+why. A result is always computed on the device that was asked for.
+
+The NKI simulator runs the same kernels as the chip, on a CPU. It does not reproduce every numerical
+property of the chip, so a result in the simulator is not a result on the chip. That is why the operator
+statuses keep "verified in the NKI simulator" and "verified on Trainium" apart (see [Concepts](concepts.md)).
+
+## Checking a machine
+
+```bash
+python -m neuron_sim.ops.toolchain                       # versions, and for each device "ready" or why not
+python -m neuron_sim.ops.toolchain --require simulator   # exit status 1 when the simulator cannot run
+python -m neuron_sim.ops.toolchain --require trainium
+```
+
+`--require` takes `reference`, `simulator` or `trainium`, not `cpu` or `trn`: the report names the cpu device
+`reference`, and `--require reference` is its check (it needs no toolchain package, so it always passes).
+`trainium` is ready only when the toolchain is usable and the device node `/dev/neuron0` exists. Without the
+toolchain, everything that needs only NumPy still works: listing and inspecting operators, and the whole
+reference device. A call that needs a kernel raises `ToolchainMissing` (from `neuron_sim.ops`), which names the
+package and the install command; on a Sim or a built scene it comes at the first step. `device="trainium"` on a
+machine without `/dev/neuron0` raises `ns.errors.DeviceError`.
+
+## What runs where
+
+### The step
+
+- **Each topic's step** runs on every device that has a program for it. Most topics run on all three
+  devices.
+- **Cables** have no NumPy step: the cable topic runs on `"simulator"` and `"trainium"` only.
+  `add_deformable("cable", ...)` needs one of those two devices, with or without `attach=`. The cable-rigid
+  link used directly, `ns.coupling.Options(ns.coupling.Link("cable", "rigid", ...))`, also runs on `"cpu"` in
+  float32.
+- **On trainium** the state is placed in device memory when the Sim is created, and it stays there between
+  steps. `sim.read` copies rows from the device to the host, and `sim.write` copies rows back; those are the
+  host round trips. The first step compiles the step's kernels. `scene.build` does that during the build
+  (its `warmup`), so the first `sim.step()` after a build does not wait for it. For a Sim made with
+  `ns.Sim`, call `sim.warmup()` before a timed loop. On a Sim made inside `ns.shards(...)` or
+  `ns.envs_per_partition(G)` it keeps the Sim's cores and packing (see [Speed settings](guide/speed.md)).
+- **On the simulator** each step runs the kernels in the NKI simulator, and some host-run parts (below) run
+  their NumPy reference on the host between kernels.
+
+### Host-run parts, refused on trainium
+
+Many terms and step variants have no kernel in the trainium step program. They run on the host, before,
+inside or after the step, on `"cpu"` and `"simulator"`. On `"trainium"` the Options that select them are
+refused when they are attached, with a message that names them. Among them:
+
+- **rigid**: the load terms (`disturbance_event`, `disturbance_envelope`, `impulse_envelope`,
+  `correlated_external_load`, `body_drag_view`, `noninertial_frame_load`, `spatial_load_regions`);
+- **solver**: the settings of `ns.solver.Options` that replace part of the PGS or TGS solve
+  (`pgs_contact`, `pgs_warmstart`, `pgs_solve`, `pgs_rows`, `clutches`, `motors`, `tgs_contact`,
+  `tgs_friction`, `tgs_warmstart`, `distance_pairs`, `joint_loss`, `rotational_friction`, `tgs_exit`), the
+  NoSlip variants (`noslip`, `conveyor`) and the `Sleep` choices beyond the default decision;
+- **constraint**: the loop methods of a maximal-coordinate graph other than the default sweep;
+- **actuation**: the drive laws of the drive chain, the inserts and every `pd_law` except `implicit_pd_ball`
+  (`chambers` runs on every device);
+- **mpm**: the advance variants;
+- **sph**: the step variants, such as `viscosity_model="implicit"` and `pressure="dual"`;
+- **pbd**: the `advance` variants;
+- **fem**: material history, and terms that need the host FEM advance;
+- **cloth**: the options that run in the wired cloth step, and terms that need extra cloth state;
+- **cable**: the advance variants (simulator only) and terms that need added state;
+- **coupling**: every term, temperature, variant and slider of a link;
+- **sensors**: the sensor terms of the sample-and-hold schedule;
+- **render**: the lighting inserts, the texture lookup variants, clipping, multisampling, shadow maps other
+  than the ray-traced default, and the `environment_light` term.
+
+The `Options` docstring of each topic lists the fields that run on the host. The topic pages say the same per
+topic.
+
+### Contact pairs
+
+Every contact routine that a model can use has a kernel, and no contact pair is refused by device.
+`ns.contact.pair_devices()` gives, for each pair of geom shapes, the devices on which its routine is
+verified; an empty tuple marks a pair with no routine on any device. See [Contact](topics/contact.md).
+
+### Coupling links on trainium
+
+The links with their own coupling step that have a trainium program are the six links with rigid bodies
+(mpm, sph, pbd, fem, cloth and cable with rigid). The links fem-cloth, cloth-pbd, cable-pbd, sph-cloth,
+sph-fem and sph-pbd, and the seven triples, run on `"cpu"` and `"simulator"` only. See
+[Coupling](topics/coupling.md).
+
+### Terms, queries and tools
+
+- Terms, queries and tools run their operator on the Sim's device, through `ns.ops`, except the terms and
+  tools of the solver topic: they run the NumPy reference on the host whatever the Sim's device, also on
+  `"simulator"`. Call one of their operators by name (`ns.ops.run(name, ..., device="simulator")`) to run its
+  kernel. A query that reads the state on trainium copies what it needs from the device.
+- The sensor queries `actuator_work_view`, `drive_tracking_view`, `group_observation_stats`,
+  `joint_load_envelope` and `support_phase_view` also run their NumPy reference on the host on every device.
+- Some rows check the device themselves. For example, the inverse dynamics query (`sim.query("inverse")`) on
+  trainium needs a Sim on one NeuronCore with one environment per partition, and a model that can have no
+  constraint rows (no contacts, equalities, joint limits or friction loss) and no tendons.
+- Five queries have a kernel and no NumPy reference, so they run on `"simulator"` and `"trainium"` only and
+  raise on `"cpu"`: the contact queries `contact_without_force_rows`, `contact_adhesion_body_force`,
+  `double_contact_body_wrench` and `resident_contact_origin` (`ns.ops.DeviceUnavailable`), and the constraint
+  query `mixed_contact_dim_force` (`NotImplementedError`).
+- The render tool `render_world_pose` (`sim.tool("render_world_pose")`) is also a kernel with no NumPy
+  reference. It runs on `"simulator"` and `"trainium"` and raises `ns.ops.DeviceUnavailable` on `"cpu"`; on
+  `"cpu"` use `sim.tool("render_pose")`, which returns the poses of every body, geom and camera.
+
+### Operators that run on one device only
+
+A few operators have a single path:
+
+- the rigid term `resident_mocap_sequence` runs on `"simulator"` only;
+- the `load_steps` setting of `ns.solver.Options` (TGS) runs on `"trainium"` only;
+- the coupling terms `mpm_fem_coupling`, `mpm_fem_heat_exchange`, `mpm_pbd_exchange`,
+  `sph_fem_heat_exchange`, `sph_mpm_drag` and `sph_mpm_heat_exchange` run on `"cpu"` only;
+- the terms of links joined with a cable need the cable topic (simulator and trainium) and are refused on
+  trainium, so they run on `"simulator"` only;
+- the sensor `writeback` kernels of `ns.sensors.Options` and the per-environment `materials` of
+  `ns.render.Options` run on the kernel devices only (`writeback` on simulator and trainium, `materials` on
+  trainium).
+
+### Calling one operator
+
+`ns.ops.run(name, *args, device=...)` calls one operator outside a simulation step. On `"cpu"` it calls the
+NumPy reference. On `"simulator"` and `"trainium"` it runs the kernel the way the operator's pattern says
+(`ns.ops.get(name).invocation`); an operator without a kernel entry raises `DeviceUnavailable`. On trainium
+these single calls use a launch path of their own, apart from the step program; the operator statuses
+describe the kernels, not that path.
+
+## Speed settings
+
+Context managers that change how the step runs on the kernel devices, such as `ns.fused()`,
+`ns.substeps(k)`, `ns.shards(cores)` and `ns.envs_per_partition(G)`, are ignored by the reference device.
+`sim.last_run()` says on which device and route the last step ran. [Speed and benchmarks](guide/speed.md)
+says where each setting goes and what it needs.

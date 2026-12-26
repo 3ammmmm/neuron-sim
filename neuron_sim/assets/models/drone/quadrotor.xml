@@ -1,0 +1,48 @@
+<!-- drone: Written for neuron_sim. A 27 g quadrotor in X configuration; ctrl is rotor thrust in newtons.
+     Not derived from any other model.  One free body: a core box, four arms and four rotor discs (the discs
+     are display only and do not collide).  Each rotor has a thrust site whose +z axis points up; a site
+     actuator pushes along that axis and twists the body about it with the rotor's drag torque:
+     gear = (0, 0, 1, 0, 0, -spin * km / kf), km / kf = 7.24e-10 / 2.88e-8 = 0.02514 m.
+     Rotors, seen from above with +x forward: rotor0 front right (spin +1, counter-clockwise),
+     rotor1 back right (spin -1), rotor2 back left (spin +1), rotor3 front left (spin -1).
+     The thrust limit 0.18 N is 2.88e-8 * 2500**2: a rotor speed of 2500 rad/s.  The total mass is 0.027 kg,
+     so the hover thrust is 0.0662 N per rotor.  neuron_sim.robotics.drone_spec rewrites the actuators for
+     other rotor constants. -->
+<mujoco model="drone">
+  <compiler angle="radian" autolimits="true"/>
+  <option timestep="0.002"/>
+  <worldbody>
+    <body name="base" pos="0 0 0">
+      <freejoint name="root"/>
+      <geom name="core" type="box" size="0.03 0.03 0.01" mass="0.019"/>
+      <geom name="arm0" type="capsule" fromto="0 0 0 0.045 -0.045 0" size="0.004" mass="0.001"/>
+      <geom name="arm1" type="capsule" fromto="0 0 0 -0.045 -0.045 0" size="0.004" mass="0.001"/>
+      <geom name="arm2" type="capsule" fromto="0 0 0 -0.045 0.045 0" size="0.004" mass="0.001"/>
+      <geom name="arm3" type="capsule" fromto="0 0 0 0.045 0.045 0" size="0.004" mass="0.001"/>
+      <geom name="disc0" type="cylinder" size="0.022 0.002" pos="0.045 -0.045 0.006" mass="0.001"
+            contype="0" conaffinity="0" group="1"/>
+      <geom name="disc1" type="cylinder" size="0.022 0.002" pos="-0.045 -0.045 0.006" mass="0.001"
+            contype="0" conaffinity="0" group="1"/>
+      <geom name="disc2" type="cylinder" size="0.022 0.002" pos="-0.045 0.045 0.006" mass="0.001"
+            contype="0" conaffinity="0" group="1"/>
+      <geom name="disc3" type="cylinder" size="0.022 0.002" pos="0.045 0.045 0.006" mass="0.001"
+            contype="0" conaffinity="0" group="1"/>
+      <site name="rotor0" pos="0.045 -0.045 0.006" size="0.005"/>
+      <site name="rotor1" pos="-0.045 -0.045 0.006" size="0.005"/>
+      <site name="rotor2" pos="-0.045 0.045 0.006" size="0.005"/>
+      <site name="rotor3" pos="0.045 0.045 0.006" size="0.005"/>
+      <site name="imu" pos="0 0 0" size="0.005"/>
+    </body>
+  </worldbody>
+  <actuator>
+    <general name="rotor0" site="rotor0" gear="0 0 1 0 0 -0.02514" ctrlrange="0 0.18"/>
+    <general name="rotor1" site="rotor1" gear="0 0 1 0 0 0.02514" ctrlrange="0 0.18"/>
+    <general name="rotor2" site="rotor2" gear="0 0 1 0 0 -0.02514" ctrlrange="0 0.18"/>
+    <general name="rotor3" site="rotor3" gear="0 0 1 0 0 0.02514" ctrlrange="0 0.18"/>
+  </actuator>
+  <sensor>
+    <gyro name="gyro" site="imu"/>
+    <accelerometer name="accelerometer" site="imu"/>
+    <framequat name="framequat" objtype="body" objname="base"/>
+  </sensor>
+</mujoco>

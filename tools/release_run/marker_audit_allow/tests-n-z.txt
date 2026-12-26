@@ -1,0 +1,44 @@
+# Reviewed findings of tools/release_run/marker_audit.py for tests/ops .. tests/tools, tests/test_*.py,
+# tests/chip and tests/support. Format: <kind> <nodeid>  # <reason>. See README.md in this folder.
+# Each test below was read: it checks a refusal, a fake runtime or a host path, and needs no toolchain.
+
+# tests/rigid
+device-literal tests/rigid/core/test_dynamics_query.py::test_default_order_and_precision  # query refuses float64 data on device 'sim' with a TypeError before any kernel is imported
+device-literal tests/rigid/core/test_dynamics_query.py::test_trainium_split_state_is_refused  # split or packed device state is refused by the placement check before any launch; no toolchain
+
+# tests/robotics
+device-literal tests/robotics/test_batched_ik.py::test_device_rules  # checks that inverse kinematics refuses 'trainium' on a cpu Sim and 'simulator' on float64; no kernel runs
+
+# tests/runtime
+device-literal tests/runtime/test_device_envs_per_partition.py::test_dynamics_queries_refuse_packed_state  # device calls go to the in-memory runtime of the trn fixture; the query is refused before any launch
+device-literal tests/runtime/test_device_envs_per_partition.py::test_sharded_sim_refuses_attached_state  # device calls go to the in-memory runtime of the trn fixture; binding is refused before any launch
+device-literal tests/runtime/test_device_envs_per_partition.py::test_sharded_step_with_declarations_is_refused  # in-memory runtime of the trn fixture and a stubbed launch; the step is refused before any launch
+device-literal tests/runtime/test_device_envs_per_partition.py::test_sim_round_trip  # writes and reads rows through the in-memory runtime of the trn fixture; no kernel and no toolchain
+device-literal tests/runtime/test_launcher.py::test_sim_missing_nki_is_clear  # hides nki on purpose and checks the error message; must run without the toolchain
+device-literal tests/runtime/test_launcher.py::test_sim_only_calls_adapter_and_preserves_info  # the simulator adapter is replaced by a fake module; no kernel runs
+device-literal tests/runtime/test_launcher.py::test_sim_plan_dispatches_every_segment_to_adapter  # the simulator adapter is replaced by a fake module; no kernel runs
+device-literal tests/runtime/test_launcher.py::test_trn_requires_float32  # float64 data on device 'trn' is refused with a TypeError before any launch
+device-literal tests/runtime/test_setting_errors.py::test_one_per_partition_forward_is_not_refused  # launches are recorded by the dispatch fixture instead of run; a forward never builds the fused step
+device-literal tests/runtime/test_setting_errors.py::test_packed_forward_is_unsupported_before_any_launch  # envs_per_partition above 1 with nstep=0 is refused before any launch; dispatch is mocked
+device-literal tests/runtime/test_step_settings.py::test_simulator_packed_forward_refused  # envs_per_partition above 1 with nstep=0 is refused before any launch; dispatch is mocked
+device-literal tests/runtime/test_step_settings.py::test_switches_dropped_with_declarations  # with declarations the switches are dropped before the fused step is built; dispatch is mocked
+device-literal tests/runtime/test_step_settings.py::test_trn_packed_forward_refused  # a stand-in for packed device state is refused before any launch; dispatch is mocked
+device-literal tests/runtime/test_step_settings.py::test_trn_refuses_a_different_count  # a stand-in for packed device state is refused for another count before any launch; dispatch is mocked
+
+# tests/sensors
+device-literal tests/sensors/wiring/test_actuator_work_view.py::test_actuator_work_view_has_no_device_entry  # a Sim on 'sim' with no step; the host-only query is refused with DeviceUnavailable
+device-literal tests/sensors/wiring/test_drive_tracking_view.py::test_drive_tracking_view_has_no_device_entry  # a Sim on 'sim' with no step; the host-only query is refused with DeviceUnavailable
+device-literal tests/sensors/wiring/test_joint_load_envelope.py::test_joint_load_envelope_has_no_device_entry  # a Sim on 'sim' with no step; the host-only query is refused with DeviceUnavailable
+device-literal tests/sensors/wiring/test_support_phase_view.py::test_support_phase_view_has_no_device_entry  # a Sim on 'sim' with no step; the host-only query is refused with DeviceUnavailable
+
+# tests/sph
+device-literal tests/sph/core/test_sph_shard_layout.py::test_all_formal_offsets_and_inverse  # builds the shard address map of a Sim on 'sim'; enable only registers the kernel, no step runs
+device-literal tests/sph/core/test_sph_shard_layout.py::test_bad_particle_selection  # builds the shard address map of a Sim on 'sim'; enable only registers the kernel, no step runs
+device-literal tests/sph/core/test_sph_shard_layout.py::test_binding_and_partition_guards  # checks layout refusals on Sims on 'sim'; no step and no kernel runs
+device-literal tests/sph/core/test_sph_shard_layout.py::test_live_wall_inputs_and_only_selected_environment_written_back  # host address map and transfers of a Sim on 'sim'; no step runs
+device-literal tests/sph/core/test_sph_shard_layout.py::test_particle_selection_no_collateral_writes  # host address map and transfers of a Sim on 'sim'; no step runs
+device-literal tests/sph/core/test_sph_shard_layout.py::test_poisoned_search_empty_and_full_rows  # host address map and transfers of a Sim on 'sim'; no step runs
+device-literal tests/sph/core/test_sph_shard_layout.py::test_reshard_tail_has_no_old_row_or_padding_addresses  # host address map of a Sim on 'sim'; no step runs
+
+# tests/tools
+device-literal tests/tools/test_bench.py::test_bench_parses_every_flag  # only parses command-line flags; 'trainium' is a string value, nothing runs

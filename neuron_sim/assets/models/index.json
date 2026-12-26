@@ -1,0 +1,68 @@
+{
+ "comment": "short name -> model files, relative to this folder; props holds single-file models",
+ "models": {
+  "pendula": [
+   "pendula/pendula.xml"
+  ],
+  "humanoid": [
+   "humanoid/humanoid.xml"
+  ],
+  "constraints": [
+   "constraints/constraints.xml"
+  ],
+  "convex": [
+   "convex/convex.xml"
+  ],
+  "ray": [
+   "ray/ray.xml"
+  ],
+  "tendon": [
+   "tendon/armature.xml",
+   "tendon/fixed.xml",
+   "tendon/fixed_site.xml",
+   "tendon/fixed_site_wrap.xml",
+   "tendon/no_tendon.xml",
+   "tendon/pulley_fixed_site_wrap.xml",
+   "tendon/pulley_site.xml",
+   "tendon/pulley_site_wrap.xml",
+   "tendon/pulley_wrap.xml",
+   "tendon/site.xml",
+   "tendon/site_wrap.xml",
+   "tendon/tendon.xml",
+   "tendon/wrap_sidesite.xml"
+  ],
+  "actuator": [
+   "actuator/arm21.xml",
+   "actuator/arm26.xml",
+   "actuator/general_dyntype.xml",
+   "actuator/tendon_force_clamp.xml"
+  ],
+  "sensor": [
+   "sensor/sensor.xml",
+   "sensor/model.xml"
+  ],
+  "quadratic_frictionloss": [
+   "quadratic_frictionloss/quadratic_frictionloss.xml"
+  ],
+  "boxstack": [
+   "boxstack/boxstack.xml",
+   "boxstack/boxstack_elliptic.xml"
+  ],
+  "quadruped": [
+   "quadruped/quadruped.xml"
+  ],
+  "arm": [
+   "arm/arm.xml"
+  ],
+  "primitives": [
+   "primitives/primitives.xml"
+  ],
+  "drone": [
+   "drone/quadrotor.xml"
+  ]
+ },
+ "props": {
+  "energy": "props/energy.xml",
+  "momentum": "props/momentum.xml"
+ }
+}

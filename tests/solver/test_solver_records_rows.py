@@ -1,0 +1,135 @@
+"""PGS and TGS next to per-environment body records, and the row forces they commit.
+
+On every device both solves follow the records of ``ns.rigid.Options(body_override=...)`` (the drawn mass,
+inertia and centre of mass) and fill ``efc_force``: the host solves on "cpu", the pgs_solve and TGS kernels on
+the simulator (and the resident programs on trainium, see tests/chip/solver/test_solver_records_rows.py).
+"""
+
+import numpy as np
+import pytest
+
+import neuron_sim as ns
+from neuron_sim.errors import UnsupportedSettingError
+from neuron_sim.sim import Sim
+from neuron_sim.solver.solver import Options
+from neuron_sim.types import ConstraintType
+
+MASS = 2.0
+GRAVITY = 9.81
+RESTING = '''<mujoco><option timestep=".002"/>
+  <worldbody><geom type="plane" size="4 4 .1"/>
+    <body pos="0 0 .1"><freejoint/><geom type="box" size=".1 .1 .1" mass="2"/></body>
+  </worldbody></mujoco>'''
+FLOATING = '''<mujoco><option timestep=".01" gravity="0 0 0"/>
+  <worldbody><body pos="0 0 1" euler="20 10 30"><freejoint/><geom type="box" size=".1 .2 .3" mass="2"/></body>
+  </worldbody></mujoco>'''
+TOUCH = RESTING.replace('<geom type="box" size=".1 .1 .1" mass="2"/>',
+                        '<geom type="box" size=".1 .1 .1" mass="2"/><site name="pad" size=".11 .11 .11" type="box"/>'
+                        ).replace('</mujoco>', '<sensor><touch site="pad"/></sensor></mujoco>')
+
+
+def _contact_force(sim):
+    """Sum of the contact-row forces of the last step: the normal force for a pyramidal cone."""
+    rows = sim.read('efc_force', 'efc_type')
+    contact = rows['efc_type'] == ConstraintType.CONTACT_PYRAMIDAL
+    return np.where(contact, rows['efc_force'], 0).sum(axis=1)
+
+
+@pytest.mark.parametrize('method', ['pgs', 'tgs'])
+def test_pgs_and_tgs_fill_the_contact_rows(method):
+    """A box at rest on a plane: its contact rows carry its weight (impulse per step / dt), as the Newton solve's do."""
+    options = Options(method=method, iterations=20) if method == 'tgs' else Options(method=method)
+    sim = Sim(RESTING, 1, 'cpu', np.float64, options=(options,))
+    sim.step(200)
+    np.testing.assert_allclose(_contact_force(sim), MASS * GRAVITY, rtol=0.05)
+    assert np.all(sim.read('efc_force')['efc_force'] >= -1e-9)
+
+
+def test_pgs_contact_follows_a_drawn_mass():
+    """With the mass drawn at twice the model's, the contact rows carry twice the weight and the box stays put."""
+    records = {'body_mass': np.array([[0.0, 2 * MASS]])}
+    sim = Sim(RESTING, 1, 'cpu', np.float64,
+              options=(Options(method='pgs'), ns.rigid.Options(body_override=records)))
+    sim.step(200)
+    np.testing.assert_allclose(_contact_force(sim), 2 * MASS * GRAVITY, rtol=0.05)
+    assert abs(sim.read('qpos')['qpos'][0, 2] - 0.1) < 5e-3
+
+
+@pytest.mark.parametrize('method', ['pgs', 'tgs'])
+def test_a_drawn_centre_of_mass_leaves_a_body_at_rest(method):
+    """A body at rest stays at rest with its centre of mass drawn off the model's; TGS once moved it by the offset
+    every step."""
+    records = {'body_ipos': np.array([[[0.0, 0.0, 0.0], [0.05, -0.03, 0.02]]])}
+    sim = Sim(FLOATING, 1, 'cpu', np.float64,
+              options=(Options(method=method), ns.rigid.Options(body_override=records)))
+    start = sim.read('qpos')['qpos'].copy()
+    sim.step(20)
+    np.testing.assert_allclose(sim.read('qpos')['qpos'], start, atol=1e-9)
+    np.testing.assert_allclose(sim.read('qvel')['qvel'], 0, atol=1e-9)
+
+
+def _options(method):
+    return Options(method=method, iterations=20) if method == 'tgs' else Options(method=method)
+
+
+@pytest.mark.simulator
+@pytest.mark.parametrize('method', ['pgs', 'tgs'])
+def test_kernels_follow_a_drawn_mass(method):
+    """The pgs_solve and TGS kernels take the drawn mass: the contact rows carry twice the weight."""
+    records = {'body_mass': np.array([[0.0, 2 * MASS]], np.float32)}
+    sim = Sim(RESTING, 1, 'simulator', options=(_options(method), ns.rigid.Options(body_override=records)))
+    sim.step(50)
+    np.testing.assert_allclose(_contact_force(sim), 2 * MASS * GRAVITY, rtol=0.05)
+    assert abs(sim.read('qpos')['qpos'][0, 2] - 0.1) < 5e-3
+
+
+@pytest.mark.simulator
+@pytest.mark.parametrize('method', ['pgs', 'tgs'])
+def test_kernels_leave_a_body_with_a_drawn_centre_of_mass_at_rest(method):
+    records = {'body_ipos': np.array([[[0.0, 0.0, 0.0], [0.05, -0.03, 0.02]]], np.float32)}
+    sim = Sim(FLOATING, 1, 'simulator', options=(Options(method=method), ns.rigid.Options(body_override=records)))
+    start = sim.read('qpos')['qpos'].copy()
+    sim.step(5)
+    np.testing.assert_allclose(sim.read('qpos')['qpos'], start, atol=1e-5)
+    np.testing.assert_allclose(sim.read('qvel')['qvel'], 0, atol=1e-5)
+
+
+TUMBLING = RESTING.replace('<body pos="0 0 .1">', '<body pos="0 0 .132" euler="12 -7 0">')
+RECORDS = {'body_mass': np.array([[0.0, 2.5]], np.float32),
+           'body_ipos': np.array([[[0.0, 0.0, 0.0], [0.02, -0.01, 0.015]]], np.float32),
+           'body_inertia': np.array([[np.zeros((3, 3)), [[0.02, 0.002, 0.0], [0.002, 0.03, 0.001],
+                                                         [0.0, 0.001, 0.025]]]], np.float32)}
+
+
+@pytest.mark.simulator
+@pytest.mark.parametrize('method', ['pgs', 'tgs'])
+def test_kernels_match_the_host_solve_with_records(method):
+    """A tilted box with drawn mass, centre of mass and a full inertia tensor lands on the floor: the kernels
+    give the motion and the row forces of the "cpu" solve."""
+    results = {}
+    for device in ('cpu', 'simulator'):
+        sim = Sim(TUMBLING, 1, device, np.float32,
+                  options=(_options(method), ns.rigid.Options(body_override=RECORDS)))
+        sim.write(qvel=np.array([[0.3, -0.2, 0.0, 1.0, 2.0, -1.5]], np.float32))
+        sim.step(25)
+        results[device] = sim.read('qpos', 'qvel', 'efc_force')
+    for name, value in results['simulator'].items():
+        expected = results['cpu'][name]
+        np.testing.assert_allclose(value, expected, rtol=1e-3, atol=1e-3 * (1 + np.abs(expected).max()),
+                                   err_msg=name)
+
+
+@pytest.mark.simulator
+@pytest.mark.parametrize('method', ['pgs', 'tgs'])
+def test_kernels_fill_the_rows_that_sensors_and_reports_read(method):
+    """Touch sensors and contact_report read the row forces of the kernels: the weight of the resting box."""
+    sim = Sim(TOUCH, 1, 'simulator', options=(_options(method),))
+    sim.step(50)
+    np.testing.assert_allclose(sim.read('sensordata')['sensordata'][:, 0], MASS * GRAVITY, rtol=0.05)
+    report = sim.query('contact_report', geom_ids=(1,))
+    np.testing.assert_allclose(np.abs(report.net_force[:, 0, 2]), MASS * GRAVITY, rtol=0.05)
+
+
+def test_whole_solve_variants_refuse_sensors_that_read_the_row_forces():
+    with pytest.raises(UnsupportedSettingError, match='leave pgs_solve unset'):
+        Sim(TOUCH, 1, 'cpu', options=(Options(method='pgs', pgs_solve='island_step'),))

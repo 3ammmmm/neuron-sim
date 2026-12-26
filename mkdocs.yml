@@ -1,0 +1,159 @@
+site_name: neuron-sim
+site_description: Batched physics and rendering on AWS Trainium
+site_url: https://neuron-sim.readthedocs.io/en/latest/
+repo_url: https://github.com/neuron-sim/neuron-sim
+repo_name: neuron-sim/neuron-sim
+edit_uri: edit/main/docs/
+docs_dir: docs
+site_dir: site
+strict: false
+theme:
+  name: material
+  features: [navigation.sections, navigation.top, navigation.indexes, toc.follow, search.suggest,
+             search.highlight, content.code.copy]
+  palette:
+    - scheme: default
+      toggle: {icon: material/brightness-7, name: Dark mode}
+    - scheme: slate
+      toggle: {icon: material/brightness-4, name: Light mode}
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc: {permalink: true}
+  - pymdownx.details
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+plugins:
+  - search
+  - mkdocstrings:
+      default_handler: python
+      handlers:
+        python:
+          paths: [.]
+          options:
+            allow_inspection: false        # static only: the package is never imported to build the site
+            docstring_style: numpy
+            docstring_section_style: table
+            show_source: false
+            show_root_heading: true
+            show_root_full_path: false
+            show_symbol_type_heading: true
+            show_symbol_type_toc: true
+            heading_level: 2
+            members_order: source
+            merge_init_into_class: true
+            separate_signature: true
+            show_signature_annotations: true
+            show_if_no_docstring: true
+            show_submodules: false
+            inherited_members: false
+            filters: ["!^_"]
+validation:
+  nav: {omitted_files: warn, not_found: warn}
+  links: {not_found: warn, anchors: info, absolute_links: info, unrecognized_links: info}
+nav:
+  - Home: index.md
+  - Getting started:
+      - Install: install.md
+      - Quick start: quickstart.md
+      - Concepts: concepts.md
+      - Devices: devices.md
+  - Physics:
+      - Rigid bodies: topics/rigid.md
+      - Contact: topics/contact.md
+      - Constraints and solver: topics/constraints.md
+      - Actuation and PD control: topics/actuation.md
+      - MPM: topics/mpm.md
+      - SPH: topics/sph.md
+      - PBD: topics/pbd.md
+      - FEM: topics/fem.md
+      - Cloth: topics/cloth.md
+      - Cables: topics/cable.md
+      - Coupling: topics/coupling.md
+      - Sensors: topics/sensors.md
+  - Guides:
+      - Deformable bodies: guide/deformables.md
+      - Robotics: guide/robotics.md
+      - Rendering: guide/rendering.md
+      - State, resets and randomisation: guide/state.md
+      - USD import: guide/usd.md
+      - Speed and benchmarks: guide/speed.md
+  - Examples: examples.md
+  - API reference:
+      - api/index.md
+      # catalogue:nav-api
+      - ns.Sim: api/sim.md
+      - ns.Scene: api/scene.md
+      - ns.Entity: api/entity.md
+      - ns.Camera: api/camera.md
+      - ns.State: api/state.md
+      - ns.load: api/load.md
+      - ns.GymBatch: api/gym-batch.md
+      - ns.VideoWriter: api/video-writer.md
+      - ns.preview: api/preview.md
+      - ns.write_png: api/write-png.md
+      - ns.to_rgb8: api/to-rgb8.md
+      - ns.Error: api/error.md
+      - ns.errors: api/errors.md
+      - ns.asset: api/asset.md
+      - ns.assets: api/assets.md
+      - ns.ops: api/ops.md
+      - ns.types: api/types.md
+      - ns.envs: api/envs.md
+      - ns.reset: api/reset.md
+      - ns.usd: api/usd.md
+      - ns.DeformableEntity: api/deformable-entity.md
+      - ns.rigid: api/rigid.md
+      - ns.randomize: api/randomize.md
+      - ns.contact: api/contact.md
+      - ns.constraint: api/constraint.md
+      - ns.solver: api/solver.md
+      - ns.actuation: api/actuation.md
+      - ns.mpm: api/mpm.md
+      - ns.sph: api/sph.md
+      - ns.fem: api/fem.md
+      - ns.pbd: api/pbd.md
+      - ns.cloth: api/cloth.md
+      - ns.cable: api/cable.md
+      - ns.coupling: api/coupling.md
+      - ns.sensors: api/sensors.md
+      - ns.render: api/render.md
+      - ns.terrain: api/terrain.md
+      - ns.robotics: api/robotics.md
+      - ns.deformables: api/deformables.md
+      - Speed settings and other names: api/settings.md
+      # /catalogue:nav-api
+  - Operator catalogue:
+      - operators/index.md
+      # catalogue:nav-operators
+      - actuation: operators/actuation.md
+      - cable: operators/cable.md
+      - cloth: operators/cloth.md
+      - constraint: operators/constraint.md
+      - contact: operators/contact.md
+      - coupling: operators/coupling.md
+      - deformables: operators/deformables.md
+      - envs: operators/envs.md
+      - fem: operators/fem.md
+      - io: operators/io.md
+      - mpm: operators/mpm.md
+      - pbd: operators/pbd.md
+      - primitives: operators/primitives.md
+      - render: operators/render.md
+      - rigid: operators/rigid.md
+      - robotics: operators/robotics.md
+      - runtime: operators/runtime.md
+      - sensors: operators/sensors.md
+      - solver: operators/solver.md
+      - sph: operators/sph.md
+      - terrain: operators/terrain.md
+      # /catalogue:nav-operators
+  - Known limits: known-limits.md
+  - FAQ: faq.md
+  - Development:
+      - Release process: release-process.md
+      - Chip day: chip-day.md
+      - Matrix-engine solver design: design/matrix-engine-solver.md
+      - Device scene size design: design/device-scene-size.md

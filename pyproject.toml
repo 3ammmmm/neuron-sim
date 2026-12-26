@@ -1,0 +1,144 @@
+[build-system]
+# The cap keeps the build on setuptools releases that accept the licence keys below; the release commit moves them
+# to the PEP 639 form (`license = "<SPDX expression>"`, `[project] license-files`), raises the floor to
+# setuptools>=77 and drops the cap (docs/release-process.md, "Release commit").
+requires = ["setuptools>=68,<85"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "neuron_sim"
+dynamic = ["version"]  # read from neuron_sim.__version__ (see [tool.setuptools.dynamic])
+description = "Batched physics and rendering on AWS Trainium: NKI kernels with a NumPy reference."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "Proprietary" }  # set when the licence is chosen; then a string, see [build-system]
+authors = [{ name = "Hokin Deng" }]
+keywords = [
+    "physics", "simulation", "robotics", "rendering", "reinforcement-learning", "trainium", "nki", "mujoco",
+]
+classifiers = [
+    "Private :: Do Not Upload",  # removed in the release commit, once the licence is chosen
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    # device="cpu" needs only NumPy and MuJoCo; the simulator and Trainium devices need Linux (docs/install.md).
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Topic :: Scientific/Engineering :: Physics",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Typing :: Typed",
+]
+# Core: enough to build a Sim and step it on the NumPy reference device.
+dependencies = [
+    # np.matvec and np.vecmat need NumPy 2.2; argsort(stable=True) needs NumPy 2.0.
+    "numpy>=2.2",
+    # MuJoCo compiles the model files; the engine reads the compiled model in the MuJoCo 4.1 layout.
+    # The exact version the test tolerances were measured with is pinned by the test extra.
+    "mujoco>=4.1.0,<4.2",
+]
+
+[project.urls]
+Homepage = "https://github.com/neuron-sim/neuron-sim"
+Documentation = "https://neuron-sim.readthedocs.io"
+Source = "https://github.com/neuron-sim/neuron-sim"
+Issues = "https://github.com/neuron-sim/neuron-sim/issues"
+Changelog = "https://github.com/neuron-sim/neuron-sim/blob/main/CHANGELOG.md"
+
+[project.optional-dependencies]
+# The NKI toolchain comes from the AWS Neuron package index, not from PyPI (see docs/install.md); the index
+# has these packages for Python 3.12, 3.13 and 3.14 only:
+#   pip install ".[simulator]" --extra-index-url https://pip.repos.neuron.amazonaws.com
+# PyPI holds placeholder packages with these names (nki 0.1, neuronx-cc 1.0.post1, nrtpy 0.0.1); the floors
+# exclude them. Keep the floors equal to neuron_sim/ops/toolchain.py PACKAGES (tools/check_release.py checks it).
+# device="simulator": the NKI kernels in the NKI simulator, on a CPU (Linux).
+simulator = ["nki>=0.8.0"]
+# device="trainium": the NKI kernels on a NeuronCore of a Trainium instance.
+trn = ["nki>=0.8.0", "neuronx-cc>=2.29", "nrtpy>=2.36"]
+# Non-convex mesh support builds convex hulls with scipy.
+mesh = ["scipy"]
+# The tolerance tables in tests/assets were measured on MuJoCo 4.1.0 (tests/support/mujoco_reference/mjref.py).
+# Some tests build convex hulls or matrix exponentials with scipy, so the test extra includes it.
+test = ["pytest>=8", "execnet", "mujoco==4.1.0", "scipy"]
+# The documentation site (mkdocs.yml at the root): pip install ".[docs]", then mkdocs serve or mkdocs build.
+docs = ["mkdocs>=1.6", "mkdocs-material>=9.5", "mkdocstrings[python]>=0.26", "mkdocstrings-python>=1.10"]
+
+[tool.setuptools]
+# LICENSES/ holds the upstream licence texts of the adapted files listed in THIRD_PARTY_NOTICES.md.
+license-files = [
+    "LICENSE", "THIRD_PARTY_NOTICES.md", "LICENSES/Apache-2.0.txt", "LICENSES/BSD-3-Clause-libccd.txt",
+]
+# The wheel holds the modules and exactly the package data listed below; MANIFEST.in shapes only the sdist.
+include-package-data = false
+
+[tool.setuptools.dynamic]
+# setuptools reads the string literal without importing the package.
+version = { attr = "neuron_sim.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["neuron_sim*"]
+# Only folders with __init__.py are packages; the asset folders are data (package-data below).
+namespaces = false
+
+[tool.setuptools.package-data]
+# The model files that ship with the package (see neuron_sim/assets/README.md).
+# A new file type under models/ needs a pattern here and a row in neuron_sim/assets/README.md.
+"neuron_sim.assets" = [
+    "README.md",
+    "models/index.json",
+    "models/**/*.xml",
+    "models/**/*.png",
+    "models/**/*.stl",
+    "models/**/*.obj",
+]
+# The marker that tells type checkers the package has inline type annotations (PEP 561).
+"neuron_sim" = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+python_files = ["test_*.py"]
+addopts = "--import-mode=importlib --strict-markers"
+markers = [
+    "simulator: needs the NKI simulator (the nki package); skipped when it is not installed.",
+    "compiled: needs the device compiler (nki and neuronx-cc) but no device; skipped when it is not installed.",
+    "chip: needs a Trainium device; runs only with --chip.",
+    "required: chosen for the short simulator run of CI on every change (see ci/README.md).",
+]
+
+[tool.uv]
+# uv: take the three toolchain packages from the Neuron index only, never the PyPI placeholders.
+index = [{ name = "neuron", url = "https://pip.repos.neuron.amazonaws.com", explicit = true }]
+
+[tool.uv.sources]
+nki = { index = "neuron" }
+neuronx-cc = { index = "neuron" }
+nrtpy = { index = "neuron" }
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+# The CI lint step enforces every selected rule except the two below. They stay ignored because fixing them would
+# rewrite thousands of lines (line wrapping, import order) with no change in behaviour.
+ignore = [
+    "E501",   # line too long
+    "I001",   # unsorted imports
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Names bound at runtime that ruff cannot see. Every other file is checked for undefined names.
+"tests/support/compiled.py" = ["F821"]                             # bound into globals() by _load_toolchain()
+# These two examples call zip() without strict=; every other rule is checked in them.
+"examples/solver/constraints_and_solvers.py" = ["B905"]
+"examples/usd/usd_import.py" = ["B905"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["neuron_sim"]

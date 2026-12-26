@@ -1,0 +1,5 @@
+# Packages for building the documentation site; the same list as the docs extra in pyproject.toml.
+mkdocs>=1.6
+mkdocs-material>=9.5
+mkdocstrings[python]>=0.26
+mkdocstrings-python>=1.10

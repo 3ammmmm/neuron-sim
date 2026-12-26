@@ -1,0 +1,120 @@
+"""Adapt resident 128-environment batches to the pixel-parallel raster leaf."""
+
+import nki
+import nki.isa as nisa
+import nki.language as nl
+import numpy as np
+
+from neuron_sim.ops.operator import Operator
+from neuron_sim.runtime.layout_render import TILE_COLS, TILE_ROWS, _hw
+from neuron_sim.runtime import conv as _conv
+
+OPERATOR = Operator(
+    name="raster_device",
+    summary="Adapter from resident 128-environment batches to the pixel-parallel raster leaf.",
+    reference=(),
+    kernel=("build",),
+    static=(),
+    host=(),
+    device_entry=None,
+    status="chip",
+    internal=True,
+)
+
+
+def build(model, leaf, counters):
+    height, width = _hw(model)
+    cameras = model.ncam
+    frames = leaf.frames
+    shapes = leaf.shapes
+    image = leaf.function.func
+    column = leaf.counter
+    tables = tuple(np.stack(values) for values in zip(*(leaf.camera_tables(camera) for camera in range(cameras)),
+                                                     strict=True))
+    padding = tuple(np.zeros(shapes[index], np.float32) for index in (0, 1, 2, 3, 8))
+    ports = (('cam_xpos', cameras, 3), ('cam_xmat', cameras, 9), ('geom_xpos', model.ngeom, 3),
+             ('geom_xmat', model.ngeom, 9), ('light_xdir', model.nlight, 3))
+    names = ('flags', 'overflow_count', *(name for name, count, _ in ports if count))
+    inputs = ((128, 1), (128, counters), *((128, count, size) for _, count, size in ports if count))
+    types = (np.int32, np.int32) + (np.float32,) * (len(names) - 2)
+    rectangles = tuple((tile, int(leaf.tiles.indices[tile, 0]), int(mask[:, 0].sum()), int(mask[0].sum()))
+                       for tile, mask in enumerate(leaf.tiles.valid.reshape(-1, TILE_ROWS, TILE_COLS)))
+    tiles = len(rectangles)
+    pixels = cameras * height * width
+
+    @nki.jit
+    def kernel(flags, counts, cam_pos, cam_mat, geom_pos=None, geom_mat=None, light=None):
+        if not model.ngeom:
+            light, geom_pos = geom_pos, None
+        dense = [nl.ndarray((128, pixels, channels), dtype, buffer=nl.shared_hbm)
+                 for channels, dtype in ((1, nl.float32), (1, nl.int32), (3, nl.float32), (3, nl.float32))]
+        out_flags = nl.ndarray(flags.shape, nl.int32, buffer=nl.shared_hbm)
+        out_counts = nl.ndarray(counts.shape, nl.int32, buffer=nl.shared_hbm)
+        if column:
+            nisa.dma_copy(dst=out_counts[:, :column], src=counts[:, :column])
+        if column + 1 < counters:
+            nisa.dma_copy(dst=out_counts[:, column+1:], src=counts[:, column+1:])
+        constants = [nl.shared_constant(value) for value in tables]
+
+        def render(batch):
+            start = batch * frames
+            current = []
+            for source, offset in ((flags, 0), (counts, column)):
+                dest = nl.ndarray(shapes[9], nl.int32, buffer=nl.shared_hbm)
+                view = source.ap([[source.shape[1], frames], [1, 1]], offset=offset,
+                                 scalar_offset=start, indirect_dim=0)
+                nisa.dma_copy(dst=dest.reshape(view.shape), src=view)
+                current.append(dest)
+            def render_camera(camera):
+                frame = start * cameras + camera
+                static = []
+                for table in constants:
+                    size = table.size // cameras
+                    dest = nl.ndarray(table.shape[1:], nl.float32, buffer=nl.shared_hbm)
+                    view = table.ap([[size, 1], [1, size]], scalar_offset=camera, indirect_dim=0)
+                    nisa.dma_copy(dst=dest.reshape(view.shape), src=view)
+                    static.append(dest)
+                packed = []
+                for index, source in enumerate((geom_pos, geom_mat, cam_pos, cam_mat, light)):
+                    if source is None:
+                        packed.append(nl.shared_constant(padding[index]))
+                    else:
+                        shape = shapes[8 if index == 4 else index]
+                        dest = nl.ndarray(shape, nl.float32, buffer=nl.shared_hbm)
+                        stride = source.shape[1] * source.shape[2]
+                        if index in (2, 3):
+                            poses = source.reshape((128 * cameras, source.shape[2]))
+                            view = poses.ap([[source.shape[2], 1], [stride, frames], [1, source.shape[2]]],
+                                            scalar_offset=frame, indirect_dim=0)
+                        else:
+                            view = source.ap([[stride, frames], [1, shape[2] * shape[3]]],
+                                             scalar_offset=start, indirect_dim=0)
+                        nisa.dma_copy(dst=dest.reshape(view.shape), src=view)
+                        packed.append(dest)
+                result = image(*packed[:4], *static, packed[4], *current)
+                for source, dest in zip(result[4:], current, strict=True):
+                    nisa.dma_copy(dst=dest, src=source)
+                for source, dest in zip(result[:4], dense, strict=True):
+                    channels = source.shape[3]
+                    pitch = frames * tiles * channels
+                    rows = dest.reshape((128 * cameras * height, width * channels))
+                    for tile, origin, high, wide in rectangles:
+                        src = source.ap([[TILE_COLS * pitch, high], [tiles * channels, frames],
+                                         [pitch, wide], [1, channels]], offset=tile * channels)
+                        dst = rows.ap([[width * channels, high], [pixels * channels, frames],
+                                       [channels, wide], [1, channels]], offset=origin * channels,
+                                      scalar_offset=frame * height, indirect_dim=0)
+                        nisa.dma_copy(dst=dst, src=src)
+
+            nl.fori_loop(0, cameras, render_camera, unroll=False)
+            for source, dest, offset in ((current[0], out_flags, 0), (current[1], out_counts, column)):
+                view = dest.ap([[dest.shape[1], frames], [1, 1]], offset=offset, scalar_offset=start, indirect_dim=0)
+                nisa.dma_copy(dst=view, src=source.reshape(view.shape))
+
+        nl.fori_loop(0, 128 // frames, render, unroll=False)
+        return (*dense, out_flags, out_counts)
+
+    instructions = dict(leaf.instructions)
+    instructions['DMA'] += len(names) + 4 * tiles + 8 + int(column > 0) + int(column + 1 < counters)
+    return _conv.Kernel(leaf.segment, leaf.reads, leaf.writes, 1, instructions, leaf.sbuf_peak, kernel,
+                        inputs, types, input_names=names)

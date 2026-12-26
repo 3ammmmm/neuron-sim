@@ -1,0 +1,777 @@
+{
+  "items": [
+    {
+      "id": "fem-batch-state-restore-unchanged",
+      "area": "fem",
+      "check": "fem_batch_state saves and restores FEM batches exactly, with no split input, on the cpu device and in its kernel.",
+      "tier": "simulator",
+      "nodes": ["tests/fem/core/test_fem_batch_state.py"],
+      "command": null,
+      "watch": "The restore path always passed no split, so any change here points at the helpers moved into the operator."
+    },
+    {
+      "id": "cloth-seam-water-kernel-dispatch",
+      "area": "cloth",
+      "check": "The cloth_seam_water kernel matches the reference with a dispatcher that holds only the instructions the operator issues.",
+      "tier": "simulator",
+      "nodes": ["tests/cloth/seams/test_cloth_seam_water.py::test_step"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "contact-import-oracle-moved",
+      "area": "contact",
+      "check": "The contact and constraint tests that read the contact import cases find them in tests/support and pass.",
+      "tier": "cpu",
+      "nodes": [
+        "tests/contact/slots/test_contact_batch_import.py",
+        "tests/contact/slots/test_contact_import_frame_behaviour.py",
+        "tests/contact/core/test_contact_without_force_rows.py",
+        "tests/constraint/contact_rows/test_elliptic_slot_finish_behaviour.py",
+        "tests/constraint/contact_rows/test_elliptic_slot_finish_behaviour_2.py",
+        "tests/constraint/contact_rows/test_elliptic_slot_finish_behaviour_3.py",
+        "tests/constraint/contact_rows/test_elliptic_detected_only_rows.py",
+        "tests/constraint/contact_rows/test_frictionless_slot_finish_behaviour.py",
+        "tests/constraint/contact_rows/test_jacobian_storage_equivalence.py",
+        "tests/constraint/contact_rows/test_pyramid_detected_gap_rows.py",
+        "tests/constraint/contact_rows/test_pyramid_slot_rows_behaviour_2.py",
+        "tests/constraint/contact_rows/test_pyramid_slot_rows_behaviour_3.py",
+        "tests/constraint/forces/test_mixed_contact_dim_force.py",
+        "tests/rigid/core/test_detect_only_postconstraint.py",
+        "tests/solver/core/test_mixed_dimension_constraint_force.py"
+      ],
+      "command": null,
+      "watch": "A collection error here means a test still imports a reference case from the removed io test folders."
+    },
+    {
+      "id": "io-reference-cases-moved",
+      "area": "io",
+      "check": "The tests that read the sleep checkpoint, randomisation, control period and launch reference cases find them in tests/support and pass.",
+      "tier": "cpu",
+      "nodes": [
+        "tests/solver/sleep/test_sleep_checkpoint_step.py",
+        "tests/solver/sleep/test_sleep_wake_receipt.py",
+        "tests/solver/sleep/test_sleep_gravity_change.py",
+        "tests/io/randomization/test_randomized_contact_material_reference.py",
+        "tests/sensors/models/test_sensor_clock_randomization.py",
+        "tests/actuation/core/test_view_action_chunks.py",
+        "tests/envs/test_interface_control_outcome.py"
+      ],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "matrix-dense-mass-tests",
+      "area": "solver",
+      "check": "Dense mass-matrix tiles give the same mass products as the sparse mass matrix, with the instruction counts the tally predicts.",
+      "tier": "simulator",
+      "nodes": ["tests/solver/core/test_dense_mass.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "matrix-hessian-tests",
+      "area": "solver",
+      "check": "The Newton Hessian on the matrix engine is a lower triangle within the product bound, says where it applies, and counts its 512 B transpose identity in the SBUF bound.",
+      "tier": "simulator",
+      "nodes": ["tests/solver/newton/test_hessian_matrix_engine.py"],
+      "command": null,
+      "watch": "Several unmarked tests here skip without nki, so run the file where the toolchain is installed."
+    },
+    {
+      "id": "matrix-solve-newton-tests",
+      "area": "solver",
+      "check": "The Newton solve with dense inertia or the matrix-engine Hessian agrees with MuJoCo at kernel tolerance, compiles, rebuilds its prepared tiles in chunked launches, and keeps the default stream when both settings are off.",
+      "tier": "compiled",
+      "nodes": ["tests/solver/newton/test_solve_newton_matrix_engine.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "matrix-fused-step-tests",
+      "area": "runtime",
+      "check": "The fused step with each matrix setting solves within tolerance, keeps its cache keys apart, and drops a setting where it does not apply.",
+      "tier": "simulator",
+      "nodes": ["tests/runtime/fused/test_fused_step_matrix_engine.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "matrix-step-settings-tests",
+      "area": "runtime",
+      "check": "The step settings, dense_inertia and matrix_engine_hessian included, take the documented route and report why a setting was dropped, also for a model with no constraints.",
+      "tier": "simulator",
+      "nodes": ["tests/runtime/test_step_settings.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "matrix-bench-flags",
+      "area": "tools",
+      "check": "The benchmark accepts --dense-inertia and --matrix-engine-hessian and records both in each run's settings and route.",
+      "tier": "cpu",
+      "nodes": ["tests/tools/test_bench.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "matrix-chunked-equals-whole",
+      "area": "solver",
+      "check": "A Newton solve split into launches of two rounds gives bit-equal outputs to the whole solve with either matrix setting on, for pyramidal and elliptic cones.",
+      "tier": "simulator",
+      "nodes": ["tests/solver/newton/test_solve_newton_matrix_engine.py::test_chunked_matches_whole"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "matrix-humanoid-test-model",
+      "area": "solver",
+      "check": "The humanoid test model has pyramidal cones and contact rows at its staged states, so the matrix-engine Hessian applies to it.",
+      "tier": "simulator",
+      "nodes": [
+        "tests/solver/newton/test_hessian_matrix_engine.py::test_reason",
+        "tests/solver/newton/test_solve_newton_matrix_engine.py::test_segment"
+      ],
+      "command": null,
+      "watch": "If the staged humanoid has no contacts, the matrix Hessian tests exercise only joint-limit rows."
+    },
+    {
+      "id": "matrix-boxstack-test-model",
+      "area": "solver",
+      "check": "Boxstack has pyramidal cones, its Hessian at two environments per partition fits SBUF, and a build at eight environments per partition raises CapacityError.",
+      "tier": "simulator",
+      "nodes": [
+        "tests/solver/newton/test_hessian_matrix_engine.py::test_emitted_tally[2-boxstack]",
+        "tests/solver/newton/test_hessian_matrix_engine.py::test_capacity_message"
+      ],
+      "command": null,
+      "watch": "Both tests skip without nki; the two-environment fit was estimated at 199 KB against 213 KB."
+    },
+    {
+      "id": "matrix-hessian-psum-layout",
+      "area": "solver",
+      "check": "The NKI simulator accepts the matrix-engine Hessian's PSUM placement, accumulation across row blocks, transposes of strided slices and broadcasts on fewer than 128 partitions.",
+      "tier": "simulator",
+      "nodes": [
+        "tests/solver/newton/test_hessian_matrix_engine.py::test_matrix_lower_triangle",
+        "tests/solver/newton/test_hessian_matrix_engine.py::test_lanes_match_one_lane",
+        "tests/solver/newton/test_hessian_matrix_engine.py::test_dense_inertia_hessian_unchanged"
+      ],
+      "command": null,
+      "watch": "Boxstack is the model with two row blocks; a placement failure may need a pinned address= on the PSUM tiles."
+    },
+    {
+      "id": "matrix-chip-nki-calls",
+      "area": "solver",
+      "check": "The matrix-engine chip tests launch on the device with the nki call arguments they are written with.",
+      "tier": "chip",
+      "nodes": [
+        "tests/chip/solver/test_hessian_matrix_engine.py",
+        "tests/chip/runtime/test_step_matrix_engine.py"
+      ],
+      "command": null,
+      "watch": "Run the solver file first: its cost model decides whether the step file is worth reading."
+    },
+    {
+      "id": "matrix-chip-correctness",
+      "area": "solver",
+      "check": "On the chip the matrix-engine Hessian has a zero upper triangle and a lower triangle within the product bound, the solve stays within kernel tolerance, and one step's qacc stays within the solve_newton tolerance of the plain step.",
+      "tier": "chip",
+      "nodes": [
+        "tests/chip/solver/test_hessian_matrix_engine.py::test_hessian",
+        "tests/chip/solver/test_hessian_matrix_engine.py::test_validation",
+        "tests/chip/runtime/test_step_matrix_engine.py::test_variant"
+      ],
+      "command": null,
+      "watch": "A failure keeps both settings off by default; speed is then not read."
+    },
+    {
+      "id": "matrix-chip-fp32-precision",
+      "area": "solver",
+      "check": "The matrix engine computes fp32 products within the single-precision dot-product bound: the worst error ratio over 128 matmuls is at most 1.",
+      "tier": "chip",
+      "nodes": ["tests/chip/solver/test_hessian_matrix_engine.py::test_matmul_precision"],
+      "command": null,
+      "watch": "Above 1, matrix_engine_hessian stays off and is not used."
+    },
+    {
+      "id": "matrix-chip-cost-model",
+      "area": "solver",
+      "check": "The measured Vector, matmul and transpose costs put the predicted matrix-engine gain at 1.1x or more on the Newton iterations of humanoid and boxstack.",
+      "tier": "chip",
+      "nodes": [
+        "tests/chip/solver/test_hessian_matrix_engine.py::test_vector_cost",
+        "tests/chip/solver/test_hessian_matrix_engine.py::test_transpose_cost",
+        "tests/chip/solver/test_hessian_matrix_engine.py::test_matmul_cost"
+      ],
+      "command": null,
+      "watch": "The tests record c_fixed_ns, c_elem_ns, matmul_us and transpose_us; the prediction uses section 4.2 of docs/design/matrix-engine-solver.md and is read by hand."
+    },
+    {
+      "id": "matrix-chip-dense-inertia-gain",
+      "area": "solver",
+      "check": "Dense inertia makes a Newton iteration of the fused step on the chip at least 1.1x faster than the plain step.",
+      "tier": "chip",
+      "nodes": ["tests/chip/runtime/test_step_matrix_engine.py::test_iteration_time"],
+      "command": null,
+      "watch": "The per-iteration times are recorded properties, not assertions; below 1.1x dense_inertia stays off by default."
+    },
+    {
+      "id": "matrix-chip-hessian-gain",
+      "area": "solver",
+      "check": "The matrix-engine Hessian makes a Newton iteration at least 1.3x faster than dense inertia on both humanoid and boxstack.",
+      "tier": "chip",
+      "nodes": [
+        "tests/chip/runtime/test_step_matrix_engine.py::test_iteration_time",
+        "tests/chip/runtime/test_step_matrix_engine.py::test_variant"
+      ],
+      "command": null,
+      "watch": "Below 1.3x on both scenes the setting stays off by default and block packing of environments is not started."
+    },
+    {
+      "id": "matrix-chip-compiled-opcodes",
+      "area": "solver",
+      "check": "The compiled fused step issues about the instruction counts the design estimates: Vector about 30,950 and 30,150 and Tensor about 1,455 calls on the humanoid training program.",
+      "tier": "chip",
+      "nodes": ["tests/chip/runtime/test_step_matrix_engine.py::test_compiled_opcodes"],
+      "command": null,
+      "watch": "A large gap means the estimates are off; record both side by side."
+    },
+    {
+      "id": "matrix-fused-step-identity",
+      "area": "runtime",
+      "check": "The fused step counts the 512 B transpose identity in its SBUF bound, packs slots that no longer fit beside it, and refuses a step whose packed slots still do not fit.",
+      "tier": "simulator",
+      "nodes": ["tests/runtime/fused/test_fused_step_identity.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "matrix-chip-largest-group",
+      "area": "runtime",
+      "check": "With the matrix-engine Hessian the fused step compiles at its largest environments-per-partition count and runs two environments per partition on the chip.",
+      "tier": "chip",
+      "nodes": ["tests/chip/runtime/test_step_matrix_engine.py::test_two_per_partition"],
+      "command": null,
+      "watch": "If a compile at the largest count fails to allocate by a few hundred bytes, look at the 512 B transpose identity first."
+    },
+    {
+      "id": "speed-matrix-settings-bench",
+      "area": "speed",
+      "check": "On trainium the fused step with dense inertia, and with the matrix-engine Hessian, steps humanoid and boxstack faster than the plain fused step.",
+      "tier": "manual",
+      "nodes": [],
+      "command": "python -m tools.bench.bench --device trainium --fused --scenes humanoid_training,boxstack --output results/bench-plain.json && python -m tools.bench.bench --device trainium --fused --dense-inertia --scenes humanoid_training,boxstack --output results/bench-dense-inertia.json && python -m tools.bench.bench --device trainium --fused --matrix-engine-hessian --scenes humanoid_training,boxstack --output results/bench-matrix-engine-hessian.json",
+      "watch": "Both bench scenes turn islands off; with islands on both settings are dropped and the route in each record says so."
+    },
+    {
+      "id": "api-scene-build-packed-chip",
+      "area": "api",
+      "check": "On trainium scene.build inside ns.envs_per_partition gives a packed Sim whose state matches an unpacked one, and sim.forward keeps the packing.",
+      "tier": "chip",
+      "nodes": ["tests/chip/api/test_scene_build_packed.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "io-checkpoint-placement-chip",
+      "area": "io",
+      "check": "On a packed trainium Sim, restore, partial restore, set_state, warmup, fork and forward keep the placement and the state.",
+      "tier": "chip",
+      "nodes": ["tests/chip/io/test_checkpoint_placement.py"],
+      "command": null,
+      "watch": "Packed state is copied through the host for these calls: two downloads and two uploads."
+    },
+    {
+      "id": "api-envs-per-partition-simulator",
+      "area": "api",
+      "check": "On the simulator scene.build, restore and warmup work inside ns.envs_per_partition.",
+      "tier": "simulator",
+      "nodes": [
+        "tests/api/test_sim_forward_packed.py::test_scene_build_inside_envs_per_partition_on_simulator",
+        "tests/io/checkpoint/test_checkpoint_placement.py::test_simulator_restore_and_warmup_inside_the_setting"
+      ],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "actuation-law-limits-mujoco-parsing",
+      "area": "actuation",
+      "check": "MuJoCo parses actuatorgroupdisable and an actuator delay with nsample, so the six drive laws give no force through a disabled group and refuse a delayed actuator when attached.",
+      "tier": "cpu",
+      "nodes": [
+        "tests/actuation/wiring/test_law_limits.py::test_law_gives_no_force_through_a_disabled_actuator_group",
+        "tests/actuation/wiring/test_law_limits.py::test_law_refuses_an_actuator_delay_when_attached"
+      ],
+      "command": null,
+      "watch": "A MuJoCo parse error points at the XML in the test, not at the drive laws."
+    },
+    {
+      "id": "io-forward-placed-accounting",
+      "area": "io",
+      "check": "The in-memory device records each read on the recorder it is given, so forward_placed counts both downloads and both uploads.",
+      "tier": "cpu",
+      "nodes": ["tests/io/checkpoint/test_checkpoint_placement.py::test_forward_placed_keeps_the_placement"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "release-device-vocabulary-guard",
+      "area": "release",
+      "check": "No file under neuron_sim, tests or tools uses the old name of the cpu device.",
+      "tier": "cpu",
+      "nodes": ["tests/test_device_vocabulary.py"],
+      "command": null,
+      "watch": "The test names each offending line; map it to the reference device names."
+    },
+    {
+      "id": "api-device-names",
+      "area": "api",
+      "check": "Devices answer to cpu, simulator and trainium and their short aliases, and run records name the cpu device reference.",
+      "tier": "cpu",
+      "nodes": ["tests/api/test_devices.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "api-public-docstrings",
+      "area": "api",
+      "check": "Every public name and method has a numpy-style docstring that documents each parameter.",
+      "tier": "cpu",
+      "nodes": ["tests/api/test_public_docstrings.py"],
+      "command": null,
+      "watch": "It may flag members built at run time that the static mirror cannot see; check those by hand before editing docstrings."
+    },
+    {
+      "id": "solver-reasons-without-xfail",
+      "area": "solver",
+      "check": "The solver reason table, with the four standalone render rows, passes with no expected failure.",
+      "tier": "cpu",
+      "nodes": ["tests/solver/test_solver_reasons.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "rigid-model-overrides-public",
+      "area": "rigid",
+      "check": "ns.rigid.model_overrides works as a public function together with Options(body_override=True).",
+      "tier": "cpu",
+      "nodes": ["tests/rigid/test_solver_model_overrides.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "api-entity-lookup",
+      "area": "api",
+      "check": "Sim.entity returns an Entity or a DeformableEntity by name.",
+      "tier": "cpu",
+      "nodes": ["tests/api/test_entity.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "render-pathtrace-handedness-reference",
+      "area": "render",
+      "check": "On the cpu device a normal map on a mirrored-UV face bends the other way, width-3 tangents read as right-handed, and surfaces without normal maps are unchanged.",
+      "tier": "cpu",
+      "nodes": [
+        "tests/render/pathtrace/test_pathtrace_surface.py::test_mirrored_texture_coordinates_tilt_the_mapped_normal_the_other_way",
+        "tests/render/pathtrace/test_pathtrace_surface.py::test_width_three_tangent_reads_as_right_handed",
+        "tests/render/pathtrace/test_pathtrace_surface.py::test_handedness_does_not_change_surfaces_without_normal_maps",
+        "tests/render/pathtrace/test_pathtrace_scene.py::test_face_tangent_handedness_from_texture_coordinates",
+        "tests/render/pathtrace/test_pathtrace_wavefront.py::test_merge_takes_four_column_tangents"
+      ],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "render-crate-mesh-winding",
+      "area": "render",
+      "check": "MuJoCo keeps the winding of the inline crate mesh, so its top face reads right-handed and its bottom face mirrored.",
+      "tier": "cpu",
+      "nodes": [
+        "tests/render/pathtrace/test_pathtrace_intersect.py::test_mesh_hits_carry_the_face_handedness",
+        "tests/render/pathtrace/test_pathtrace_intersect.py::test_face_tangent_table_without_handedness_reads_as_right_handed"
+      ],
+      "command": null,
+      "watch": "If MuJoCo reorders the face vertices, the expected signs in the test flip, not the engine."
+    },
+    {
+      "id": "constraint-assemble-capacity-humanoid",
+      "area": "constraint",
+      "check": "constraint_assemble places its slots beside the 512 B transpose identity on the humanoid, and a build that does not fit raises a CapacityError naming the families, rows, contact slots and max_contact_points.",
+      "tier": "simulator",
+      "nodes": [
+        "tests/constraint/core/test_constraint_assemble.py::test_slot_capacity_error_names_the_rows",
+        "tests/constraint/core/test_constraint_assemble.py::test_build_places_slots_with_the_shared_allocation"
+      ],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "render-pathtrace-handedness-kernels",
+      "area": "render",
+      "check": "The intersect, merge and surface kernels carry the face handedness column and match the cpu device on mirrored faces.",
+      "tier": "simulator",
+      "nodes": [
+        "tests/render/pathtrace/test_pathtrace_surface.py::test_kernel_normal_map_handedness_matches_reference",
+        "tests/render/pathtrace/test_pathtrace_intersect.py::test_kernel_mirrored_face_handedness",
+        "tests/render/pathtrace/test_pathtrace_wavefront.py::test_kernel_intersect_carries_the_face_handedness",
+        "tests/render/pathtrace/test_pathtrace_wavefront.py::test_face_table_holds_the_handedness"
+      ],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "render-pathtrace-resident-four-columns",
+      "area": "render",
+      "check": "The resident path tracer loop with four-column hit tangents gives the same images as the stage kernels.",
+      "tier": "simulator",
+      "nodes": ["tests/render/pathtrace/test_pathtrace_resident.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "tools-chip-run-scripts",
+      "area": "tools",
+      "check": "The measurement scripts in tools/chip_runs accept the cpu-device and simulator run records under the current device names.",
+      "tier": "manual",
+      "nodes": [],
+      "command": "python -m tools.chip_runs.rigid.benchmark_euler_no_contact --output results/euler-no-contact.json && python -m tools.chip_runs.solver.benchmark_humanoid_newton > results/humanoid-newton.json && python -m tools.chip_runs.solver.benchmark_boxstack_cg > results/boxstack-cg.json",
+      "watch": "A refused record usually means a script still compares the execution label with an old device code."
+    },
+    {
+      "id": "constraint-assemble-chip-capacity",
+      "area": "constraint",
+      "check": "constraint_assemble runs on the chip at sizes near SBUF capacity with the transpose identity counted.",
+      "tier": "chip",
+      "nodes": ["tests/chip/constraint/test_constraint_assemble.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "render-white-furnace",
+      "area": "render",
+      "check": "The default dielectric surface in a closed white room returns at most 1.05 per pixel at 64 spp, with inside and rim means at most 1.01 and above 0.9.",
+      "tier": "cpu",
+      "nodes": ["tests/render/pathtrace/test_pathtrace.py::test_white_furnace_default_dielectric"],
+      "command": null,
+      "watch": "If it fails by noise, raise the sample count before loosening the bound."
+    },
+    {
+      "id": "render-bsdf-default-albedo",
+      "area": "render",
+      "check": "The default dielectric's mean sample weight stays at most 1 plus four standard errors and above 0.85 at every tested angle, and its diffuse lobe gets exactly what the specular layer passes.",
+      "tier": "cpu",
+      "nodes": [
+        "tests/render/pathtrace/test_pathtrace_bsdf.py::test_default_dielectric_albedo_at_most_one",
+        "tests/render/pathtrace/test_pathtrace_bsdf.py::test_diffuse_under_the_layer_gets_what_the_layer_passes"
+      ],
+      "command": null,
+      "watch": "If it fails by noise, raise the sample count before loosening the bound."
+    },
+    {
+      "id": "render-query-srgb-bytes",
+      "area": "render",
+      "check": "The pathtrace query returns the documented shapes, and an emitter of strength 1 with rgba (1, .5, .25) shows as sRGB bytes (255, 128, 64) within one.",
+      "tier": "cpu",
+      "nodes": ["tests/render/wiring/test_pathtrace.py::test_query_shapes_and_values"],
+      "command": null,
+      "watch": "The pixel expectations were written by hand; check the expected bytes before the engine."
+    },
+    {
+      "id": "render-srgb-codes",
+      "area": "render",
+      "check": "sRGB encoding maps 0.18 to 118, 0.001 to 3 and the linear boundary to 10, and decoding then encoding returns every byte 0 to 255.",
+      "tier": "cpu",
+      "nodes": [
+        "tests/render/pathtrace/test_pathtrace_film.py::test_encode_srgb_known_values",
+        "tests/render/pathtrace/test_pathtrace_scene.py::test_decode_srgb"
+      ],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "render-random123-known-answers",
+      "area": "render",
+      "check": "Philox4x32-10 in the path tracer gives the published Random123 known answers.",
+      "tier": "cpu",
+      "nodes": [
+        "tests/render/pathtrace/test_pathtrace_random.py::test_known_answers",
+        "tests/render/pathtrace/test_pathtrace_random.py::test_known_answers_as_arrays"
+      ],
+      "command": null,
+      "watch": "Compare a failing vector with the philox4x32 10 lines of the Random123 kat_vectors file before touching the generator."
+    },
+    {
+      "id": "render-random123-kernel-known-answers",
+      "area": "render",
+      "check": "The Philox kernel gives the same known answers and the same uniforms as the cpu device.",
+      "tier": "simulator",
+      "nodes": [
+        "tests/render/pathtrace/test_pathtrace_random.py::test_kernel_known_answers",
+        "tests/render/pathtrace/test_pathtrace_random.py::test_kernel_equals_reference"
+      ],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "render-mesh-bounds-chunks",
+      "area": "render",
+      "check": "The mesh-bounds kernel splits any number of instance tiles into chunks and gives the cpu device's candidates, also for more tiles than one kernel holds.",
+      "tier": "simulator",
+      "nodes": [
+        "tests/render/pathtrace/test_pathtrace_mesh_bounds.py::test_kernel_tile_chunks_match_reference",
+        "tests/render/pathtrace/test_pathtrace_mesh_bounds.py::test_kernel_handles_more_tiles_than_one_kernel_holds"
+      ],
+      "command": null,
+      "watch": "512 tiles per kernel is an estimate; the first trainium compile of a mesh scene shows whether one chunk fits SBUF."
+    },
+    {
+      "id": "render-pathtrace-mujoco-features",
+      "area": "render",
+      "check": "MuJoCo reads point lights, material metallic and roughness, and inline mesh faces and texture coordinates the way the path tracer expects.",
+      "tier": "cpu",
+      "nodes": [
+        "tests/render/pathtrace/test_pathtrace_scene.py::test_material_from_model",
+        "tests/render/pathtrace/test_pathtrace_scene.py::test_lights_and_emitters",
+        "tests/render/pathtrace/test_pathtrace_scene.py::test_face_tangents",
+        "tests/render/pathtrace/test_pathtrace_intersect.py::test_mesh_tangents_follow_the_face_tangent_table"
+      ],
+      "command": null,
+      "watch": "A MuJoCo parse error here points at the installed MuJoCo version, not at the path tracer."
+    },
+    {
+      "id": "render-pathtrace-batch-shape-equality",
+      "area": "render",
+      "check": "Path tracer images on the cpu device are bit-identical whatever the batch size or environment subset.",
+      "tier": "cpu",
+      "nodes": [
+        "tests/render/pathtrace/test_pathtrace.py::test_environment_subset_matches_full_render",
+        "tests/render/pathtrace/test_pathtrace.py::test_batch_size_does_not_change_environment_zero",
+        "tests/render/wiring/test_pathtrace.py::test_query_environment_subset"
+      ],
+      "command": null,
+      "watch": "NumPy may round tail elements differently; if these differ by one ULP, loosen the tests to a tight tolerance and leave the driver alone."
+    },
+    {
+      "id": "render-pathtrace-kernel-sizes",
+      "area": "render",
+      "check": "The path tracer kernels pick an environment group that fits SBUF, and both demo scenes fit the surface and cutout kernels at one environment per partition.",
+      "tier": "simulator",
+      "nodes": [
+        "tests/render/pathtrace/test_pathtrace_device.py::test_fit_halves_until_every_builder_fits",
+        "tests/render/pathtrace/test_pathtrace_surface.py::test_kernel_fits_the_demo_scenes"
+      ],
+      "command": null,
+      "watch": "Sizes come from estimates; real SBUF use shows only when the kernels compile on trainium."
+    },
+    {
+      "id": "render-pathtrace-trainium-kernels",
+      "area": "render",
+      "check": "The path tracer's standalone kernels, camera rays and texture sampling included, compile and run on trainium for both demo scenes, with four-column tangents in the intersect and surface kernels.",
+      "tier": "chip",
+      "nodes": [
+        "tests/examples/test_examples.py::test_example_runs[render/pathtrace_materials.py-trainium]",
+        "tests/examples/test_examples.py::test_example_runs[render/pathtrace_room.py-trainium]"
+      ],
+      "command": null,
+      "watch": "camera_lens and texture_sample reach the device through Kernel.simulate and the runtime executor; look there first if only they fail."
+    },
+    {
+      "id": "render-pathtrace-suite",
+      "area": "render",
+      "check": "Every path tracer unit gives its documented results on the cpu device and in the NKI simulator.",
+      "tier": "simulator",
+      "nodes": [
+        "tests/render/pathtrace/test_options.py",
+        "tests/render/pathtrace/test_pathtrace.py",
+        "tests/render/pathtrace/test_pathtrace_bsdf.py",
+        "tests/render/pathtrace/test_pathtrace_denoise.py",
+        "tests/render/pathtrace/test_pathtrace_device.py",
+        "tests/render/pathtrace/test_pathtrace_environment.py",
+        "tests/render/pathtrace/test_pathtrace_film.py",
+        "tests/render/pathtrace/test_pathtrace_frames.py",
+        "tests/render/pathtrace/test_pathtrace_integrate.py",
+        "tests/render/pathtrace/test_pathtrace_intersect.py",
+        "tests/render/pathtrace/test_pathtrace_light_sample.py",
+        "tests/render/pathtrace/test_pathtrace_math.py",
+        "tests/render/pathtrace/test_pathtrace_mesh_bounds.py",
+        "tests/render/pathtrace/test_pathtrace_primitive_hit.py",
+        "tests/render/pathtrace/test_pathtrace_random.py",
+        "tests/render/pathtrace/test_pathtrace_resident.py",
+        "tests/render/pathtrace/test_pathtrace_scene.py",
+        "tests/render/pathtrace/test_pathtrace_surface.py",
+        "tests/render/pathtrace/test_pathtrace_triangle_hit.py",
+        "tests/render/pathtrace/test_pathtrace_wavefront.py",
+        "tests/render/wiring/test_pathtrace.py"
+      ],
+      "command": null,
+      "watch": "The unmarked cases run in the cpu tier too; the simulator cases need the toolchain."
+    },
+    {
+      "id": "render-pathtrace-demo-by-eye",
+      "area": "examples",
+      "check": "Both path tracer demo scenes render with a sensible layout and sun, sky and lamp strengths: nothing black, blown out or out of frame.",
+      "tier": "manual",
+      "nodes": [],
+      "command": "python examples/render/pathtrace_materials.py --device cpu --spp 16 --denoise --out results/pathtrace-materials && python examples/render/pathtrace_room.py --device cpu --spp 16 --out results/pathtrace-room",
+      "watch": "Look at the PNG files; the light strengths and layout were set by hand."
+    },
+    {
+      "id": "render-pathtrace-trainium-resident",
+      "area": "render",
+      "check": "With the resident path state on trainium (in-place writes into device tensors, output tensors reused across swaps) the demo renders and looks like the cpu-device image.",
+      "tier": "manual",
+      "nodes": [],
+      "command": "python examples/render/pathtrace_materials.py --device trainium --resident --spp 16 --denoise --out results/pathtrace-materials-trainium && python examples/render/pathtrace_materials.py --device cpu --spp 16 --denoise --out results/pathtrace-materials-cpu",
+      "watch": "Compare the PNG files of the two folders side by side."
+    },
+    {
+      "id": "speed-pathtrace-timing",
+      "area": "speed",
+      "check": "Path tracer frame times on trainium, with and without the resident loop, stay usable at the 256-tile limit of the fused intersection.",
+      "tier": "manual",
+      "nodes": [],
+      "command": "python -m tools.release_run.pathtrace_timing --device trainium --resident both --spp 1,4,16 --nenv 1,8 --scene examples/assets/pathtrace_room.xml --scene examples/assets/pathtrace_materials.xml --images results/pathtrace-images --output results/pathtrace-trainium.json",
+      "watch": "The fused intersection issues about 60 instructions per instance tile; if mesh scenes are slow, lower the 256-tile limit."
+    },
+    {
+      "id": "terrain-tests",
+      "area": "terrain",
+      "check": "Terrain heights, grids and height fields build as documented on the cpu device.",
+      "tier": "cpu",
+      "nodes": [
+        "tests/terrain/test_terrain_grid.py",
+        "tests/terrain/test_terrain_heights.py",
+        "tests/terrain/test_terrain_hfield.py"
+      ],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "robotics-tests",
+      "area": "robotics",
+      "check": "Batched inverse kinematics and the quadrotor model give the documented results, the rotor speed shape check included.",
+      "tier": "simulator",
+      "nodes": [
+        "tests/robotics/test_batched_ik.py",
+        "tests/robotics/test_quadrotor.py"
+      ],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "sensors-tactile-tests",
+      "area": "sensors",
+      "check": "Taxel readings of convex and non-convex pads add up to the contact forces on the pad.",
+      "tier": "cpu",
+      "nodes": [
+        "tests/sensors/tactile/test_tactile_taxels.py",
+        "tests/sensors/tactile/test_tactile_taxels_nonconvex.py"
+      ],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "sensors-tactile-wiring",
+      "area": "sensors",
+      "check": "The tactile query keeps the pad's deepest contacts up to capacity, ignores other contacts in the scene and refuses a bad capacity.",
+      "tier": "cpu",
+      "nodes": ["tests/sensors/wiring/test_tactile_taxels.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "api-robotics-tests",
+      "area": "api",
+      "check": "Entity inverse kinematics, Scene.add_drone, Scene.add_terrain and the tactile query work through the public interface.",
+      "tier": "simulator",
+      "nodes": [
+        "tests/api/robotics/test_entity_ik.py",
+        "tests/api/robotics/test_scene_drone.py",
+        "tests/api/robotics/test_scene_terrain.py",
+        "tests/api/robotics/test_tactile_query.py"
+      ],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "robotics-ik-trainium",
+      "area": "robotics",
+      "check": "Inverse kinematics on trainium matches the cpu device, restores the state exactly, recomputes derived fields by a forward pass, and refuses several environments per partition with DeviceError.",
+      "tier": "chip",
+      "nodes": ["tests/chip/robotics/test_batched_ik.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "terrain-hfield-chip",
+      "area": "terrain",
+      "check": "Spheres on a terrain height field rest at the cpu-device heights on trainium.",
+      "tier": "chip",
+      "nodes": ["tests/chip/terrain/test_terrain_hfield.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "sensors-tactile-chip",
+      "area": "sensors",
+      "check": "Taxel readings on trainium match the cpu device for a block resting on the pad, for all environments and for an environment subset.",
+      "tier": "chip",
+      "nodes": ["tests/chip/sensors/test_tactile_taxels.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "sensors-tactile-capacity-trainium",
+      "area": "sensors",
+      "check": "On trainium the tactile query with a capacity reads contact_dist through the generic field read and gives the uncapped reading when the capacity equals the pad's contact count.",
+      "tier": "manual",
+      "nodes": [],
+      "command": "python -c \"import numpy as np, neuron_sim as ns; from tests.api.robotics.test_tactile_query import SHAPE, pad_scene; sim, _ = pad_scene(nenv=128, device='trainium', dtype=np.float32); grid = ns.sensors.taxel_grid(sim, geom='pad', shape=SHAPE); full = sim.query('tactile_taxels', grid=grid); capped = sim.query('tactile_taxels', grid=grid, capacity=int(full.count.max())); print('capacity ok', bool((capped.count == full.count).all()))\"",
+      "watch": "It prints capacity ok True when the capped and uncapped counts agree."
+    },
+    {
+      "id": "examples-robotics-scripts",
+      "area": "examples",
+      "check": "The drone, inverse kinematics, terrain and tactile examples run on the cpu device and write a sound summary.",
+      "tier": "cpu",
+      "nodes": [
+        "tests/examples/test_examples.py::test_example_runs[robotics/drone_hover.py-cpu]",
+        "tests/examples/test_examples.py::test_example_runs[robotics/inverse_kinematics_arm.py-cpu]",
+        "tests/examples/test_examples.py::test_example_runs[terrain/terrain_grid.py-cpu]",
+        "tests/examples/test_examples.py::test_example_runs[sensors/tactile_pad.py-cpu]"
+      ],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "tools-import-checker-tests",
+      "area": "tools",
+      "check": "The static import checker reports broken imports, names, attributes, fixtures, patch targets and import-order cases in its small trees.",
+      "tier": "cpu",
+      "nodes": ["tests/tools/test_check_imports_static.py"],
+      "command": null,
+      "watch": null
+    },
+    {
+      "id": "tools-import-checker-repository",
+      "area": "tools",
+      "check": "The repository has no import findings and every test file collects, checked from inside pytest.",
+      "tier": "cpu",
+      "nodes": ["tests/tools/test_check_imports_static.py::test_repository_has_no_findings"],
+      "command": "NEURON_SIM_CHECK_IMPORTS=1 python -m pytest tests/tools/test_check_imports_static.py::test_repository_has_no_findings",
+      "watch": "Without NEURON_SIM_CHECK_IMPORTS=1 the test is skipped, so a plain cpu run reports it as skipped."
+    },
+    {
+      "id": "tests-collect-every-file",
+      "area": "release",
+      "check": "pytest collects every test file with no import error.",
+      "tier": "manual",
+      "nodes": [],
+      "command": "python -m pytest --collect-only -q tests",
+      "watch": "A collection error usually means an import loop between test modules or a missing helper; shared helpers belong in tests/support."
+    }
+  ]
+}

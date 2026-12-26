@@ -1,0 +1,57 @@
+"""Force-stage member ``actuator_winding_heat``: coupled windings of each drive with resistance rise and derating.
+
+Constant ``windings`` (drives, width) names the actuator of each winding (distinct indices), as for
+``drive_mutual_inductance``. The law actuator force of a winding's actuator is its terminal voltage. The
+winding resistance rises with temperature (``reference_temperature``, ``temperature_coeff``), the current
+limit falls from ``onset`` to zero at ``cutoff``, the coupled currents advance by backward Euler
+(``inductance`` broadcasts to (drives, width, width)) and the copper heat warms the windings (``capacity``,
+``conductance`` to ``ambient``, symmetric winding ``coupling``). The force of a winding's actuator becomes
+``torque_constant * current``; actuators outside ``windings`` keep their force. State
+``actuator_winding_heat_current`` and ``_temperature`` (drives, width; fed back on the next step; give the
+starting temperature with ``Options(initial=...)``), ``_resistance``, ``_current_limit``, ``_copper_loss``
+and ``_bad``.
+"""
+
+import numpy as np
+
+from neuron_sim import ops
+from neuron_sim.actuation.wiring.motor_current import timestep
+
+STAGE = 'force'
+READS = ('qvel',)
+CONSTANTS = ('windings', 'resistance', 'inductance', 'emf_constant', 'torque_constant', 'current_limit',
+             'reference_temperature', 'temperature_coeff', 'capacity', 'ambient', 'conductance', 'coupling',
+             'onset', 'cutoff')
+OPTIONAL = ('enabled',)
+
+
+def state(constants):
+    shape = np.shape(constants['windings'])
+    return (('current', shape, 'real'), ('temperature', shape, 'real'), ('resistance', shape, 'real'),
+            ('current_limit', shape, 'real'), ('copper_loss', shape, 'real'), ('bad', (1,), 'bool'))
+
+
+def check(model, constants):
+    from neuron_sim.errors import OptionsError
+
+    windings = np.asarray(constants['windings'])
+    if (windings.ndim != 2 or not windings.size or windings.dtype.kind not in 'iu'
+            or np.unique(windings).size != windings.size or np.any((windings < 0) | (windings >= model.nu))):
+        raise OptionsError('actuation Options.inserts: actuator_winding_heat needs windings as a (drives, width) '
+                           'array of '
+                           'distinct actuator indices')
+
+
+def apply(m, d, ctrl, force, state, *, windings, resistance, inductance, emf_constant, torque_constant,
+          current_limit, **thermal):
+    candidate = force['actuator_force']
+    windings = np.asarray(windings)
+    result = ops.reference('actuator_winding_heat')(
+        d.actuator_moment[:, windings], d.qvel, state['current'], state['temperature'], candidate[:, windings],
+        resistance, inductance, timestep(m, candidate.dtype), emf_constant, torque_constant, current_limit,
+        **thermal)
+    after = candidate.copy()
+    after[:, windings] = result.actuator_force
+    return ({'actuator_force': after},
+            {'current': result.current, 'temperature': result.temperature, 'resistance': result.resistance,
+             'current_limit': result.current_limit, 'copper_loss': result.copper_loss, 'bad': result.bad_env})

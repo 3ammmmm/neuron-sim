@@ -1,0 +1,343 @@
+# Known limits
+
+This page lists what the engine does not do today, by area. Each item says what to use instead where there
+is a way. The topic and guide pages give more detail.
+
+## Devices and platforms
+
+- Trainium is the only accelerator. There is no GPU device.
+- The simulator and trainium run float32 only. float64 runs on the reference device (`device="cpu"`) only.
+- The simulator and trainium need Python 3.12, 3.13 or 3.14, the versions the Neuron toolchain is built for.
+  The NKI simulator does not run natively on macOS or Windows (see [Install](install.md)).
+- Many terms and step variants run on the host and are refused on trainium when they are attached. The
+  message names them. [Devices](devices.md) lists them by topic.
+- On trainium, calling one operator outside a step (`ns.ops.run(name, ..., device="trainium")`) uses a
+  launch path of its own, apart from the step program. Terms, queries and tools on trainium use it too. The
+  operator statuses describe the kernels, not that path.
+
+## Models
+
+- Models are MJCF or URDF files (or a `mujoco.MjModel` or `mujoco.MjSpec`), compiled by MuJoCo 4.1.x.
+- These MuJoCo features raise `ns.errors.UnsupportedModelError` when the Sim is made. The message says what to
+  use instead.
+  - The `implicit` and `discrete` integrators. Use `Euler`, `implicitfast` or `RK4`, in the model or with
+    `ns.rigid.Options(integrator=...)`, which replaces the integrator before the check (also with contact
+    `Options(nonconvex=...)`).
+  - The PGS solver in the model's `<option>`. Use Newton or CG there; PGS is available as
+    `ns.solver.Options(method="pgs")`.
+  - `noslip_iterations` in the model's `<option>`. Set it to 0; NoSlip is available as
+    `ns.solver.Options(noslip_iterations=n)`.
+  - Every `<flag>` enable setting except `energy` and `invdiscrete` (`invdiscrete` only with the Euler and
+    `implicitfast` integrators).
+  - MuJoCo `flex` bodies. Use `scene.add_deformable` (see [Deformable bodies](guide/deformables.md)).
+  - Plastic joints and engine plugins.
+  - The ellipsoid fluid model (`fluidshape="ellipsoid"`).
+  - Fluid forces (`density` or `viscosity` above 0 in `<option>`) with the `implicitfast` integrator, unless
+    both the spring and damper passive forces are disabled. Use `Euler` or `RK4`, or set both to 0.
+  - Actuators with user, DC-motor or PID dynamics, gain or bias, SO(3) gain or bias, or an SO(3)
+    transmission; actuator armature (move it onto the joint).
+  - A spatial tendon that wraps two or more geoms in a row between two sites (or the idlers after a spool),
+    unless every geom in that run is a cylinder.
+  - Damped slack cables (a spatial tendon with springlength "0 L", L > 0, and damping) and plastic tendons
+    with the `implicitfast` integrator, unless the damper passive force is disabled. Use `Euler` or `RK4`.
+    The integrator checked is the one the Sim runs with, after `ns.rigid.Options(integrator=...)`. An
+    engine `Model` given to the Sim, or rigid Options attached later, is checked when the Options are
+    attached and raises `NotImplementedError`.
+- These actuators raise `NotImplementedError` when the step is built: body and slider-crank transmissions
+  (joint, joint-in-parent, tendon and site transmissions are supported), an actuator delay, and actuators
+  with more than one control, output or activation value. With the `implicitfast` integrator an actuator
+  delay is refused earlier, when the Sim is made.
+- These passive-force features raise `NotImplementedError` when the step is built (the first step or
+  forward), not when the Sim is made: polynomial stiffness or damping (`stiffnesspoly` or `dampingpoly` on
+  a joint, tendon or actuator), actuator damping (`actuator_damping`), and geom or pair adhesion. With the
+  `implicitfast` integrator, joint or tendon polynomial damping is refused earlier, when the Sim is made
+  (unless the damper passive force is disabled).
+- A compiled model whose tendon spring range has lower > upper raises `ns.errors.InvalidArgumentError` when
+  the Sim is made, as MuJoCo's compiler does.
+- A height field with a NaN or Inf height raises `ValueError` when the Sim is made; the message names the
+  asset, the row and the column.
+- Kernels are generated for one model. Sizes, kinematic tree levels and collision pair tables are fixed when
+  the Sim is made.
+
+## Contact
+
+- The contact slots are fixed when the Sim is made: each geom pair has a fixed number of candidate contacts,
+  and a `max_contact_points` numeric in the model caps the total. When an environment has more contacts than
+  the slots hold, the deepest are kept, the others are dropped, and the `CONTACT_OVERFLOW` flag of that
+  environment is set (`sim.flags()["decoded"]`).
+- Some geom pairs have no contact routine: a cylinder or an ellipsoid against a box, a mesh or a height
+  field; two height fields; and any SDF geom. A model that would collide such a pair raises
+  `UnsupportedPairError` (an `ns.errors.UnsupportedModelError`, also a `NotImplementedError`, from
+  `neuron_sim.runtime.layout_contact`) when the Sim is made. Exclude the pair with `contype`/`conaffinity`
+  bitmasks or a body exclude. `ns.contact.pair_devices()` lists every pair of shapes with the devices its
+  contact routine is verified on.
+- A nonzero margin plus gap between a height field and a box or mesh is refused.
+- Two ellipsoids, or an ellipsoid and a cylinder, need a zero margin and gap on every device
+  (`NotImplementedError` otherwise).
+- Height fields on the simulator and trainium: each pair works in a moving window of the field, and the
+  window must fit in on-chip memory. A window that does not fit raises a `CapacityError` (a `ValueError`) that
+  names the pair and the window; use a coarser field, a smaller solid or the reference device. A sphere window
+  above 50 slots raises `CapacityError` too.
+- Height-field contact: spheres, capsules, boxes and meshes collide with a height field on every device,
+  within the window limits above; `ns.terrain.contact_shapes()` gives the devices on which each routine is
+  verified. Ellipsoids and cylinders never collide with a height field (see above).
+- Non-convex meshes are split into convex pieces only when `ns.contact.Options(nonconvex=True)` builds the
+  model: from an MJCF or URDF path, MJCF text or a `mujoco.MjSpec`, or through `ns.Scene`. It needs SciPy
+  (the `mesh` extra). A model may need at most 4096 cross-piece seam comparisons; more raise `ValueError`
+  when the model is built (next to a 24-joint hand, about 7 pieces is already too many). A mesh that cannot
+  be decomposed within the budgets also raises `ValueError` at build, naming the mesh.
+- The queries `contact_without_force_rows`, `contact_adhesion_body_force`, `double_contact_body_wrench` and
+  `resident_contact_origin` have no NumPy reference: they run on the simulator and trainium only.
+
+## Constraints and solver
+
+- Equality constraints of type connect, weld, joint and tendon are supported; other types raise
+  `NotImplementedError`.
+- The CG solver of the model runs only with islands disabled (`<flag island="disable"/>`) when the model has
+  constraints. NoSlip and the cone groups also need islands disabled.
+- With the RK4 integrator, a setting that replaces the solve (`ns.solver.Options(method="pgs")`, NoSlip,
+  cone groups) raises when the step is planned.
+- Every PGS, TGS and NoSlip variant of `ns.solver.Options`, and every `Sleep` choice beyond the default, runs
+  on the host and is refused on trainium. The TGS `load_steps` setting is the opposite: it runs on trainium
+  only.
+- PGS and TGS fill `efc_force` with impulse / dt. TGS fills only the contact rows (normal and sliding) and
+  the slide-limit rows; its spin and rolling rows stay zero. A `pgs_solve=...` hook leaves every row at zero
+  and is refused next to touch, contact, force and torque sensors.
+- The `pgs_solve` and TGS kernels invert a body inertia from its determinant. A record inertia that is not
+  positive definite gets a zero inverse there, where the "cpu" solve inverts its positive principal moments.
+- The query `mixed_contact_dim_force` has no NumPy reference: it runs on the simulator and trainium, and a
+  `"cpu"` Sim raises `NotImplementedError`.
+- Maximal-coordinate joints: joint kinds with parameters and sweeps other than the plain ordered sweep run on
+  the reference device only. The loop methods `"moving"` and `"wake"` of `ns.constraint.Options` are refused
+  on trainium.
+
+## Actuation and robotics
+
+- The PD gains of `scene.add_robot(kp=..., kv=...)` are fixed when the scene is built and are the same in
+  every environment.
+- The keyframes of a robot file are kept on its entity, not in the model: read one with
+  `robot.keyframe(name)` and set it with `robot.set_qpos`. When added entities change the size of the state,
+  the model keyframes of the scene source are dropped, with a warning. `keyframe=` of `sim.reset` and of
+  `ns.GymBatch.reset` is an index into the model's keyframes, so it does not reach a robot file's keyframes:
+  pass `qpos=` built from `robot.keyframe(name)` instead.
+- The drive laws, the inserts and every PD law except `implicit_pd_ball` of `ns.actuation.Options` are
+  refused on trainium (`chambers` and `implicit_pd_ball` run on every device). The tools
+  `general_actuator_restart` and `implicit_pd_restart` refuse trainium too.
+- An explicit actuator channel delays by at most 64 steps; an MLP drive has 1 to 32 hidden units.
+- Inverse kinematics moves hinge and slide joints only; a ball or free dof raises `ns.errors.ControlError`.
+- Inverse kinematics on trainium needs one environment per partition (`ns.envs_per_partition` 1). The state
+  comes back exactly, and the derived fields (body poses, contacts, sensor values, forces) are recomputed by
+  a forward pass. IK with `device="trainium"` needs a Sim on trainium, and IK with `device="simulator"` needs
+  a float32 Sim.
+- `ns.GymBatch` on trainium reads its `fields` back to the host on every step and reset, for the callbacks.
+  A reset or autoreset also runs the reset rows forward (`sim.forward(env_ids=...)`): their state is read,
+  placed on the device as a batch of their own, run forward, read back and written into their rows.
+
+## Sensors
+
+- A sensor schedule (`ns.sensors.Options(delay=...)` or `interval=`) needs enabled sensors. Delays are
+  rounded up to whole steps and must stay below 2048 steps.
+- A sensor schedule and batch views (`views=True`) cannot be attached together.
+- The operators on the raw readings (noise, drift, calibration, ... fields of `ns.sensors.Options`) are
+  refused on trainium; `writeback` is refused on the reference device.
+- Tactile readings (`sim.query("tactile_taxels", ...)`) use the contacts of the last step or
+  `sim.forward()`. Call `sim.forward()` after changing the state by hand.
+
+## Deformable bodies
+
+- Cables have no NumPy step: the cable topic runs on the simulator and trainium only, and
+  `add_deformable("cable", ..., attach=...)` needs one of those two devices too. Only the cable-rigid link
+  used directly, `ns.coupling.Options(ns.coupling.Link("cable", "rigid", ...))`, also runs on the reference
+  device, in float32.
+- A cable that is not tied to rigid bodies binds its next frame on the host after every step. Step it with
+  `scene.step(n)` or `entity.advance(n)`; `sim.step` alone does not do that work.
+- Only one deformable kind of a scene may couple or attach to rigid bodies: a Sim steps one coupling link.
+- An MPM body cannot be pinned, attached (`attach=`) or coupled (`couple=`) to rigid bodies. It meets only
+  the walls of its grid domain and the scene's ground planes. Only `MpmElastic` runs on trainium;
+  `MpmLiquid`, `MpmPlastic` and `MpmSand` run on the reference device and the simulator. `MpmPlastic` has no
+  volumetric stiffness.
+- SPH: mesh, height-field and SDF geoms are not boundaries; they are skipped with a warning. Coupled
+  (`couple=`) and uncoupled SPH bodies cannot share a scene. `couple=` needs the Euler integrator, no
+  constraints between rigid bodies, bodies that hang directly from the world with aligned inertia axes, and
+  no mocap body, so a coupled scene has no camera.
+- On the simulator and trainium an MPM (`MpmElastic`) scene that fits one SBUF partition of 212,984 bytes
+  keeps one environment per partition: a few hundred particles on a small grid (at most 434 on the smallest
+  grid; 125 particles on grids of up to about 1,350 nodes). `scene.build` spreads a larger scene over the 128
+  partitions of a NeuronCore, one environment per launch: at most 25,600 particles on the smallest grid, 125
+  to 1,000 particles on grids of up to 59 x 59 x 59 nodes, and fewer nodes for more particles (10,000
+  particles on up to 32 x 32 x 32), because the particle-grid exchange is limited to 1,000,000 instructions
+  per step. When the spread step does not fit, `scene.build` cuts the grid into bricks planned from the
+  particles if a plan fits, and the step keeps each particle in the bucket of its brick: 8,000 particles then
+  fit on 43 x 43 x 43 nodes, and compact bodies reach about 27,000 particles (on 20 x 20 x 20 nodes). The
+  buckets have spare slots, which also take HBM, and the bytes counted for this path are an upper bound. A
+  scene too large for that keeps its particles in HBM and streams them through the grid a block at a time:
+  grids of up to 59 x 59 x 59 nodes, and particles bounded by the HBM of a core (about 1.2 kB per particle and
+  environment, est.: up to about ten million in one environment on a small grid) and by 100,000,000 exchange
+  instructions per step (about one million particles on 32 x 32 x 32 nodes, 162,688 on 59 x 59 x 59).
+  `examples/mpm/jelly_on_ground.py --huge` streams 97,336 particles, at most 96 environments. The bricked and
+  streamed paths have not yet run on the simulator or a chip, and like the spread path they take the default
+  step only. On the bricked path a particle that moves more than about one cell in a step, or finds its new
+  bucket full, keeps its slot; if its stencil has left the window it is flagged in `abnormal` and loses part of
+  its exchange for that step, until `sim.solver("mpm").rebucket()` (or a write of the positions) moves it on
+  the host.
+- The elastic FEM step keeps one environment in one partition up to about 380 tetrahedra on the simulator and
+  550 on trainium; a larger mesh takes the wide path, one environment over the 128 partitions of a launch (one
+  launch per environment), up to 73,216 tetrahedra, with gravity and material damping but without FEM terms or
+  step options, and with `attach=` on the simulator only (refused on trainium). A still larger elastic mesh
+  without `attach=` takes the streamed path: its fields stay in device memory and pass through SBUF a few rows
+  at a time. Its limits are that memory (about 824 bytes per tetrahedron and 184 per node per environment, plus
+  200 bytes per tetrahedron once, against about 12 GiB per NeuronCore, an estimate; about 12 million tetrahedra
+  for one environment), the mesh order (neighbours must have close numbers; a voxel cross-section up to about
+  100 x 100 cells) and time. `FemPlastic` and `FemViscoelastic` have no wide path: on the simulator a mesh
+  whose history tables pass one partition (204 bytes per tetrahedron and 48 per node) is refused.
+- The all-pairs SPH step keeps one environment in one partition: at most 32 SPH particles without boundary
+  samples (31 on trainium; about a dozen with a small box container). A larger uncoupled liquid takes the
+  cell-sorted step, one environment over the 128 partitions of a launch, with its particles in device memory: up
+  to about 300,000 fluid and boundary particles per environment (an estimate), about 690 bytes each. That step
+  has not yet run on the simulator or a chip. It runs the default step only (no terms, variants, term state,
+  frame, or the sph-rigid link), and on the simulator and trainium it needs the same external force on every
+  particle. A coupled (`couple=`) scene must fit the all-pairs step on those devices. Its per-list-slot pair
+  outputs (`ns.sph.SortedConfig(pair_outputs=True)`) run on cpu only; the simulator and trainium refuse such a
+  Config when it is attached.
+- The MPM wide path, the FEM wide and streamed paths and the SPH cell-sorted step have not yet run on the
+  simulator or a chip. Their sums add in another order, so they are expected to match the reference device to
+  float32 rounding, not bit for bit. `scene.build` counts the bytes (and, for the MPM wide path, the
+  instructions) each step kernel needs, temporaries included, and refuses a larger scene with a `SceneError`
+  that gives the sizes and what they need. For MPM and SPH the count is the one the kernel build refuses on;
+  for FEM it is the SBUF the kernels declare, a little stricter than their build. The trainium compile checks
+  its own allocation on top. cpu has no such limit. The topic pages (MPM, SPH, FEM) give the numbers.
+  [Device scene size](design/device-scene-size.md) explains the limit and the plan to lift it.
+- PBD, FEM, cloth and cable bodies have no contact with the ground, with rigid geoms or with themselves. They
+  meet rigid bodies only through `attach=`.
+- PBD: `PbdElastic` and `PbdCloth` bodies cannot share a scene. `attach=` is refused on trainium, and needs a
+  float32 Sim, the Euler integrator, no actuator activation state and bodies that hang directly from the
+  world. It cannot be used with `ns.randomize.Options` or `ns.rigid.Options(body_override=True)`, on any
+  device.
+- `FemPlastic` and `FemViscoelastic` run on the reference device and the simulator only. They get no gravity
+  and no material damping, and cannot be mixed with `FemElastic` bodies. `FemPlastic` uses small strains, so a
+  large rotation reads as strain.
+- Cloth runs in float32 only. A cloth with weight runs on the reference device and the simulator only
+  (`weight=False` on trainium), and `attach=` needs `weight=False`. Cloth positions can be set on trainium
+  only; velocities cannot be set. Cloth cannot tear.
+- Cables run in float32 only. A cable takes new positions and velocities only as a new frame target of its
+  solver; the handle's `set_positions` and `set_velocities` raise.
+- Not available: corotated and Neo-Hookean materials (MPM and FEM), MPM snow and muscle, a position-based
+  liquid, and a divergence-free SPH solver (`ns.sph.Options(pressure="dual")` is the projection that exists).
+  `ns.deformables.NOT_AVAILABLE` lists them with the reason.
+- The MPM step uses one grid level. The query `mpm_grid_transfer` returns the grid moved to a finer or
+  coarser level; no step runs on it.
+- Tetrahedral mesh files go through `file=`; `mesh=` takes surface meshes only. Surface meshes other than
+  OBJ and STL need the optional `trimesh` package.
+
+## Coupling
+
+- The terms, temperature, variant and slider of a coupling link are refused on trainium.
+- The links fem-cloth, cloth-pbd, cable-pbd, sph-cloth, sph-fem and sph-pbd, and the triples, run on the reference
+  device and the simulator only. The terms `mpm_fem_coupling`, `mpm_fem_heat_exchange`, `mpm_pbd_exchange`,
+  `sph_fem_heat_exchange`, `sph_mpm_drag` and `sph_mpm_heat_exchange` run on the reference device only.
+
+## Rendering
+
+- All cameras of a scene share one resolution.
+- Cameras are added before the build (`scene.add_camera`). After the build a camera can be moved with
+  `camera.set_pose`, and only when it sits on a mocap body (every camera of `add_camera` does).
+- There is no interactive viewer. `ns.preview` draws one environment with MuJoCo's own renderer; it shows
+  the rigid bodies only and needs OpenGL.
+- The batch camera (`camera.render()`) shades the geom colours flatly: no material colours, textures or
+  shadows. It refuses geoms with an alpha strictly between 0 and 1, material alpha other than 1, and
+  orthographic cameras (`NotImplementedError`).
+- On the simulator and trainium, in a model with a height field, the batch camera draws at most 16,384
+  triangles in all, the terrain's triangles included (`CapacityError`). The reference device has no such
+  limit.
+- On trainium, `camera.render` writes into the published raster fields, so it replaces the lit frame of
+  `ns.render.Options(lighting=True)` for that step.
+- Images show the poses of the last step or forward. After a `sim.reset`, `sim.write` or `camera.set_pose`
+  without a step, pass `refresh=True` to `camera.render`. A path-traced frame made by the step loop before a
+  `sim.reset` is returned until the next step unless `refresh=True` is given.
+- The tool `render_world_pose` has no NumPy reference: it runs on the simulator and trainium, and a `"cpu"`
+  Sim raises `ns.ops.DeviceUnavailable`. On `"cpu"`, `sim.tool("render_pose")` gives every world pose.
+
+Path tracer:
+
+- There is no headlight and no ambient light, and the default background is black. A model with no light,
+  no emissive material, no environment and no background renders black.
+- Point and spot lights fall off as 1/r²; the model's `light_attenuation` is not used. A scene holds at most
+  64 lights, counting active model lights, `PathLight` lights, sampled emissive geoms and the environment.
+- Visible height-field and SDF geoms are refused. Put them in a geom group the path tracer hides (groups 3 to
+  5 by default). A scene with no camera, with cameras of different sizes, with MuJoCo flex bodies, or with a
+  light type the path tracer does not know is refused too.
+- Textures and alpha cutouts apply only on planes and on meshes with texture coordinates.
+- On the simulator and trainium every texture is held in on-chip memory in each lane, so all textures
+  together must be small. Too much texture data raises a `CapacityError`; use smaller images or the
+  reference device.
+- The primitive table is held whole in on-chip memory: many hundreds of primitive geoms raise a
+  `CapacityError` on the simulator and trainium.
+- The mesh-bounds result is dense over rays and mesh tiles, so its memory grows with rays times tiles.
+- `PathTrace(resident=True)` takes at most 256 mesh instance tiles; more raise a `ValueError`.
+- Emitters with an emission texture or an alpha cutout are not sampled as lights. Paths still find them, so
+  the image is unbiased, but noisier.
+- MuJoCo's `tex_colorspace` is not read: colour textures are always decoded as sRGB.
+
+## State, resets and randomisation
+
+- A saved state holds no model. It is restored into a Sim with the same model, dtype and attached Options.
+  `remap=True` restores into a model whose named elements were re-ordered, for the integration state only.
+- A model with MuJoCo history or userdata (sensor delays, `<size nuserdata>`) cannot be saved or restored. On
+  trainium, `sim.warmup()` (and so `scene.build`) then skips its warm-up with a warning, and the first step
+  compiles the step program.
+- The reset counts that a reset policy sees (`sim.reset_counts()`) belong to one Sim and are not saved.
+  `sim.restore` and `sim.set_state` keep the target's counts; `sim.fork` and `ns.load` copy the counts of the
+  Sim they are called on.
+- `sim.clone` does not copy the reset values of the destination rows.
+- `sim.fork` and `ns.load` need a file saved from a Sim with the same number of environments.
+- `remap=True` restores no topic state, so it cannot be used with `ns.randomize.Options`.
+- `ns.randomize.Options` and `ns.rigid.Options(body_override=True)` cannot be attached to the same Sim.
+- `ns.rigid.Options(body_override=...)`, and `ns.randomize.Options` with body mass, centre of mass or inertia
+  ranges, raise `ns.errors.UnsupportedSettingError` on the simulator and trainium when the model has gravity
+  compensation or fluid forces (density or viscosity). Their kernels there take the model's body mass and
+  inertia. Use `device="cpu"`, where those forces follow the per-environment records.
+- The `reset` of a topic handle (`sim.solver(topic).reset(env_ids)`) resets whole environments, as
+  `sim.reset(env_ids)` does: the rigid state and every attached topic. The cloth handle's `reset` is the
+  exception: it restores the cloth rows only and leaves the rigid state and other topics as they are, and it
+  works on trainium only. Use `sim.reset` to reset whole environments, and on the other devices.
+
+## Speed settings
+
+- The reference device ignores the speed settings (`ns.fused`, `ns.substeps`, `ns.shards`,
+  `ns.envs_per_partition` and the solver switches). `ns.fused()` and `ns.shards()` act on trainium only.
+- `ns.substeps(K)` has no effect on a Sim with topic extensions, terms or renders: their steps run one by one.
+- On trainium the number of environments per partition is fixed when the state is placed, so
+  `ns.envs_per_partition` goes around the creation of the Sim.
+- `ns.envs_per_partition(G)` with G above 1 is refused wherever it cannot run: a step that does not fit
+  on-chip memory (the error names the largest G that fits), a model the fused step cannot build, and topic
+  extensions and renders. On trainium, dynamics queries, inverse dynamics, inverse kinematics and indexed
+  resets with a pose stream also need 1.
+- On trainium state packed with G above 1, `sim.forward()` (and so `scene.build`) copies the state through
+  the host. So do `sim.restore`, `sim.set_state`, `sim.fork` and `sim.warmup()` on packed or sharded state;
+  they keep the Sim's own cores and packing. Use them for setup and checkpoints, not every step.
+- `ns.convergence_exit()`, `ns.balance_engines()`, `ns.dense_inertia()` and `ns.matrix_engine_hessian()`
+  are dropped where they cannot act; `sim.last_run()["settings_ignored"]` says why.
+  The Newton switches need the Newton solver without islands, and MuJoCo models solve with islands by
+  default.
+
+See [Speed and benchmarks](guide/speed.md).
+
+## USD import
+
+- Only the text form of USD (`.usda`) is read. `.usd`, `.usdc` and `.usdz` files raise
+  `ns.errors.UnsupportedModelError`; export the stage as `.usda` first.
+- A rigid stage holds Cube, Sphere and Cylinder bodies, fixed, revolute, prismatic and six-axis joints with
+  their limits, and at most one physics scene. Meshes, joint drives, physics materials and collision groups
+  are not read. The model uses the CG solver with islands disabled.
+- `ns.Scene` does not read USD; use `ns.Sim` or `ns.usd.load`. On the simulator and trainium a stage needs at
+  least one moving degree of freedom.
+- The deformable readers other than `ns.usd.cable_materials` refuse composition, instancing, animation and
+  transform operations. `tet_meshes`, `meshes` and `curves` return the stage's own units, and need
+  `metersPerUnit` 1 when the stage gives it; a stage without it is read as authored by them and as
+  centimetres by `ns.usd.compile`.
+- The deformable readers return authored axes, so `upAxis` must be `"Z"`. They read the text of one layer:
+  sublayers are not opened. `cloth_materials`, `cloth_layout(material=None)` and `cable_materials` do not skip
+  prims of other kinds or accept layer metadata.
+- `scene.add_deformable(tets=...)` refuses a node that no tetrahedron uses; `file=` sources drop such nodes.
+
+See [USD import](guide/usd.md).

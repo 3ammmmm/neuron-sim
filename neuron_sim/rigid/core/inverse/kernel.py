@@ -1,0 +1,166 @@
+"""Final inverse forces on resident environment tiles."""
+
+from math import prod
+
+import nki
+import nki.isa as nisa
+import nki.language as nl
+
+from neuron_sim.runtime import layout
+from neuron_sim.runtime import conv
+from neuron_sim.rigid.integrators.integrate_implicit import kernel as implicit
+from neuron_sim.primitives.vector_math.kernel import emit_mul_m
+from neuron_sim.rigid.core.solve_m.kernel import emit_solve
+from neuron_sim.rigid.core.factor_m.static import diagonal_addresses
+from neuron_sim.rigid.integrators.integrate_implicit.static import implicit_tables
+from neuron_sim.rigid.core.inverse.static import BINDING, check_options, euler_damping
+from neuron_sim.types import DisableBit, EnableBit, IntegratorType
+
+
+def _mode(model):
+    check_options(model)
+    if model.opt.enableflags & EnableBit.INVDISCRETE:
+        if model.opt.integrator == IntegratorType.EULER:
+            return 'euler' if euler_damping(model) else None
+        if model.opt.integrator == IntegratorType.IMPLICITFAST:
+            return 'implicitfast'
+        if model.opt.integrator == IntegratorType.RK4:
+            raise RuntimeError('discrete inverse dynamics is not supported by RK4 integrator')
+        raise NotImplementedError(f'inverse: integrator {model.opt.integrator}')
+    return None
+
+
+def _free_product(cx, block, lookup, scaled, step, force):
+    body, dofs, addresses, rows, cols, deriv_addresses, deriv_rows, deriv_cols = block
+    mass = cx.fields['M']
+    matrix = cx.temp(36, 1)
+    cx.issue('fill', matrix, matrix, 0.)
+    for address, row, col in zip(addresses, rows, cols, strict=True):
+        value = mass.rows(int(address), 1)
+        cx.issue('copy', matrix.rows(int(6 * row + col), 1), value)
+        if row != col:
+            cx.issue('copy', matrix.rows(int(6 * col + row), 1), value)
+    for address, row, col in zip(deriv_addresses, deriv_rows, deriv_cols, strict=True):
+        entry = matrix.rows(int(6 * row + col), 1)
+        cx.issue('sub', entry, entry, scaled.rows(lookup[int(address)], 1))
+    upper, lower = implicit._bias(cx, body, dofs)
+    for row, dof in enumerate(dofs):
+        target = force.rows(int(dof), 1)
+        for col, source in enumerate(dofs):
+            entry = matrix.rows(6 * row + col, 1)
+            if col >= 3:
+                block_row = upper if row < 3 else lower
+                delta = cx.binary('scale', block_row.cols(3 * (row % 3) + col - 3), step)
+                cx.issue('add', entry, entry, delta)
+                cx.release(delta)
+            acceleration = cx.fields['qacc'].rows(int(source), 1)
+            if col == 0:
+                cx.issue('mul', target, entry, acceleration)
+            else:
+                term = cx.binary('mul', entry, acceleration)
+                cx.issue('add', target, target, term)
+                cx.release(term)
+    for tile in (upper, lower, matrix):
+        cx.release(tile)
+
+
+def emit(cx, model, constants=()):
+    mode = _mode(model)
+    if not model.nv:
+        return
+    fields = cx.fields
+    mass, acceleration = fields['M'], fields['qacc']
+    step = float(model.opt.timestep)
+    if mode == 'implicitfast':
+        cx.model = model
+        _, _, actuators, blocks = implicit_tables(model)
+        coords = implicit._coordinates(model, blocks)
+        scaled = implicit._derivative(cx, model, actuators, coords)
+        cx.issue('scale', scaled, scaled, step)
+        effective = cx.binary('sub', mass, scaled.rows(0, model.nC))
+        rhs = emit_mul_m(cx, model, effective, acceleration)
+        cx.release(effective)
+        for block in blocks:
+            _free_product(cx, block, coords[2], scaled, step, rhs)
+        cx.release(scaled)
+        emit_solve(cx, fields['qLD'], fields['qLDiagInv'], rhs, rhs)
+        force = emit_mul_m(cx, model, mass, rhs)
+        cx.release(rhs)
+    elif mode == 'euler':
+        effective = cx.binary('copy', mass)
+        for address, damping in zip(diagonal_addresses(model), model.dof_damping, strict=True):
+            if damping:
+                diagonal = effective.rows(int(address), 1)
+                cx.issue('offset', diagonal, diagonal, step * float(damping))
+        force = emit_mul_m(cx, model, effective, acceleration)
+        cx.release(effective)
+    else:
+        force = emit_mul_m(cx, model, mass, acceleration)
+    result = fields['qfrc_inverse']
+    cx.issue('add', result, fields['qfrc_bias'], force)
+    cx.release(force)
+    cx.issue('sub', result, result, fields['qfrc_passive'])
+    cx.issue('sub', result, result, fields['qfrc_constraint'])
+
+
+def _build(model, group):
+    mode = _mode(model)
+    cx = conv.Context(group)
+    specs = layout.table(model)
+    needed = set(BINDING.reads[:5])
+    if mode == 'implicitfast' and model.nv:
+        _, _, actuators, blocks = implicit_tables(model)
+        needed.update(('qLD', 'qLDiagInv'))
+        if blocks:
+            needed.update(('qvel', 'crb', 'subtree_com', 'xpos', 'xmat'))
+        if actuators:
+            needed.update(('ctrl', 'act', 'act_dot', 'actuator_moment', 'actuator_force', 'qfrc_actuator'))
+        if not model.opt.disableflags & DisableBit.DAMPER and model.tendon_damping.any():
+            needed.add('ten_J')
+    inputs = {}
+    for name in BINDING.reads:
+        if name not in needed:
+            continue
+        shape = layout.tile_shape(specs[name], model, group)
+        if all(shape) and model.nv:
+            inputs[name] = shape
+            cx.fields[name] = cx.temp(shape[2], prod(shape[3:]))
+    output = cx.temp(max(1, model.nv), 1)
+    cx.fields['qfrc_inverse'] = output
+    emit(cx, model)
+    if not model.nv:
+        cx.issue('fill', output, output, 0.)
+    shapes, ops = tuple(cx.shapes), tuple(cx.ops)
+    destination = output.slot
+    output_shape = shapes[destination][:3]
+    count = len(inputs)
+    cx.instructions['DMA'] += count + 1
+
+    @nki.jit
+    def inverse_kernel(first=None, second=None, third=None, fourth=None, fifth=None, sixth=None, seventh=None,
+                       eighth=None, ninth=None, tenth=None, eleventh=None, twelfth=None, thirteenth=None,
+                       fourteenth=None, fifteenth=None, sixteenth=None, seventeenth=None, eighteenth=None,
+                       nineteenth=None):
+        fields = (first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth,
+                  thirteenth, fourteenth, fifteenth, sixteenth, seventeenth, eighteenth, nineteenth)
+        slots = [nl.ndarray(shape, dtype=nl.float32, buffer=nl.sbuf) for shape in shapes]
+        for index in range(count):
+            nisa.dma_copy(dst=slots[index], src=fields[index].reshape(shapes[index]))
+        conv.execute_ops(slots, ops)
+        result = nl.ndarray(output_shape, dtype=nl.float32, buffer=nl.shared_hbm)
+        nisa.dma_copy(dst=result, src=slots[destination].reshape(output_shape))
+        return result
+
+    return conv.Kernel(BINDING.segment, BINDING.reads, BINDING.writes, group, cx.instructions, cx.peak,
+                       inverse_kernel, tuple(inputs.values()), input_names=tuple(inputs),
+                       output_names=BINDING.writes if model.nv else ('_empty',))
+
+
+def build(m, G=1):
+    if type(G) is not int or G < 1:
+        raise ValueError('G must be a positive integer')
+    return m.cache((__name__, G), lambda: _build(m, G))
+
+
+def sbuf_bytes(m, G=1):
+    return build(m, G).sbuf_peak

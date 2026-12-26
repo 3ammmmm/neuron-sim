@@ -1,0 +1,60 @@
+"""PD law ``pd_coupled_antiwindup``: implicit joint PID allocated to actuators, integral in actuator space.
+
+Every joint is a hinge or a slide. The law computes the coupled implicit joint command with the joint
+inertia ``M``, the held load (``qfrc_applied`` plus the joint loads of the actuators it does not use) and
+the joint bias of the actuator integrals, allocates it to the available actuators by weighted least
+squares within their force bounds, and advances the integrals on the remaining position error. Those
+actuators get the allocated force in place of their ordinary force; ``qfrc_actuator`` is recomputed
+through the standard transmission with the model's tendon and joint force limits and gravity compensation
+(``pd_law.replace_forces``). Constant ``backcalc``; optional ``weight`` (per actuator),
+``force_min``, ``force_max`` (default: the model's force range where it is limited, else unbounded).
+Inputs (``ImplicitPD(initial=...)`` and ``Solver.write``): per degree of freedom
+``pd_coupled_antiwindup_target_qpos``, ``_target_qvel``, ``_kp``, ``_kd``; per actuator ``_ki`` and
+``_available`` (false: the actuator keeps its ordinary force and its integral). An actuator in a group
+turned off by ``opt.disableactuator`` is never available: it gives zero force, as in ordinary actuation,
+and its integral holds. State
+``pd_coupled_antiwindup_integral`` (per actuator, carried from step to step), ``_target``, ``_unmet`` and
+``_delta_qvel``.
+"""
+
+import numpy as np
+
+from neuron_sim import ops
+from neuron_sim.actuation.wiring import pd_law
+
+READS = ('M', 'qpos', 'qfrc_applied')
+WRITES = ('actuator_force', 'qfrc_actuator')
+CONSTANTS = ('backcalc',)
+OPTIONS = ('implicit_pd',)  # the Options fields a pd_law needs besides its own selection
+OPTIONAL = ('weight', 'force_min', 'force_max')
+INPUTS = ('target_qpos', 'target_qvel', 'kp', 'kd', 'ki', 'available')
+
+
+def state(constants):
+    return (('target_qpos', ('nv',), 'real'), ('target_qvel', ('nv',), 'real'), ('kp', ('nv',), 'real'),
+            ('kd', ('nv',), 'real'), ('ki', ('nu',), 'real'), ('available', ('nu',), 'bool'),
+            ('integral', ('nu',), 'real'), ('target', ('nv',), 'real'), ('unmet', ('nv',), 'real'),
+            ('delta_qvel', ('nv',), 'real'))
+
+
+def check(model, constants):
+    pd_law.joint_space(model, 'pd_coupled_antiwindup')
+
+
+def apply(m, d, state, *, backcalc, weight=1, force_min=None, force_max=None):
+    dtype = d.qvel.dtype
+    slots = pd_law.outputs(m)
+    # actuators of disabled groups give no force, so the allocation and the integrals do not count on them
+    available = state['available'] & pd_law.switched_on(m)
+    limited = np.asarray(m.actuator_forcelimited, dtype=bool)
+    ranges = np.asarray(m.actuator_forcerange, dtype=dtype)
+    lower = np.where(limited, ranges[:, 0], -np.inf).astype(dtype) if force_min is None else force_min
+    upper = np.where(limited, ranges[:, 1], np.inf).astype(dtype) if force_max is None else force_max
+    result = ops.reference('pd_coupled_antiwindup')(
+        pd_law.inertia(m, d), d.actuator_moment[:, slots], d.qpos, d.qvel, state['target_qpos'],
+        state['target_qvel'], state['kp'], state['kd'], pd_law.timestep(m, d), state['integral'], state['ki'],
+        backcalc, force_min=lower, force_max=upper, available=available, weight=weight,
+        qfrc_applied=pd_law.actuator_load(m, d, available))
+    return (pd_law.replace_forces(m, d, available, result.actuator_force),
+            {'integral': result.next_integral, 'target': result.target, 'unmet': result.unmet,
+             'delta_qvel': result.delta_qvel})

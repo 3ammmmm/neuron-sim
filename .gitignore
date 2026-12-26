@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Virtual environments
+/.venv/
+/venv/
+
+# Build and packaging output (root only, so that no source folder is hidden)
+/build/
+/dist/
+*.egg-info/
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Compiled kernels and the device compiler cache
+*.neff
+.neuron_cache/
+
+# Editors and operating systems
+.idea/
+.vscode/
+*.swp
+*~
+.DS_Store

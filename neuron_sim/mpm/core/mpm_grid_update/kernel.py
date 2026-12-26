@@ -1,0 +1,68 @@
+"""Standalone MPM nodal velocity update, with runtime gravity and timestep."""
+
+import nki
+import nki.isa as nisa
+import nki.language as nl
+
+from neuron_sim.runtime.conv import Context, Kernel, execute_ops
+from neuron_sim.primitives.prim_recip import emit_recip
+from neuron_sim.types import Binding
+
+BINDING = Binding("mpm_grid_update", ("mass", "momentum", "force", "gravity", "dt"), ("velocity",))
+
+
+def emit(cx):
+    mass, momentum, force, gravity, dt = (cx.fields[name] for name in BINDING.reads)
+    velocity = cx.fields["velocity"]
+    zero = cx.binary("fill", mass, 0.)
+    active = cx.binary("greater", mass, zero)
+    cx.release(zero)
+    safe = cx.select(active, mass, 1.)
+    inverse = emit_recip(cx, safe, seed=lambda ctx, value: ctx.binary("recip_exact", value), steps=0)
+    cx.release(safe)
+
+    for axis in range(3):
+        updated = cx.binary("mul_rows", force.cols(axis), dt)
+        cx.issue("add", updated, momentum.cols(axis), updated)
+        cx.issue("mul", updated, updated, inverse)
+        gravity_step = cx.binary("mul", gravity.cols(axis), dt)
+        offset = cx.binary("mul_rows", active, gravity_step)
+        cx.release(gravity_step)
+        cx.issue("add", updated, updated, offset)
+        cx.release(offset)
+        dest = velocity.cols(axis)
+        cx.issue("fill", dest, dest, 0.)
+        cx.issue("copy_if", dest, updated, active)
+        cx.release(updated)
+    cx.release(inverse)
+    cx.release(active)
+
+
+def build(m=None, G=1, *, nnode):
+    """Build for a static node count; replicate shared gravity and dt over environments."""
+    if type(nnode) is not int or nnode < 1:
+        raise ValueError("nnode must be a positive integer")
+    if m is not None:
+        return m.cache((__name__, G, nnode), lambda: build(G=G, nnode=nnode))
+    cx = Context(G)
+    tails = ((nnode, 1), (nnode, 3), (nnode, 3), (1, 3), (1, 1))
+    for name, tail in zip(BINDING.reads, tails, strict=True):
+        cx.fields[name] = cx.temp(*tail)
+    output = cx.fields["velocity"] = cx.temp(nnode, 3)
+    emit(cx)
+    shapes, ops = tuple(cx.shapes), tuple(cx.ops)
+    index = output.slot
+    cx.instructions["DMA"] += len(tails) + 1
+
+    @nki.jit
+    def kernel(mass, momentum, force, gravity, dt):
+        slots = [nl.ndarray(shape, dtype=nl.float32, buffer=nl.sbuf) for shape in shapes]
+        for slot, source in enumerate((mass, momentum, force, gravity, dt)):
+            nisa.dma_copy(dst=slots[slot], src=source)
+        execute_ops(slots, ops)
+        velocity = nl.ndarray(shapes[index], dtype=nl.float32, buffer=nl.shared_hbm)
+        nisa.dma_copy(dst=velocity, src=slots[index])
+        return velocity
+
+    return Kernel(BINDING.segment, BINDING.reads, BINDING.writes, G, cx.instructions,
+                  cx.peak, kernel, shapes[:len(tails)])

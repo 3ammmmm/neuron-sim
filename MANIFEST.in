@@ -1,0 +1,12 @@
+# The source distribution: the package (its modules and the package data listed in pyproject.toml), the
+# licence files (with the upstream licence texts in LICENSES/), the README and the changelog. Tests, tools,
+# examples, documentation sources and CI configuration stay in the repository.
+include README.md CHANGELOG.md LICENSE THIRD_PARTY_NOTICES.md pyproject.toml
+include LICENSES/Apache-2.0.txt LICENSES/BSD-3-Clause-libccd.txt
+prune tests
+prune tools
+prune examples
+prune docs
+prune ci
+prune archive
+global-exclude *.py[cod]

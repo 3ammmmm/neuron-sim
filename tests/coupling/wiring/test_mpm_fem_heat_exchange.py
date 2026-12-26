@@ -1,0 +1,111 @@
+"""mpm_fem_heat_exchange on the joined mpm-fem link, against the operator on the state both topics just advanced to.
+
+``fem_options`` gives the FEM unit case; the other tests of the mpm-fem link import it.
+"""
+
+import numpy as np
+import pytest
+from numpy.testing import assert_array_equal
+
+import neuron_sim as ns
+from neuron_sim import ops
+from tests.coupling.wiring.test_fem_pbd_binding import DT, NENV
+from tests.coupling.wiring.test_mpm_cable_exchange import GRID_SHAPE, grid
+from tests.coupling.wiring.test_mpm_sph_heat import joined
+from tests.fem.core.test_fem_step_state import _case as fem_case
+
+FACES = np.array([[0, 1, 2]])
+BARYCENTRIC = np.array([[1 / 3, 1 / 3, 1 / 3]], np.float32)
+CONSTANTS = dict(specific_heat=2., faces=FACES, face_index=np.array([0]), barycentric=BARYCENTRIC,
+                 fem_capacity=2., conductance=3.)
+
+
+def fem_options(nenv=NENV):
+    mesh, data = fem_case(nenv)
+    return ns.fem.Options(mesh, data)
+
+
+def test_mpm_fem_heat_exchange():
+    from neuron_sim.mpm.core.mpm_affine_transfer.reference import _stencil
+
+    plain = joined(fem_options(), link=('mpm', 'fem'))
+    heated = joined(fem_options(), link=('mpm', 'fem'), terms=(ops.Use('mpm_fem_heat_exchange', **CONSTANTS),))
+    plain.step()
+    heated.step()
+    frame = plain.solver('mpm').read('particle_position', 'particle_mass', 'particle_valid', 'grid_position',
+                                     'temperature')
+    solid = plain.solver('fem').read('position', 'temperature')
+    mass = frame['particle_mass']
+    origin, spacing = grid(frame)
+    node, weight, _, _ = _stencil(frame['particle_position'], frame['particle_valid'], origin, spacing, GRID_SHAPE)
+    held = solid['temperature']
+    expected = ops.reference('mpm_fem_heat_exchange')(
+        mass, np.full(mass.shape, 2, np.float32), frame['temperature'], frame['particle_valid'],
+        node.astype(np.int32), weight, weight > 0, frame['grid_position'], FACES, np.zeros((NENV, 1), np.int64),
+        np.broadcast_to(BARYCENTRIC, (NENV, 1, 3)).copy(), solid['position'].astype(np.float32),
+        np.full(held.shape, 2, np.float32), held.astype(np.float32), spacing, np.full((NENV, 1), 3, np.float32), DT,
+        fixed=np.zeros(held.shape, bool))
+    assert_array_equal(heated.solver('mpm').read('temperature')['temperature'], expected.particle_temperature)
+    assert_array_equal(heated.solver('fem').read('temperature')['temperature'],
+                       expected.fem_temperature.astype(held.dtype))
+
+
+@pytest.mark.parametrize('field', ['position', 'temperature'])
+def test_diverged_fem_row_keeps_its_temperatures(field):
+    """A NaN FEM position or temperature on a node of the bound triangle in environment 1 neither spreads into
+    the MPM temperatures nor exchanges: both sides of that row keep the temperatures of the run without the term,
+    and environment 0 exchanges as in the run without the NaN."""
+    from neuron_sim.runtime import attach
+
+    use = ops.Use('mpm_fem_heat_exchange', **CONSTANTS)
+    clean = joined(fem_options(), link=('mpm', 'fem'), terms=(use,))
+    held = joined(fem_options(), link=('mpm', 'fem'), terms=(use,))
+    plain = joined(fem_options(), link=('mpm', 'fem'))
+    for sim in (held, plain):
+        value = sim.solver('fem').read(field)[field]
+        value[1, FACES[0, 0]] = np.nan
+        attach.write_state(sim, **attach.qualified(sim, 'fem', {field: value}))
+    for sim in (clean, held, plain):
+        sim.step()
+    for topic in ('mpm', 'fem'):
+        actual = held.solver(topic).read('temperature')['temperature']
+        assert_array_equal(actual[0], clean.solver(topic).read('temperature')['temperature'][0], err_msg=topic)
+        assert_array_equal(actual[1], plain.solver(topic).read('temperature')['temperature'][1], err_msg=topic)
+    assert np.isfinite(held.solver('mpm').read('temperature')['temperature']).all()
+
+
+def test_nan_mpm_temperature_leaves_only_that_particle_out():
+    """A valid MPM particle of environment 1 with a NaN temperature neither stops the batch nor spreads: it keeps
+    its NaN, and the other particles and the FEM exchange as the operator gives with that particle not valid."""
+    from neuron_sim.coupling.wiring import mpm_fem_heat_exchange as wiring
+    from neuron_sim.mpm.core.mpm_affine_transfer.reference import _stencil
+
+    sim = joined(fem_options(), link=('mpm', 'fem'))
+    sim.step()
+    slot = (1, 2)
+    temperature = sim.solver('mpm').read('temperature')['temperature']
+    temperature[slot] = np.nan
+    sim.solver('mpm').write(temperature=temperature)
+    frame = sim.solver('mpm').read('particle_position', 'particle_mass', 'particle_valid', 'grid_position',
+                                   'temperature')
+    solid = sim.solver('fem').read('position', 'temperature')
+    valid = frame['particle_valid'].copy()
+    assert valid[slot]
+    valid[slot] = False
+    mass = frame['particle_mass']
+    origin, spacing = grid(frame)
+    node, weight, _, _ = _stencil(frame['particle_position'], valid, origin, spacing, GRID_SHAPE)
+    held = solid['temperature']
+    expected = ops.reference('mpm_fem_heat_exchange')(
+        np.where(valid, mass, 0).astype(np.float32), np.full(mass.shape, 2, np.float32),
+        np.where(valid, frame['temperature'], 0).astype(np.float32), valid, node.astype(np.int32), weight,
+        weight > 0, frame['grid_position'], FACES, np.zeros((NENV, 1), np.int64),
+        np.broadcast_to(BARYCENTRIC, (NENV, 1, 3)).copy(), solid['position'].astype(np.float32),
+        np.full(held.shape, 2, np.float32), held.astype(np.float32), spacing, np.full((NENV, 1), 3, np.float32), DT,
+        fixed=np.zeros(held.shape, bool))
+    wiring.entry(sim, 'reference', **CONSTANTS)
+    particle = expected.particle_temperature.copy()
+    particle[slot] = np.nan
+    assert_array_equal(sim.solver('mpm').read('temperature')['temperature'], particle)
+    assert_array_equal(sim.solver('fem').read('temperature')['temperature'],
+                       expected.fem_temperature.astype(held.dtype))

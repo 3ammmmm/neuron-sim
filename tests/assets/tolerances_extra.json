@@ -1,0 +1,4785 @@
+{
+ "comment": "Fields that unit tests compare directly but the segment comparison does not. For factor_m / solve_m the segment comparison checks only qacc_smooth and the backward error; these entries let a test compare the stored factorisation with mj_factorM's qLD and qLDiagInv element by element. Method: the same as the main table (p99 of a perfect float32 implementation x 8), then the larger of that and the qacc_smooth tolerance of the same model. jac_dot (jacp_dot, jacr_dot of mj_jacDot) is measured the same way over four float32 variants: rounded inputs, float32 C arithmetic, a different operation order, inputs rounded once earlier.",
+ "segments": {
+  "factor_m": {
+   "*": {
+    "qLD": {
+     "floor": 0.496,
+     "float64": 1e-09,
+     "float32": 0.00125,
+     "kernel": 0.000625
+    },
+    "qLDiagInv": {
+     "floor": 1.04,
+     "float64": 1e-09,
+     "float32": 0.00125,
+     "kernel": 0.000625
+    }
+   },
+   "actuator": {
+    "qLD": {
+     "floor": 0.496,
+     "float64": 1e-09,
+     "float32": 3.5e-05,
+     "kernel": 1.75e-05
+    },
+    "qLDiagInv": {
+     "floor": 1.04,
+     "float64": 1e-09,
+     "float32": 3.5e-05,
+     "kernel": 1.75e-05
+    }
+   },
+   "arm": {
+    "qLD": {
+     "floor": 0.496,
+     "float64": 1e-09,
+     "float32": 2.81e-05,
+     "kernel": 1.4e-05
+    },
+    "qLDiagInv": {
+     "floor": 1.04,
+     "float64": 1e-09,
+     "float32": 2.81e-05,
+     "kernel": 1.4e-05
+    }
+   },
+   "boxstack": {
+    "qLD": {
+     "floor": 0.496,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "qLDiagInv": {
+     "floor": 1.04,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "constraints": {
+    "qLD": {
+     "floor": 0.496,
+     "float64": 1e-09,
+     "float32": 3.53e-05,
+     "kernel": 1.77e-05
+    },
+    "qLDiagInv": {
+     "floor": 1.04,
+     "float64": 1e-09,
+     "float32": 3.53e-05,
+     "kernel": 1.77e-05
+    }
+   },
+   "convex": {
+    "qLD": {
+     "floor": 0.496,
+     "float64": 1e-09,
+     "float32": 3.22e-06,
+     "kernel": 1.91e-06
+    },
+    "qLDiagInv": {
+     "floor": 1.04,
+     "float64": 1e-09,
+     "float32": 3.22e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "humanoid": {
+    "qLD": {
+     "floor": 0.496,
+     "float64": 1e-09,
+     "float32": 0.00125,
+     "kernel": 0.000625
+    },
+    "qLDiagInv": {
+     "floor": 1.04,
+     "float64": 1e-09,
+     "float32": 0.00125,
+     "kernel": 0.000625
+    }
+   },
+   "pendula": {
+    "qLD": {
+     "floor": 0.496,
+     "float64": 1e-09,
+     "float32": 7.53e-06,
+     "kernel": 3.77e-06
+    },
+    "qLDiagInv": {
+     "floor": 1.04,
+     "float64": 1e-09,
+     "float32": 7.53e-06,
+     "kernel": 3.77e-06
+    }
+   },
+   "primitives": {
+    "qLD": {
+     "floor": 0.496,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "qLDiagInv": {
+     "floor": 1.04,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "quadratic_frictionloss": {
+    "qLD": {
+     "floor": 0.496,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "qLDiagInv": {
+     "floor": 1.04,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "quadruped": {
+    "qLD": {
+     "floor": 0.496,
+     "float64": 1e-09,
+     "float32": 9.72e-06,
+     "kernel": 4.86e-06
+    },
+    "qLDiagInv": {
+     "floor": 1.04,
+     "float64": 1e-09,
+     "float32": 9.72e-06,
+     "kernel": 4.86e-06
+    }
+   },
+   "sensor": {
+    "qLD": {
+     "floor": 0.496,
+     "float64": 1e-09,
+     "float32": 0.000114,
+     "kernel": 5.71e-05
+    },
+    "qLDiagInv": {
+     "floor": 1.04,
+     "float64": 1e-09,
+     "float32": 0.000114,
+     "kernel": 5.71e-05
+    }
+   },
+   "tendon": {
+    "qLD": {
+     "floor": 0.496,
+     "float64": 1e-09,
+     "float32": 7.38e-05,
+     "kernel": 3.69e-05
+    },
+    "qLDiagInv": {
+     "floor": 1.04,
+     "float64": 1e-09,
+     "float32": 7.38e-05,
+     "kernel": 3.69e-05
+    }
+   }
+  },
+  "solve_m": {
+   "*": {
+    "qLD": {
+     "floor": 0.496,
+     "float64": 1e-09,
+     "float32": 0.00125,
+     "kernel": 0.000625
+    },
+    "qLDiagInv": {
+     "floor": 1.04,
+     "float64": 1e-09,
+     "float32": 0.00125,
+     "kernel": 0.000625
+    }
+   },
+   "actuator": {
+    "qLD": {
+     "floor": 0.496,
+     "float64": 1e-09,
+     "float32": 3.5e-05,
+     "kernel": 1.75e-05
+    },
+    "qLDiagInv": {
+     "floor": 1.04,
+     "float64": 1e-09,
+     "float32": 3.5e-05,
+     "kernel": 1.75e-05
+    }
+   },
+   "arm": {
+    "qLD": {
+     "floor": 0.496,
+     "float64": 1e-09,
+     "float32": 2.81e-05,
+     "kernel": 1.4e-05
+    },
+    "qLDiagInv": {
+     "floor": 1.04,
+     "float64": 1e-09,
+     "float32": 2.81e-05,
+     "kernel": 1.4e-05
+    }
+   },
+   "boxstack": {
+    "qLD": {
+     "floor": 0.496,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "qLDiagInv": {
+     "floor": 1.04,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "constraints": {
+    "qLD": {
+     "floor": 0.496,
+     "float64": 1e-09,
+     "float32": 3.53e-05,
+     "kernel": 1.77e-05
+    },
+    "qLDiagInv": {
+     "floor": 1.04,
+     "float64": 1e-09,
+     "float32": 3.53e-05,
+     "kernel": 1.77e-05
+    }
+   },
+   "convex": {
+    "qLD": {
+     "floor": 0.496,
+     "float64": 1e-09,
+     "float32": 3.22e-06,
+     "kernel": 1.91e-06
+    },
+    "qLDiagInv": {
+     "floor": 1.04,
+     "float64": 1e-09,
+     "float32": 3.22e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "humanoid": {
+    "qLD": {
+     "floor": 0.496,
+     "float64": 1e-09,
+     "float32": 0.00125,
+     "kernel": 0.000625
+    },
+    "qLDiagInv": {
+     "floor": 1.04,
+     "float64": 1e-09,
+     "float32": 0.00125,
+     "kernel": 0.000625
+    }
+   },
+   "pendula": {
+    "qLD": {
+     "floor": 0.496,
+     "float64": 1e-09,
+     "float32": 7.53e-06,
+     "kernel": 3.77e-06
+    },
+    "qLDiagInv": {
+     "floor": 1.04,
+     "float64": 1e-09,
+     "float32": 7.53e-06,
+     "kernel": 3.77e-06
+    }
+   },
+   "primitives": {
+    "qLD": {
+     "floor": 0.496,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "qLDiagInv": {
+     "floor": 1.04,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "quadratic_frictionloss": {
+    "qLD": {
+     "floor": 0.496,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "qLDiagInv": {
+     "floor": 1.04,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "quadruped": {
+    "qLD": {
+     "floor": 0.496,
+     "float64": 1e-09,
+     "float32": 9.72e-06,
+     "kernel": 4.86e-06
+    },
+    "qLDiagInv": {
+     "floor": 1.04,
+     "float64": 1e-09,
+     "float32": 9.72e-06,
+     "kernel": 4.86e-06
+    }
+   },
+   "sensor": {
+    "qLD": {
+     "floor": 0.496,
+     "float64": 1e-09,
+     "float32": 0.000114,
+     "kernel": 5.71e-05
+    },
+    "qLDiagInv": {
+     "floor": 1.04,
+     "float64": 1e-09,
+     "float32": 0.000114,
+     "kernel": 5.71e-05
+    }
+   },
+   "tendon": {
+    "qLD": {
+     "floor": 0.496,
+     "float64": 1e-09,
+     "float32": 7.38e-05,
+     "kernel": 3.69e-05
+    },
+    "qLDiagInv": {
+     "floor": 1.04,
+     "float64": 1e-09,
+     "float32": 7.38e-05,
+     "kernel": 3.69e-05
+    }
+   }
+  },
+  "solve_cg@training": {
+   "*": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 0.000136,
+     "kernel": 6.82e-05
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 7.2e-08,
+     "float32": 0.00522,
+     "kernel": 0.00261
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 2.03e-07,
+     "float32": 0.137,
+     "kernel": 0.0683
+    }
+   },
+   "arm": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 2.47e-05,
+     "kernel": 1.23e-05
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 0.00522,
+     "kernel": 0.00261
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 2.03e-07,
+     "float32": 0.049,
+     "kernel": 0.0245
+    }
+   },
+   "boxstack": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 7.56e-06,
+     "kernel": 3.78e-06
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 7.59e-05,
+     "kernel": 3.79e-05
+    }
+   },
+   "constraints": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 4.51e-05,
+     "kernel": 2.26e-05
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 0.000939,
+     "kernel": 0.00047
+    }
+   },
+   "convex": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 3.93e-05,
+     "kernel": 1.96e-05
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 2.1e-05,
+     "kernel": 1.05e-05
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 3.33e-08,
+     "float32": 0.00353,
+     "kernel": 0.00176
+    }
+   },
+   "humanoid": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 0.000136,
+     "kernel": 6.82e-05
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 0.000133,
+     "kernel": 6.65e-05
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 1.35e-08,
+     "float32": 0.00174,
+     "kernel": 0.000869
+    }
+   },
+   "pendula": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 7.13e-06,
+     "kernel": 3.56e-06
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 0.000912,
+     "kernel": 0.000456
+    }
+   },
+   "primitives": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 2.69e-05,
+     "kernel": 1.34e-05
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 0.00137,
+     "kernel": 0.000686
+    }
+   },
+   "quadratic_frictionloss": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 6.27e-05,
+     "kernel": 3.14e-05
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 7.2e-08,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 1.77e-09,
+     "float32": 0.137,
+     "kernel": 0.0683
+    }
+   },
+   "quadruped": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 2.09e-05,
+     "kernel": 1.05e-05
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 0.000441,
+     "kernel": 0.000221
+    }
+   },
+   "sensor": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 7.5e-05,
+     "kernel": 3.75e-05
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 1.15e-09,
+     "float32": 0.00262,
+     "kernel": 0.00131
+    }
+   },
+   "tendon": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 6.16e-06,
+     "kernel": 3.08e-06
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 8.44e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 1.07e-08,
+     "float32": 0.0013,
+     "kernel": 0.000648
+    }
+   }
+  },
+  "solve_cg@validation": {
+   "*": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 0.000136,
+     "kernel": 6.82e-05
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 5.44e-08,
+     "float32": 0.00335,
+     "kernel": 0.00168
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 1.67e-08,
+     "float32": 0.0641,
+     "kernel": 0.0321
+    }
+   },
+   "arm": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 2.47e-05,
+     "kernel": 1.23e-05
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 0.0015,
+     "kernel": 0.000748
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 1.19e-08,
+     "float32": 0.0641,
+     "kernel": 0.0321
+    }
+   },
+   "boxstack": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 7.56e-06,
+     "kernel": 3.78e-06
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 4.23e-06,
+     "kernel": 2.12e-06
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 0.00371,
+     "kernel": 0.00186
+    }
+   },
+   "constraints": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 4.51e-05,
+     "kernel": 2.26e-05
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.75e-05,
+     "kernel": 8.75e-06
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 0.00605,
+     "kernel": 0.00303
+    }
+   },
+   "convex": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 3.93e-05,
+     "kernel": 1.96e-05
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 0.000173,
+     "kernel": 8.64e-05
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 1.14e-09,
+     "float32": 0.0371,
+     "kernel": 0.0186
+    }
+   },
+   "humanoid": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 0.000136,
+     "kernel": 6.82e-05
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 0.000629,
+     "kernel": 0.000314
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 2.45e-09,
+     "float32": 0.0432,
+     "kernel": 0.0216
+    }
+   },
+   "pendula": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 7.13e-06,
+     "kernel": 3.56e-06
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 3.32e-06,
+     "kernel": 1.91e-06
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 0.00456,
+     "kernel": 0.00228
+    }
+   },
+   "primitives": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 2.69e-05,
+     "kernel": 1.34e-05
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 2.36e-05,
+     "kernel": 1.18e-05
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 0.00957,
+     "kernel": 0.00479
+    }
+   },
+   "quadratic_frictionloss": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 6.27e-05,
+     "kernel": 3.14e-05
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 5.44e-08,
+     "float32": 0.00335,
+     "kernel": 0.00168
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 0.0619,
+     "kernel": 0.031
+    }
+   },
+   "quadruped": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 2.09e-05,
+     "kernel": 1.05e-05
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 5.83e-05,
+     "kernel": 2.92e-05
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 1.07e-09,
+     "float32": 0.0103,
+     "kernel": 0.00514
+    }
+   },
+   "sensor": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 7.5e-05,
+     "kernel": 3.75e-05
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 7.38e-09,
+     "float32": 9.52e-05,
+     "kernel": 4.76e-05
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 1.67e-08,
+     "float32": 0.0104,
+     "kernel": 0.00518
+    }
+   },
+   "tendon": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 6.16e-06,
+     "kernel": 3.08e-06
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 1.29e-09,
+     "float32": 0.00209,
+     "kernel": 0.00105
+    }
+   }
+  },
+  "solve_newton@training": {
+   "*": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 0.000136,
+     "kernel": 6.82e-05
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 0.00633,
+     "float32": 0.00633,
+     "kernel": 0.00142
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 8.38e-07,
+     "float32": 0.102,
+     "kernel": 0.0508
+    }
+   },
+   "arm": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 2.47e-05,
+     "kernel": 1.23e-05
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 2.58e-09,
+     "float32": 0.00284,
+     "kernel": 0.00142
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 4.22e-07,
+     "float32": 0.00277,
+     "kernel": 0.00139
+    }
+   },
+   "boxstack": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 7.56e-06,
+     "kernel": 3.78e-06
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 1.7e-08,
+     "float32": 3.05e-06,
+     "kernel": 1.91e-06
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 6.44e-08,
+     "float32": 0.00067,
+     "kernel": 0.000335
+    }
+   },
+   "constraints": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 4.51e-05,
+     "kernel": 2.26e-05
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 2.65e-08,
+     "float32": 3.59e-05,
+     "kernel": 1.79e-05
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 6.19e-08,
+     "float32": 9.7e-05,
+     "kernel": 4.85e-05
+    }
+   },
+   "convex": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 3.93e-05,
+     "kernel": 1.96e-05
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 4.86e-09,
+     "float32": 6.77e-06,
+     "kernel": 3.38e-06
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 7.12e-08,
+     "float32": 0.0011,
+     "kernel": 0.000549
+    }
+   },
+   "humanoid": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 0.000136,
+     "kernel": 6.82e-05
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 1.27e-09,
+     "float32": 0.000989,
+     "kernel": 0.000495
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 8.38e-07,
+     "float32": 0.00317,
+     "kernel": 0.00158
+    }
+   },
+   "pendula": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 7.13e-06,
+     "kernel": 3.56e-06
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 1.12e-08,
+     "float32": 1.11e-05,
+     "kernel": 5.57e-06
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 9.54e-08,
+     "float32": 7.41e-05,
+     "kernel": 3.71e-05
+    }
+   },
+   "primitives": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 2.69e-05,
+     "kernel": 1.34e-05
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 4.65e-09,
+     "float32": 9.75e-06,
+     "kernel": 4.88e-06
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 3.73e-08,
+     "float32": 0.000257,
+     "kernel": 0.000128
+    }
+   },
+   "quadratic_frictionloss": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 6.27e-05,
+     "kernel": 3.14e-05
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 0.00633,
+     "float32": 0.00633,
+     "kernel": 1.91e-06
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 1.52e-07,
+     "float32": 0.102,
+     "kernel": 0.0508
+    }
+   },
+   "quadruped": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 2.09e-05,
+     "kernel": 1.05e-05
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 1.09e-08,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 1.18e-07,
+     "float32": 9.06e-05,
+     "kernel": 4.53e-05
+    }
+   },
+   "sensor": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 7.5e-05,
+     "kernel": 3.75e-05
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 3.69e-08,
+     "float32": 2.25e-05,
+     "kernel": 1.12e-05
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 1.69e-07,
+     "float32": 9.94e-05,
+     "kernel": 4.97e-05
+    }
+   },
+   "tendon": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 6.16e-06,
+     "kernel": 3.08e-06
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 2e-08,
+     "float32": 2.08e-06,
+     "kernel": 1.91e-06
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 4.01e-08,
+     "float32": 0.000436,
+     "kernel": 0.000218
+    }
+   }
+  },
+  "solve_newton@validation": {
+   "*": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 0.000136,
+     "kernel": 6.82e-05
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 2.78e-08,
+     "float32": 7.6e-05,
+     "kernel": 3.8e-05
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 2.77e-07,
+     "float32": 0.047,
+     "kernel": 0.0235
+    }
+   },
+   "arm": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 2.47e-05,
+     "kernel": 1.23e-05
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 2.19e-06,
+     "kernel": 1.91e-06
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 2.48e-09,
+     "float32": 0.00174,
+     "kernel": 0.000868
+    }
+   },
+   "boxstack": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 7.56e-06,
+     "kernel": 3.78e-06
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 0.000911,
+     "kernel": 0.000455
+    }
+   },
+   "constraints": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 4.51e-05,
+     "kernel": 2.26e-05
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.93e-05,
+     "kernel": 9.67e-06
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 1.01e-09,
+     "float32": 0.000155,
+     "kernel": 7.77e-05
+    }
+   },
+   "convex": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 3.93e-05,
+     "kernel": 1.96e-05
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 0.00226,
+     "kernel": 0.00113
+    }
+   },
+   "humanoid": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 0.000136,
+     "kernel": 6.82e-05
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.97e-06,
+     "kernel": 1.91e-06
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 0.0046,
+     "kernel": 0.0023
+    }
+   },
+   "pendula": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 7.13e-06,
+     "kernel": 3.56e-06
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 5.68e-09,
+     "float32": 1.61e-05,
+     "kernel": 8.04e-06
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 2.44e-09,
+     "float32": 9.18e-05,
+     "kernel": 4.59e-05
+    }
+   },
+   "primitives": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 2.69e-05,
+     "kernel": 1.34e-05
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 0.000399,
+     "kernel": 0.000199
+    }
+   },
+   "quadratic_frictionloss": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 6.27e-05,
+     "kernel": 3.14e-05
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 0.047,
+     "kernel": 0.0235
+    }
+   },
+   "quadruped": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 2.09e-05,
+     "kernel": 1.05e-05
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 0.000543,
+     "kernel": 0.000272
+    }
+   },
+   "sensor": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 7.5e-05,
+     "kernel": 3.75e-05
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 2.78e-08,
+     "float32": 7.6e-05,
+     "kernel": 3.8e-05
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 2.77e-07,
+     "float32": 0.000178,
+     "kernel": 8.91e-05
+    }
+   },
+   "tendon": {
+    "Jaref": {
+     "floor": 8.78,
+     "float64": 1e-09,
+     "float32": 6.16e-06,
+     "kernel": 3.08e-06
+    },
+    "ls_step": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "ls_improvement": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 0.000591,
+     "kernel": 0.000295
+    }
+   }
+  },
+  "raster": {
+   "*": {
+    "raster_rgb": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 3.39e-05,
+     "kernel": 1.7e-05
+    },
+    "raster_normal": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 3.39e-05,
+     "kernel": 1.7e-05
+    }
+   },
+   "boxstack": {
+    "raster_rgb": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "raster_normal": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "convex": {
+    "raster_rgb": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "raster_normal": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "humanoid": {
+    "raster_rgb": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "raster_normal": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "pendula": {
+    "raster_rgb": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 3.39e-05,
+     "kernel": 1.7e-05
+    },
+    "raster_normal": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 3.39e-05,
+     "kernel": 1.7e-05
+    }
+   },
+   "primitives": {
+    "raster_rgb": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "raster_normal": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "quadratic_frictionloss": {
+    "raster_rgb": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "raster_normal": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "quadruped": {
+    "raster_rgb": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "raster_normal": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "sensor": {
+    "raster_rgb": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "raster_normal": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    }
+   }
+  },
+  "constraint_contact": {
+   "*": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1.86e-08,
+     "float32": 3.16,
+     "kernel": 1.58
+    }
+   },
+   "arm": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.00172,
+     "kernel": 0.00086
+    }
+   },
+   "boxstack": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.000284,
+     "kernel": 0.000142
+    }
+   },
+   "constraints": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.0006,
+     "kernel": 0.0003
+    }
+   },
+   "convex": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.000185,
+     "kernel": 9.24e-05
+    }
+   },
+   "humanoid": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.00151,
+     "kernel": 0.000756
+    }
+   },
+   "primitives": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.00952,
+     "kernel": 0.00476
+    }
+   },
+   "quadratic_frictionloss": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 4.39e-05,
+     "kernel": 2.2e-05
+    }
+   },
+   "quadruped": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.000653,
+     "kernel": 0.000327
+    }
+   },
+   "sensor": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1.86e-08,
+     "float32": 3.16,
+     "kernel": 1.58
+    }
+   }
+  },
+  "constraint_contact_elliptic": {
+   "*": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.000195,
+     "kernel": 9.76e-05
+    }
+   },
+   "boxstack": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.000195,
+     "kernel": 9.76e-05
+    }
+   }
+  },
+  "constraint_contact_frictionless": {
+   "*": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 2.59e-05,
+     "kernel": 1.3e-05
+    }
+   },
+   "constraints": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 2.59e-05,
+     "kernel": 1.3e-05
+    }
+   }
+  },
+  "constraint_contact_pyramidal": {
+   "*": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1.86e-08,
+     "float32": 3.16,
+     "kernel": 1.58
+    }
+   },
+   "arm": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.00172,
+     "kernel": 0.00086
+    }
+   },
+   "boxstack": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.000289,
+     "kernel": 0.000144
+    }
+   },
+   "constraints": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.0006,
+     "kernel": 0.0003
+    }
+   },
+   "convex": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.000185,
+     "kernel": 9.24e-05
+    }
+   },
+   "humanoid": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.00151,
+     "kernel": 0.000756
+    }
+   },
+   "primitives": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.00952,
+     "kernel": 0.00476
+    }
+   },
+   "quadratic_frictionloss": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 4.39e-05,
+     "kernel": 2.2e-05
+    }
+   },
+   "quadruped": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.000653,
+     "kernel": 0.000327
+    }
+   },
+   "sensor": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1.86e-08,
+     "float32": 3.16,
+     "kernel": 1.58
+    }
+   }
+  },
+  "constraint_equality": {
+   "*": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 0.00402,
+     "kernel": 0.00201
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.00903,
+     "kernel": 0.00452
+    }
+   },
+   "constraints": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 0.00402,
+     "kernel": 0.00201
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.00903,
+     "kernel": 0.00452
+    }
+   }
+  },
+  "constraint_equality_connect": {
+   "*": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 0.00156,
+     "kernel": 0.000781
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.00297,
+     "kernel": 0.00148
+    }
+   },
+   "constraints": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 0.00156,
+     "kernel": 0.000781
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.00297,
+     "kernel": 0.00148
+    }
+   }
+  },
+  "constraint_equality_joint": {
+   "*": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 2.39e-05,
+     "kernel": 1.2e-05
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 1.31e-05,
+     "kernel": 6.52e-06
+    }
+   },
+   "constraints": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 2.39e-05,
+     "kernel": 1.2e-05
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 1.31e-05,
+     "kernel": 6.52e-06
+    }
+   }
+  },
+  "constraint_equality_tendon": {
+   "*": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 3.18e-05,
+     "kernel": 1.59e-05
+    }
+   },
+   "constraints": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 3.18e-05,
+     "kernel": 1.59e-05
+    }
+   }
+  },
+  "constraint_equality_weld": {
+   "*": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 0.00402,
+     "kernel": 0.00201
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.00903,
+     "kernel": 0.00452
+    }
+   },
+   "constraints": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 0.00402,
+     "kernel": 0.00201
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.00903,
+     "kernel": 0.00452
+    }
+   }
+  },
+  "constraint_friction": {
+   "*": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 2.43e-05,
+     "kernel": 1.21e-05
+    }
+   },
+   "constraints": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 1.23e-05,
+     "kernel": 6.17e-06
+    }
+   },
+   "quadratic_frictionloss": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 2.43e-05,
+     "kernel": 1.21e-05
+    }
+   }
+  },
+  "constraint_friction_dof": {
+   "*": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 2.43e-05,
+     "kernel": 1.21e-05
+    }
+   },
+   "constraints": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 1.23e-05,
+     "kernel": 6.17e-06
+    }
+   },
+   "quadratic_frictionloss": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 2.43e-05,
+     "kernel": 1.21e-05
+    }
+   }
+  },
+  "constraint_friction_tendon": {
+   "*": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 1.23e-05,
+     "kernel": 6.17e-06
+    }
+   },
+   "constraints": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 1.23e-05,
+     "kernel": 6.17e-06
+    }
+   }
+  },
+  "constraint_limit": {
+   "*": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 0.00103,
+     "kernel": 0.000516
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.000201,
+     "kernel": 0.0001
+    }
+   },
+   "arm": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 0.000176,
+     "kernel": 8.78e-05
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.000123,
+     "kernel": 6.13e-05
+    }
+   },
+   "constraints": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 0.000101,
+     "kernel": 5.03e-05
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 1.23e-05,
+     "kernel": 6.17e-06
+    }
+   },
+   "humanoid": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 0.000264,
+     "kernel": 0.000132
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.000127,
+     "kernel": 6.36e-05
+    }
+   },
+   "pendula": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 0.00103,
+     "kernel": 0.000516
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 2.09e-05,
+     "kernel": 1.05e-05
+    }
+   },
+   "quadruped": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 2.92e-05,
+     "kernel": 1.46e-05
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.000201,
+     "kernel": 0.0001
+    }
+   },
+   "tendon": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 0.000362,
+     "kernel": 0.000181
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.000187,
+     "kernel": 9.36e-05
+    }
+   }
+  },
+  "constraint_limit_joint": {
+   "*": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 0.00103,
+     "kernel": 0.000516
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.000201,
+     "kernel": 0.0001
+    }
+   },
+   "arm": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 0.000176,
+     "kernel": 8.78e-05
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.000123,
+     "kernel": 6.13e-05
+    }
+   },
+   "constraints": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 0.000101,
+     "kernel": 5.03e-05
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 1.23e-05,
+     "kernel": 6.17e-06
+    }
+   },
+   "humanoid": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 0.000264,
+     "kernel": 0.000132
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.000127,
+     "kernel": 6.36e-05
+    }
+   },
+   "pendula": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 0.00103,
+     "kernel": 0.000516
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 2.09e-05,
+     "kernel": 1.05e-05
+    }
+   },
+   "quadruped": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 2.92e-05,
+     "kernel": 1.46e-05
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.000201,
+     "kernel": 0.0001
+    }
+   },
+   "tendon": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 9.71e-05,
+     "kernel": 4.85e-05
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.000156,
+     "kernel": 7.79e-05
+    }
+   }
+  },
+  "constraint_limit_tendon": {
+   "*": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 0.000362,
+     "kernel": 0.000181
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.000187,
+     "kernel": 9.36e-05
+    }
+   },
+   "pendula": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 0.000147,
+     "kernel": 7.37e-05
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 3.72e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "tendon": {
+    "efc_pos_imp": {
+     "floor": 0.000159,
+     "float64": 1e-09,
+     "float32": 0.000362,
+     "kernel": 0.000181
+    },
+    "efc_invweight": {
+     "floor": 1e-06,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solref": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_solimp": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.9073486e-06,
+     "kernel": 1.9073486e-06
+    },
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.000187,
+     "kernel": 9.36e-05
+    }
+   }
+  },
+  "contact_assemble": {
+   "*": {
+    "cand_dist": {
+     "floor": 0.000124,
+     "float64": 9.76e-09,
+     "float32": 0.032,
+     "kernel": 0.016
+    },
+    "cand_pos": {
+     "floor": 0.2,
+     "float64": 2.02e-05,
+     "float32": 2.02e-05,
+     "kernel": 7.3e-06
+    },
+    "cand_frame": {
+     "floor": 0.967,
+     "float64": 8.97e-05,
+     "float32": 8.97e-05,
+     "kernel": 3.23e-05
+    }
+   },
+   "arm": {
+    "cand_dist": {
+     "floor": 0.000124,
+     "float64": 1e-09,
+     "float32": 0.000784,
+     "kernel": 0.000392
+    },
+    "cand_pos": {
+     "floor": 0.2,
+     "float64": 1e-09,
+     "float32": 3.64e-06,
+     "kernel": 1.91e-06
+    },
+    "cand_frame": {
+     "floor": 0.967,
+     "float64": 1e-09,
+     "float32": 1.02e-05,
+     "kernel": 5.09e-06
+    }
+   },
+   "boxstack": {
+    "cand_dist": {
+     "floor": 0.000124,
+     "float64": 1e-09,
+     "float32": 0.00151,
+     "kernel": 0.000755
+    },
+    "cand_pos": {
+     "floor": 0.2,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "cand_frame": {
+     "floor": 0.967,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "constraints": {
+    "cand_dist": {
+     "floor": 0.000124,
+     "float64": 1e-09,
+     "float32": 0.00231,
+     "kernel": 0.00115
+    },
+    "cand_pos": {
+     "floor": 0.2,
+     "float64": 1e-09,
+     "float32": 2.5e-06,
+     "kernel": 1.91e-06
+    },
+    "cand_frame": {
+     "floor": 0.967,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "convex": {
+    "cand_dist": {
+     "floor": 0.000124,
+     "float64": 1e-09,
+     "float32": 0.0008,
+     "kernel": 0.0004
+    },
+    "cand_pos": {
+     "floor": 0.2,
+     "float64": 1e-09,
+     "float32": 3.72e-06,
+     "kernel": 1.91e-06
+    },
+    "cand_frame": {
+     "floor": 0.967,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "humanoid": {
+    "cand_dist": {
+     "floor": 0.000124,
+     "float64": 1e-09,
+     "float32": 1.28e-05,
+     "kernel": 6.42e-06
+    },
+    "cand_pos": {
+     "floor": 0.2,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "cand_frame": {
+     "floor": 0.967,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "primitives": {
+    "cand_dist": {
+     "floor": 0.000124,
+     "float64": 9.76e-09,
+     "float32": 0.000321,
+     "kernel": 0.000161
+    },
+    "cand_pos": {
+     "floor": 0.2,
+     "float64": 2.02e-05,
+     "float32": 2.02e-05,
+     "kernel": 7.3e-06
+    },
+    "cand_frame": {
+     "floor": 0.967,
+     "float64": 8.97e-05,
+     "float32": 8.97e-05,
+     "kernel": 3.23e-05
+    }
+   },
+   "quadratic_frictionloss": {
+    "cand_dist": {
+     "floor": 0.000124,
+     "float64": 1e-09,
+     "float32": 4.52e-05,
+     "kernel": 2.26e-05
+    },
+    "cand_pos": {
+     "floor": 0.2,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "cand_frame": {
+     "floor": 0.967,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "quadruped": {
+    "cand_dist": {
+     "floor": 0.000124,
+     "float64": 1e-09,
+     "float32": 0.000114,
+     "kernel": 5.7e-05
+    },
+    "cand_pos": {
+     "floor": 0.2,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "cand_frame": {
+     "floor": 0.967,
+     "float64": 1e-09,
+     "float32": 3.77e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "sensor": {
+    "cand_dist": {
+     "floor": 0.000124,
+     "float64": 1e-09,
+     "float32": 0.032,
+     "kernel": 0.016
+    },
+    "cand_pos": {
+     "floor": 0.2,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "cand_frame": {
+     "floor": 0.967,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    }
+   }
+  },
+  "sensor": {
+   "*": {
+    "sensordata": {
+     "floor": 2.82,
+     "float64": 1e-09,
+     "float32": 0.000366,
+     "kernel": 0.000183
+    }
+   },
+   "quadruped": {
+    "sensordata": {
+     "floor": 2.82,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "sensor": {
+    "sensordata": {
+     "floor": 2.82,
+     "float64": 1e-09,
+     "float32": 0.000366,
+     "kernel": 0.000183
+    }
+   },
+   "actuator": {
+    "sensordata": {
+     "floor": 2.82,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    }
+   }
+  },
+  "passive_fluid": {
+   "*": {
+    "qfrc_fluid": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "actuator": {
+    "qfrc_fluid": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "arm": {
+    "qfrc_fluid": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "boxstack": {
+    "qfrc_fluid": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "constraints": {
+    "qfrc_fluid": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "convex": {
+    "qfrc_fluid": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "humanoid": {
+    "qfrc_fluid": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "pendula": {
+    "qfrc_fluid": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "primitives": {
+    "qfrc_fluid": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "quadratic_frictionloss": {
+    "qfrc_fluid": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "quadruped": {
+    "qfrc_fluid": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "sensor": {
+    "qfrc_fluid": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "tendon": {
+    "qfrc_fluid": {
+     "floor": 1.0,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    }
+   }
+  },
+  "narrowphase_hfield_capsule": {
+   "*": {
+    "contact_dist": {
+     "floor": 0.0135,
+     "float64": 0.000148,
+     "float32": 0.000148,
+     "kernel": 3.95e-06
+    },
+    "contact_pos": {
+     "floor": 0.121,
+     "float64": 0.00511,
+     "float32": 0.00511,
+     "kernel": 1.91e-06
+    },
+    "contact_frame": {
+     "floor": 0.652,
+     "float64": 8.09e-05,
+     "float32": 0.005,
+     "kernel": 0.005
+    }
+   }
+  },
+  "narrowphase_hfield_ellipsoid": {
+   "*": {
+    "contact_dist": {
+     "floor": 0.0135,
+     "float64": 0.000148,
+     "float32": 0.00133,
+     "kernel": 0.00133
+    },
+    "contact_pos": {
+     "floor": 0.121,
+     "float64": 0.00511,
+     "float32": 0.00511,
+     "kernel": 0.0027621358640099515
+    },
+    "contact_frame": {
+     "floor": 0.652,
+     "float64": 8.09e-05,
+     "float32": 0.005,
+     "kernel": 0.005
+    }
+   }
+  },
+  "narrowphase_hfield_ellipsoid@mpr": {
+   "*": {
+    "contact_dist": {
+     "floor": 0.0135,
+     "float64": 0.000148,
+     "float32": 0.0589,
+     "kernel": 0.0589
+    }
+   }
+  },
+  "narrowphase_hfield_cylinder": {
+   "*": {
+    "contact_dist": {
+     "floor": 0.0135,
+     "float64": 0.000148,
+     "float32": 0.00176,
+     "kernel": 0.00176
+    },
+    "contact_pos": {
+     "floor": 0.121,
+     "float64": 0.00511,
+     "float32": 0.00511,
+     "kernel": 0.0027621358640099515
+    },
+    "contact_frame": {
+     "floor": 0.652,
+     "float64": 8.09e-05,
+     "float32": 0.005,
+     "kernel": 0.005
+    }
+   }
+  },
+  "narrowphase_hfield_cylinder@mpr": {
+   "*": {
+    "contact_dist": {
+     "floor": 0.0135,
+     "float64": 0.000148,
+     "float32": 0.0589,
+     "kernel": 0.0589
+    }
+   }
+  },
+  "narrowphase_hfield_box": {
+   "*": {
+    "contact_dist": {
+     "floor": 0.0135,
+     "float64": 0.000148,
+     "float32": 0.000148,
+     "kernel": 3.95e-06
+    },
+    "contact_pos": {
+     "floor": 0.121,
+     "float64": 0.00511,
+     "float32": 0.00511,
+     "kernel": 1.91e-06
+    },
+    "contact_frame": {
+     "floor": 0.652,
+     "float64": 8.09e-05,
+     "float32": 0.005,
+     "kernel": 0.005
+    }
+   }
+  },
+  "narrowphase_hfield_mesh": {
+   "*": {
+    "contact_dist": {
+     "floor": 0.0135,
+     "float64": 0.000148,
+     "float32": 0.005,
+     "kernel": 0.005
+    },
+    "contact_pos": {
+     "floor": 0.121,
+     "float64": 0.00511,
+     "float32": 0.00511,
+     "kernel": 1.91e-06
+    },
+    "contact_frame": {
+     "floor": 0.652,
+     "float64": 8.09e-05,
+     "float32": 0.005,
+     "kernel": 0.005
+    }
+   }
+  },
+  "narrowphase_capsule_mesh": {
+   "*": {
+    "contact_dist": {
+     "floor": 0.00249,
+     "float64": 0.00663,
+     "float32": 0.0132,
+     "kernel": 0.00658
+    },
+    "contact_pos": {
+     "floor": 0.293,
+     "float64": 0.00943,
+     "float32": 0.00943,
+     "kernel": 1.59e-05
+    },
+    "contact_frame": {
+     "floor": 0.984,
+     "float64": 0.0397,
+     "float32": 0.0397,
+     "kernel": 0.00577
+    }
+   }
+  },
+  "narrowphase_ellipsoid_box": {
+   "*": {
+    "contact_dist": {
+     "floor": 0.00249,
+     "float64": 0.00663,
+     "float32": 0.0132,
+     "kernel": 0.00658
+    },
+    "contact_pos": {
+     "floor": 0.293,
+     "float64": 0.00943,
+     "float32": 0.00943,
+     "kernel": 0.0027621358640099515
+    },
+    "contact_frame": {
+     "floor": 0.984,
+     "float64": 0.0397,
+     "float32": 0.0397,
+     "kernel": 0.00577
+    }
+   }
+  },
+  "narrowphase_ellipsoid_box@mpr": {
+   "*": {
+    "contact_dist": {
+     "floor": 0.00249,
+     "float64": 0.00663,
+     "float32": 0.293,
+     "kernel": 0.293
+    }
+   }
+  },
+  "narrowphase_ellipsoid_mesh": {
+   "*": {
+    "contact_dist": {
+     "floor": 0.00249,
+     "float64": 0.00663,
+     "float32": 0.0132,
+     "kernel": 0.00658
+    },
+    "contact_pos": {
+     "floor": 0.293,
+     "float64": 0.00943,
+     "float32": 0.00943,
+     "kernel": 0.0027621358640099515
+    },
+    "contact_frame": {
+     "floor": 0.984,
+     "float64": 0.0397,
+     "float32": 0.0397,
+     "kernel": 0.00577
+    }
+   }
+  },
+  "narrowphase_ellipsoid_mesh@mpr": {
+   "*": {
+    "contact_dist": {
+     "floor": 0.00249,
+     "float64": 0.00663,
+     "float32": 0.319,
+     "kernel": 0.319
+    }
+   }
+  },
+  "narrowphase_cylinder_box": {
+   "*": {
+    "contact_dist": {
+     "floor": 0.00249,
+     "float64": 0.00663,
+     "float32": 0.0132,
+     "kernel": 0.00658
+    },
+    "contact_pos": {
+     "floor": 0.293,
+     "float64": 0.00943,
+     "float32": 0.00943,
+     "kernel": 0.0027621358640099515
+    },
+    "contact_frame": {
+     "floor": 0.984,
+     "float64": 0.0397,
+     "float32": 0.0397,
+     "kernel": 0.00577
+    }
+   }
+  },
+  "narrowphase_cylinder_box@mpr": {
+   "*": {
+    "contact_dist": {
+     "floor": 0.00249,
+     "float64": 0.00663,
+     "float32": 0.319,
+     "kernel": 0.319
+    }
+   }
+  },
+  "narrowphase_cylinder_mesh": {
+   "*": {
+    "contact_dist": {
+     "floor": 0.00249,
+     "float64": 0.00663,
+     "float32": 0.0132,
+     "kernel": 0.00658
+    },
+    "contact_pos": {
+     "floor": 0.293,
+     "float64": 0.00943,
+     "float32": 0.00943,
+     "kernel": 0.0027621358640099515
+    },
+    "contact_frame": {
+     "floor": 0.984,
+     "float64": 0.0397,
+     "float32": 0.0397,
+     "kernel": 0.00577
+    }
+   }
+  },
+  "narrowphase_cylinder_mesh@mpr": {
+   "*": {
+    "contact_dist": {
+     "floor": 0.00249,
+     "float64": 0.00663,
+     "float32": 0.319,
+     "kernel": 0.319
+    }
+   }
+  },
+  "narrowphase_capsule_cylinder": {
+   "*": {
+    "contact_pos": {
+     "floor": 0.0747,
+     "float64": 4.18e-05,
+     "float32": 0.005,
+     "kernel": 0.005
+    },
+    "contact_frame": {
+     "floor": 0.802,
+     "float64": 0.000108,
+     "float32": 0.005,
+     "kernel": 0.005
+    },
+    "contact_dist": {
+     "floor": 0.00106,
+     "float64": 5.07e-05,
+     "float32": 0.005,
+     "kernel": 0.005
+    }
+   },
+   "primitives": {
+    "contact_pos": {
+     "floor": 0.0747,
+     "float64": 4.18e-05,
+     "float32": 0.005,
+     "kernel": 0.005
+    },
+    "contact_frame": {
+     "floor": 0.802,
+     "float64": 0.000108,
+     "float32": 0.005,
+     "kernel": 0.005
+    },
+    "contact_dist": {
+     "floor": 0.00106,
+     "float64": 5.07e-05,
+     "float32": 0.005,
+     "kernel": 0.005
+    }
+   }
+  },
+  "narrowphase_capsule_cylinder@mpr": {
+   "*": {
+    "contact_dist": {
+     "floor": 0.00106,
+     "float64": 5.07e-05,
+     "float32": 0.288,
+     "kernel": 0.288
+    }
+   }
+  },
+  "narrowphase_capsule_ellipsoid": {
+   "*": {
+    "contact_pos": {
+     "floor": 0.0878,
+     "float64": 2.32e-05,
+     "float32": 0.005,
+     "kernel": 0.005
+    },
+    "contact_frame": {
+     "floor": 0.965,
+     "float64": 9.21e-05,
+     "float32": 0.005,
+     "kernel": 0.005
+    },
+    "contact_dist": {
+     "floor": 0.00103,
+     "float64": 1.28e-07,
+     "float32": 0.005,
+     "kernel": 0.005
+    }
+   },
+   "primitives": {
+    "contact_pos": {
+     "floor": 0.0878,
+     "float64": 2.32e-05,
+     "float32": 0.005,
+     "kernel": 0.005
+    },
+    "contact_frame": {
+     "floor": 0.965,
+     "float64": 9.21e-05,
+     "float32": 0.005,
+     "kernel": 0.005
+    },
+    "contact_dist": {
+     "floor": 0.00103,
+     "float64": 1.28e-07,
+     "float32": 0.005,
+     "kernel": 0.005
+    }
+   }
+  },
+  "narrowphase_capsule_ellipsoid@mpr": {
+   "*": {
+    "contact_dist": {
+     "floor": 0.00103,
+     "float64": 1.28e-07,
+     "float32": 0.361,
+     "kernel": 0.361
+    }
+   }
+  },
+  "narrowphase_cylinder_cylinder": {
+   "*": {
+    "contact_pos": {
+     "floor": 0.0763,
+     "float64": 0.00943,
+     "float32": 0.00943,
+     "kernel": 0.0027621358640099515
+    },
+    "contact_frame": {
+     "floor": 0.796,
+     "float64": 0.0362,
+     "float32": 0.0362,
+     "kernel": 0.0027621358640099515
+    }
+   },
+   "primitives": {
+    "contact_pos": {
+     "floor": 0.0763,
+     "float64": 0.00943,
+     "float32": 0.00943,
+     "kernel": 0.0027621358640099515
+    },
+    "contact_frame": {
+     "floor": 0.796,
+     "float64": 0.0362,
+     "float32": 0.0362,
+     "kernel": 0.0027621358640099515
+    }
+   }
+  },
+  "narrowphase_cylinder_cylinder@mpr": {
+   "*": {
+    "contact_dist": {
+     "floor": 0.0012,
+     "float64": 0.00564,
+     "float32": 0.324,
+     "kernel": 0.324
+    }
+   }
+  },
+  "narrowphase_ellipsoid_cylinder": {
+   "*": {
+    "contact_pos": {
+     "floor": 0.0891,
+     "float64": 0.00523,
+     "float32": 0.00523,
+     "kernel": 0.0027621358640099515
+    }
+   },
+   "primitives": {
+    "contact_pos": {
+     "floor": 0.0891,
+     "float64": 0.00523,
+     "float32": 0.00523,
+     "kernel": 0.0027621358640099515
+    }
+   }
+  },
+  "narrowphase_ellipsoid_cylinder@mpr": {
+   "*": {
+    "contact_dist": {
+     "floor": 0.001,
+     "float64": 0.00576,
+     "float32": 0.24,
+     "kernel": 0.24
+    }
+   }
+  },
+  "narrowphase_ellipsoid_ellipsoid": {
+   "*": {
+    "contact_pos": {
+     "floor": 0.0888,
+     "float64": 0.000138,
+     "float32": 0.005,
+     "kernel": 0.005
+    },
+    "contact_frame": {
+     "floor": 0.97,
+     "float64": 0.0229,
+     "float32": 0.0229,
+     "kernel": 0.0027621358640099515
+    }
+   },
+   "primitives": {
+    "contact_pos": {
+     "floor": 0.0888,
+     "float64": 0.000138,
+     "float32": 0.005,
+     "kernel": 0.005
+    },
+    "contact_frame": {
+     "floor": 0.97,
+     "float64": 0.0229,
+     "float32": 0.0229,
+     "kernel": 0.0027621358640099515
+    }
+   }
+  },
+  "narrowphase_ellipsoid_ellipsoid@mpr": {
+   "*": {
+    "contact_dist": {
+     "floor": 0.000935,
+     "float64": 0.00663,
+     "float32": 0.0565,
+     "kernel": 0.0565
+    }
+   }
+  },
+  "narrowphase_sphere_ellipsoid": {
+   "*": {
+    "contact_pos": {
+     "floor": 0.087,
+     "float64": 2.84e-05,
+     "float32": 0.005,
+     "kernel": 0.005
+    },
+    "contact_frame": {
+     "floor": 0.97,
+     "float64": 5.37e-05,
+     "float32": 0.005,
+     "kernel": 0.005
+    },
+    "contact_dist": {
+     "floor": 0.000958,
+     "float64": 3.93e-08,
+     "float32": 0.00173,
+     "kernel": 0.00173
+    }
+   },
+   "primitives": {
+    "contact_pos": {
+     "floor": 0.087,
+     "float64": 2.84e-05,
+     "float32": 0.005,
+     "kernel": 0.005
+    },
+    "contact_frame": {
+     "floor": 0.97,
+     "float64": 5.37e-05,
+     "float32": 0.005,
+     "kernel": 0.005
+    },
+    "contact_dist": {
+     "floor": 0.000958,
+     "float64": 3.93e-08,
+     "float32": 0.00173,
+     "kernel": 0.00173
+    }
+   }
+  },
+  "narrowphase_sphere_ellipsoid@mpr": {
+   "*": {
+    "contact_dist": {
+     "floor": 0.000958,
+     "float64": 3.93e-08,
+     "float32": 0.0357,
+     "kernel": 0.0357
+    }
+   }
+  },
+  "constraint_assemble": {
+   "pendula": {
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 2.09e-05,
+     "kernel": 1.05e-05
+    }
+   },
+   "humanoid": {
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.00151,
+     "kernel": 0.000756
+    }
+   },
+   "constraints": {
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.00903,
+     "kernel": 0.00452
+    }
+   },
+   "convex": {
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.000185,
+     "kernel": 9.24e-05
+    }
+   },
+   "tendon": {
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.000187,
+     "kernel": 9.36e-05
+    }
+   },
+   "sensor": {
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1.86e-08,
+     "float32": 3.16,
+     "kernel": 1.58
+    }
+   },
+   "quadratic_frictionloss": {
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 4.39e-05,
+     "kernel": 2.2e-05
+    }
+   },
+   "boxstack": {
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.000284,
+     "kernel": 0.000142
+    }
+   },
+   "quadruped": {
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.000653,
+     "kernel": 0.000327
+    }
+   },
+   "arm": {
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.00172,
+     "kernel": 0.00086
+    }
+   },
+   "primitives": {
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.00952,
+     "kernel": 0.00476
+    }
+   },
+   "*": {
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1.86e-08,
+     "float32": 3.16,
+     "kernel": 1.58
+    }
+   }
+  },
+  "forward": {
+   "pendula": {
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 3.93e-05,
+     "kernel": 1.96e-05
+    }
+   },
+   "humanoid": {
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.0229,
+     "kernel": 0.0114
+    }
+   },
+   "constraints": {
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.0336,
+     "kernel": 0.0168
+    }
+   },
+   "convex": {
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.00133,
+     "kernel": 0.000664
+    }
+   },
+   "tendon": {
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.0159,
+     "kernel": 0.00796
+    }
+   },
+   "sensor": {
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 6.53e-09,
+     "float32": 26.1,
+     "kernel": 13.0
+    }
+   },
+   "quadratic_frictionloss": {
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.000451,
+     "kernel": 0.000226
+    }
+   },
+   "boxstack": {
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.00402,
+     "kernel": 0.00201
+    }
+   },
+   "quadruped": {
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.0117,
+     "kernel": 0.00588
+    }
+   },
+   "arm": {
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 1e-09,
+     "float32": 0.0087,
+     "kernel": 0.00436
+    }
+   },
+   "primitives": {
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 0.000251,
+     "float32": 0.0529,
+     "kernel": 0.0264
+    }
+   },
+   "*": {
+    "efc_vel": {
+     "floor": 8.54e-05,
+     "float64": 0.000251,
+     "float32": 26.1,
+     "kernel": 13.0
+    }
+   }
+  },
+  "narrowphase_sphere_mesh": {
+   "*": {
+    "contact_pos": {
+     "floor": 0.0448,
+     "float64": 1e-09,
+     "float32": 0.005,
+     "kernel": 0.005
+    },
+    "contact_frame": {
+     "floor": 0.42,
+     "float64": 1e-09,
+     "float32": 0.005,
+     "kernel": 0.005
+    }
+   },
+   "arm": {
+    "contact_pos": {
+     "floor": 0.0448,
+     "float64": 1e-09,
+     "float32": 0.005,
+     "kernel": 0.005
+    },
+    "contact_frame": {
+     "floor": 0.42,
+     "float64": 1e-09,
+     "float32": 0.005,
+     "kernel": 0.005
+    }
+   }
+  },
+  "narrowphase_box_mesh": {
+   "*": {
+    "contact_dist": {
+     "floor": 0.00137,
+     "float64": 8.92e-05,
+     "float32": 0.005,
+     "kernel": 0.005
+    },
+    "contact_pos": {
+     "floor": 0.293,
+     "float64": 2.73e-07,
+     "float32": 0.005,
+     "kernel": 0.005
+    },
+    "contact_frame": {
+     "floor": 0.483,
+     "float64": 1.99e-06,
+     "float32": 0.005,
+     "kernel": 0.005
+    }
+   },
+   "convex": {
+    "contact_dist": {
+     "floor": 0.00137,
+     "float64": 8.92e-05,
+     "float32": 0.005,
+     "kernel": 0.005
+    },
+    "contact_pos": {
+     "floor": 0.293,
+     "float64": 2.73e-07,
+     "float32": 0.005,
+     "kernel": 0.005
+    },
+    "contact_frame": {
+     "floor": 0.483,
+     "float64": 1.99e-06,
+     "float32": 0.005,
+     "kernel": 0.005
+    }
+   }
+  },
+  "narrowphase_mesh_mesh": {
+   "*": {
+    "contact_dist": {
+     "floor": 0.00137,
+     "float64": 8.56e-05,
+     "float32": 0.005,
+     "kernel": 0.005
+    },
+    "contact_pos": {
+     "floor": 0.289,
+     "float64": 3.31e-07,
+     "float32": 0.005,
+     "kernel": 0.005
+    },
+    "contact_frame": {
+     "floor": 0.471,
+     "float64": 2.21e-06,
+     "float32": 0.005,
+     "kernel": 0.005
+    }
+   },
+   "convex": {
+    "contact_dist": {
+     "floor": 0.00137,
+     "float64": 8.56e-05,
+     "float32": 0.005,
+     "kernel": 0.005
+    },
+    "contact_pos": {
+     "floor": 0.289,
+     "float64": 3.31e-07,
+     "float32": 0.005,
+     "kernel": 0.005
+    },
+    "contact_frame": {
+     "floor": 0.471,
+     "float64": 2.21e-06,
+     "float32": 0.005,
+     "kernel": 0.005
+    }
+   }
+  },
+  "narrowphase_hfield_sphere": {
+   "*": {
+    "contact_frame": {
+     "floor": 0.652,
+     "float64": 8.09e-05,
+     "float32": 0.005,
+     "kernel": 0.005
+    }
+   },
+   "quadruped": {
+    "contact_frame": {
+     "floor": 0.652,
+     "float64": 8.09e-05,
+     "float32": 0.005,
+     "kernel": 0.005
+    }
+   }
+  },
+  "jac_dot": {
+   "*": {
+    "jacp_dot": {
+     "floor": 0.319,
+     "float64": 1e-09,
+     "float32": 0.000976,
+     "kernel": 0.000488
+    },
+    "jacr_dot": {
+     "floor": 0.837,
+     "float64": 1e-09,
+     "float32": 1.03e-05,
+     "kernel": 5.16e-06
+    }
+   },
+   "actuator": {
+    "jacp_dot": {
+     "floor": 0.319,
+     "float64": 1e-09,
+     "float32": 1.43e-05,
+     "kernel": 7.15e-06
+    },
+    "jacr_dot": {
+     "floor": 0.837,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "arm": {
+    "jacp_dot": {
+     "floor": 0.319,
+     "float64": 1e-09,
+     "float32": 2.19e-05,
+     "kernel": 1.1e-05
+    },
+    "jacr_dot": {
+     "floor": 0.837,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "boxstack": {
+    "jacp_dot": {
+     "floor": 0.319,
+     "float64": 1e-09,
+     "float32": 1.2e-05,
+     "kernel": 5.99e-06
+    },
+    "jacr_dot": {
+     "floor": 0.837,
+     "float64": 1e-09,
+     "float32": 2.99e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "constraints": {
+    "jacp_dot": {
+     "floor": 0.319,
+     "float64": 1e-09,
+     "float32": 5.88e-05,
+     "kernel": 2.94e-05
+    },
+    "jacr_dot": {
+     "floor": 0.837,
+     "float64": 1e-09,
+     "float32": 2.27e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "convex": {
+    "jacp_dot": {
+     "floor": 0.319,
+     "float64": 1e-09,
+     "float32": 4.66e-05,
+     "kernel": 2.33e-05
+    },
+    "jacr_dot": {
+     "floor": 0.837,
+     "float64": 1e-09,
+     "float32": 3.95e-06,
+     "kernel": 1.97e-06
+    }
+   },
+   "humanoid": {
+    "jacp_dot": {
+     "floor": 0.319,
+     "float64": 1e-09,
+     "float32": 6.01e-05,
+     "kernel": 3e-05
+    },
+    "jacr_dot": {
+     "floor": 0.837,
+     "float64": 1e-09,
+     "float32": 7.43e-06,
+     "kernel": 3.71e-06
+    }
+   },
+   "pendula": {
+    "jacp_dot": {
+     "floor": 0.319,
+     "float64": 1e-09,
+     "float32": 0.000362,
+     "kernel": 0.000181
+    },
+    "jacr_dot": {
+     "floor": 0.837,
+     "float64": 1e-09,
+     "float32": 3.38e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "primitives": {
+    "jacp_dot": {
+     "floor": 0.319,
+     "float64": 1e-09,
+     "float32": 1.59e-05,
+     "kernel": 7.95e-06
+    },
+    "jacr_dot": {
+     "floor": 0.837,
+     "float64": 1e-09,
+     "float32": 4.32e-06,
+     "kernel": 2.16e-06
+    }
+   },
+   "quadratic_frictionloss": {
+    "jacp_dot": {
+     "floor": 0.319,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    },
+    "jacr_dot": {
+     "floor": 0.837,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    }
+   },
+   "quadruped": {
+    "jacp_dot": {
+     "floor": 0.319,
+     "float64": 1e-09,
+     "float32": 2.04e-05,
+     "kernel": 1.02e-05
+    },
+    "jacr_dot": {
+     "floor": 0.837,
+     "float64": 1e-09,
+     "float32": 5.24e-06,
+     "kernel": 2.62e-06
+    }
+   },
+   "sensor": {
+    "jacp_dot": {
+     "floor": 0.319,
+     "float64": 1e-09,
+     "float32": 0.000976,
+     "kernel": 0.000488
+    },
+    "jacr_dot": {
+     "floor": 0.837,
+     "float64": 1e-09,
+     "float32": 1.03e-05,
+     "kernel": 5.16e-06
+    }
+   },
+   "tendon": {
+    "jacp_dot": {
+     "floor": 0.319,
+     "float64": 1e-09,
+     "float32": 1.06e-05,
+     "kernel": 5.3e-06
+    },
+    "jacr_dot": {
+     "floor": 0.837,
+     "float64": 1e-09,
+     "float32": 1.91e-06,
+     "kernel": 1.91e-06
+    }
+   }
+  }
+ }
+}

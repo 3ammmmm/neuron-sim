@@ -1,0 +1,88 @@
+"""Inline reciprocal and guarded division on resident float32 tiles."""
+
+import nki
+
+from neuron_sim.ops.operator import Operator
+from neuron_sim.runtime.conv import unary_kernel
+from neuron_sim.types import Binding
+
+OPERATOR = Operator(
+    name="prim_recip",
+    summary="Inline reciprocal and guarded division on resident float32 tiles.",
+    reference=(),
+    kernel=("build", "BINDING", "emit_recip", "emit_recip_or", "emit_div"),
+    static=(),
+    host=(),
+    device_entry=None,
+    status="chip",
+    internal=False,
+)
+
+BINDING = Binding("prim_recip", ("x",), ("recip",))
+
+
+def _table_domain(cx, magnitude, lower, upper):
+    low_ok = cx.binary("ge", magnitude, lower)
+    high_ok = cx.binary("lt", magnitude, upper)
+    cx.issue("mul", low_ok, low_ok, high_ok)
+    cx.release(high_ok)
+    return low_ok
+
+
+def _refined(cx, x, mask, kind, seed, steps):
+    if type(steps) is not int or steps < 0:
+        raise ValueError("steps must be a nonnegative build-time integer")
+    safe = cx.select(mask, x, 1.)
+    value = cx.binary(kind + "_lut", safe) if seed is None else seed(cx, safe)
+    for _ in range(steps):
+        product = cx.binary("mul", safe, value)
+        if kind == "rsqrt":
+            cx.issue("mul", product, product, value)
+        cx.issue(kind + "_step", product, product, 2. if kind == "recip" else 1.5)
+        cx.issue("mul", value, value, product)
+        cx.release(product)
+    cx.release(safe)
+    result = cx.binary(kind + "_exact", x)
+    cx.issue("copy_if", result, value, mask)
+    cx.release(value)
+    cx.release(mask)
+    return result
+
+
+def emit_recip(cx, x, *, seed=None, steps=1):
+    magnitude = cx.binary("abs", x)
+    mask = _table_domain(cx, magnitude, 2.**-40, 2.**40)
+    cx.release(magnitude)
+    return _refined(cx, x, mask, "recip", seed, steps)
+
+
+def build(m=None, G=1, *, rows=1, width=1, seed=None, steps=1):
+    return unary_kernel(m, BINDING, nki.jit, emit_recip, G, rows, width, seed, steps)
+
+
+def emit_recip_or(cx, x, mask, fill, **options):
+    safe = cx.select(mask, x, 1.)
+    inverse = emit_recip(cx, safe, **options)
+    cx.release(safe)
+    result = cx.select(mask, inverse, fill)
+    cx.release(inverse)
+    return result
+
+
+def emit_div(cx, a, b, **options):
+    magnitude = cx.binary("abs", b)
+    subnormal = cx.binary("lt", magnitude, 2.**-126)
+    cx.release(magnitude)
+    large = cx.binary("fill", b, 2.**24)
+    scale = cx.select(subnormal, large, 1.)
+    cx.release(large)
+    cx.release(subnormal)
+    denominator = cx.binary("mul", b, scale)
+    numerator = cx.binary("mul", a, scale)
+    cx.release(scale)
+    inverse = emit_recip(cx, denominator, **options)
+    cx.release(denominator)
+    result = cx.binary("mul", numerator, inverse)
+    cx.release(numerator)
+    cx.release(inverse)
+    return result

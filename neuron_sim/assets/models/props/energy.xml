@@ -1,0 +1,28 @@
+<!-- props/energy: frictionless, undamped, contact-free.  Total energy is conserved by the physics, so the
+     drift over a run measures the integrator and the arithmetic.  Written for neuron_sim. -->
+<mujoco model="props_energy">
+  <option timestep="0.001" integrator="RK4">
+    <flag contact="disable" energy="enable"/>
+  </option>
+  <worldbody>
+    <body name="link1" pos="0 0 2">
+      <joint name="j1" type="hinge" axis="0 1 0"/>
+      <geom type="capsule" fromto="0 0 0 0.5 0 0" size="0.03" mass="1.0"/>
+      <body name="link2" pos="0.5 0 0">
+        <joint name="j2" type="hinge" axis="0 1 0"/>
+        <geom type="capsule" fromto="0 0 0 0.4 0 0" size="0.03" mass="0.7"/>
+        <body name="link3" pos="0.4 0 0">
+          <joint name="j3" type="ball"/>
+          <geom type="capsule" fromto="0 0 0 0.3 0 0.1" size="0.03" mass="0.4"/>
+        </body>
+      </body>
+    </body>
+    <body name="slider" pos="0 1 1">
+      <joint name="s1" type="slide" axis="0 0 1" stiffness="40" springref="0.2"/>
+      <geom type="box" size="0.1 0.1 0.1" mass="1.5"/>
+    </body>
+  </worldbody>
+  <keyframe>
+    <key name="start" qpos="0.4 -0.7 0.9689 0.1 0.2 0.1 0.15" qvel="0.5 -1.0 0.3 0.4 -0.2 0.0"/>
+  </keyframe>
+</mujoco>

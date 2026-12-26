@@ -1,0 +1,14 @@
+"""Cloth.
+
+``Options`` and ``Solver`` are defined in ``neuron_sim.cloth.solver`` and are loaded on first use.
+"""
+
+__all__ = ["Options", "Solver"]
+
+
+def __getattr__(name):
+    if name in __all__:
+        from neuron_sim.cloth import solver
+
+        return getattr(solver, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

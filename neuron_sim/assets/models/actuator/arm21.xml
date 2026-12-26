@@ -1,0 +1,28 @@
+<!-- Copyright 2021 DeepMind Technologies Limited
+
+     Adapted from https://github.com/google-deepmind/mujoco; upstream terms apply to the original portions.
+     Upstream file: mjx/mujoco/mjx/test_data/actuator/arm21.xml (MuJoCo 4.1.0), unchanged apart from this comment.
+-->
+
+<mujoco model="2-link 1-muscle arm">
+  <worldbody>
+    <body>
+      <geom type="capsule" size="0.01" fromto="0 0 0 1 0 0"/>
+      <site name="s0" pos="0 0 0.01"/>
+      <joint type="slide" axis="1 0 0"/>
+      <body pos="1 0 0">
+        <geom type="capsule" size="0.01" fromto="0 0 0 1 0 0"/>
+        <site name="s1" pos="1 0 0.01"/>
+      </body>
+    </body>
+  </worldbody>
+  <tendon>
+    <spatial name="tendon" width="0.01">
+      <site site="s0"/>
+      <site site="s1"/>
+    </spatial>
+  </tendon>
+  <actuator>
+    <muscle tendon="tendon" lengthrange="0 2" force="1" ctrllimited="true" ctrlrange="0 1"/>
+  </actuator>
+</mujoco>

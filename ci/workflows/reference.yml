@@ -1,0 +1,112 @@
+# Reference tier: static checks, the reference test suite and a wheel install without the toolchain.
+# Not active in this folder. See ci/README.md for how to enable it.
+name: Reference
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Static checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4  # pin to a commit SHA before enabling
+      - uses: actions/setup-python@v5  # pin to a commit SHA before enabling
+        with:
+          python-version: "3.12"
+      - name: Install ruff
+        run: python -m pip install "ruff==0.17.7"  # pinned: a new release can add rules under the selected prefixes
+      - name: Lint
+        run: ruff check .
+      - name: Imports resolve and every test file collects
+        run: python -B tools/check_imports_static.py --collection --quiet
+      - name: Package layout
+        run: python -B tools/check_package.py --strict
+      - name: Operator manifest is up to date
+        run: python -B tools/build_manifest.py --check
+      - name: Documentation pages are up to date
+        run: python -B tools/build_docs_catalogue.py --check
+      - name: Release check
+        run: python -B tools/check_release.py
+
+  reference:
+    name: Reference tests (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04]
+        python: ["3.12", "3.13", "3.14"]
+        # Enable these when the repository is public: on a private repository their minutes cost more.
+        # include:
+        #   - os: ubuntu-24.04-arm
+        #     python: "3.12"
+        #   - os: macos-15
+        #     python: "3.12"
+        #   - os: windows-2025
+        #     python: "3.12"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4  # pin to a commit SHA before enabling
+      - uses: actions/setup-python@v5  # pin to a commit SHA before enabling
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install
+        run: python -m pip install ".[test,mesh]" pytest-xdist
+      - name: Show the environment
+        run: python -m neuron_sim.ops.toolchain
+      - name: Test
+        run: python -m pytest -m "not simulator and not compiled and not chip" -n auto -ra
+
+  wheel:
+    name: Wheel without the toolchain
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4  # pin to a commit SHA before enabling
+      - uses: actions/setup-python@v5  # pin to a commit SHA before enabling
+        with:
+          python-version: "3.12"
+      - name: Build the wheel
+        run: python -m pip wheel --no-deps . -w dist
+      - name: Install the wheel in a fresh environment outside the checkout
+        run: |
+          python -m venv "$RUNNER_TEMP/wheel-env"
+          "$RUNNER_TEMP/wheel-env/bin/python" -m pip install dist/*.whl
+      - name: The reference device is ready
+        working-directory: ${{ runner.temp }}
+        run: |
+          "$RUNNER_TEMP/wheel-env/bin/python" -m neuron_sim.ops.toolchain --require reference
+      - name: Build a Sim and step it on the reference device
+        working-directory: ${{ runner.temp }}
+        run: |
+          "$RUNNER_TEMP/wheel-env/bin/python" -c '
+          import sys
+          import neuron_sim as ns
+          sim = ns.Sim(ns.asset("pendula"), nenv=2, device="reference")
+          sim.step(1)
+          assert sim.read("qpos")["qpos"].shape[0] == 2
+          assert "nki" not in sys.modules, "the reference device imported nki"
+          print("reference step: ok")
+          '
+      - name: The toolchain is not part of the plain install
+        working-directory: ${{ runner.temp }}
+        run: |
+          if "$RUNNER_TEMP/wheel-env/bin/python" -c "import nki" 2>/dev/null; then
+            echo "nki is importable after a plain install; it must come only with the simulator or trn extra"
+            exit 1
+          fi

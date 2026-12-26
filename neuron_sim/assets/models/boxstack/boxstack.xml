@@ -1,0 +1,35 @@
+<!-- boxstack: three boxes stacked on a plane, slightly offset and rotated, plus one loose box that
+     tumbles against the stack.  Written for neuron_sim; not derived from any other model.
+     Exercises plane-box and box-box contacts, resting contact, and friction (condim 3). -->
+<mujoco model="boxstack">
+  <option timestep="0.002" solver="Newton" iterations="50" tolerance="1e-10" cone="pyramidal"/>
+  <default>
+    <geom friction="0.8 0.005 0.0001" solref="0.01 1" condim="3"/>
+  </default>
+  <worldbody>
+    <light pos="0 0 3" dir="0 0 -1" directional="true"/>
+    <camera name="side" pos="1.6 -1.6 0.9" xyaxes="0.707 0.707 0 -0.25 0.25 0.935"/>
+    <geom name="floor" type="plane" size="5 5 0.1"/>
+    <body name="box0" pos="0 0 0.101">
+      <freejoint/>
+      <geom name="box0" type="box" size="0.2 0.2 0.1" mass="2.0"/>
+    </body>
+    <body name="box1" pos="0.03 -0.02 0.303" euler="0 0 12">
+      <freejoint/>
+      <geom name="box1" type="box" size="0.15 0.15 0.1" mass="1.0"/>
+    </body>
+    <body name="box2" pos="-0.02 0.03 0.485" euler="0 0 -25">
+      <freejoint/>
+      <geom name="box2" type="box" size="0.1 0.1 0.08" mass="0.5"/>
+    </body>
+    <body name="loose" pos="0.45 0.05 0.35" euler="20 35 10">
+      <freejoint/>
+      <geom name="loose" type="box" size="0.07 0.05 0.04" mass="0.3"/>
+    </body>
+  </worldbody>
+  <keyframe>
+    <key name="rest" qpos="0 0 0.101 1 0 0 0   0.03 -0.02 0.303 0.9945 0 0 0.1045   -0.02 0.03 0.485 0.9763 0 0 -0.2164   0.45 0.05 0.35 0.93 0.2 0.28 0.13"/>
+    <key name="push" qpos="0 0 0.101 1 0 0 0   0.03 -0.02 0.303 0.9945 0 0 0.1045   -0.02 0.03 0.485 0.9763 0 0 -0.2164   0.45 0.05 0.35 0.93 0.2 0.28 0.13"
+         qvel="0 0 0 0 0 0   0.3 0 0 0 0 0   0 0 0 0 0 1   -1.5 0 0.5 2 1 0"/>
+  </keyframe>
+</mujoco>

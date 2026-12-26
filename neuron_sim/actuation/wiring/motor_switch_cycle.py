@@ -1,0 +1,49 @@
+"""Force-stage member ``motor_switch_cycle``: DC windings switched by edge-aligned PWM within a step.
+
+The law actuator force is the signed voltage applied during the on part of each switching period
+(constants ``period`` in seconds and ``duty`` in [0, 1], scalar or per actuator). The force is the
+step's mean torque. State ``motor_switch_cycle_current`` and ``_phase`` (time into the switching period,
+fed back on the next step; zero at the start), the step's ``_electrical_work`` and ``_copper_loss``, and
+``_over_budget`` (a motor that needed more switching intervals than the operator allows keeps its state
+and gives zero force).
+"""
+
+import numpy as np
+
+from neuron_sim import ops
+from neuron_sim.actuation.wiring import chain
+from neuron_sim.actuation.wiring.motor_current import check_winding, parameters, timestep
+
+STAGE = 'force'
+READS = ('qvel',)
+CONSTANTS = ('resistance', 'inductance', 'torque_constant', 'period', 'duty')
+
+
+def state(constants):
+    return (('current', ('nu',), 'real'), ('phase', ('nu',), 'real'), ('electrical_work', ('nu',), 'real'),
+            ('copper_loss', ('nu',), 'real'), ('over_budget', ('nu',), 'bool'))
+
+
+def check(model, constants, nenv=None):
+    """Refuse constants the insert cannot run with when the step is declared, naming the constant:
+    ``resistance``, ``inductance``, ``torque_constant`` as ``motor_current.check_winding``; ``period`` positive
+    (the phase starts at zero and must stay below it) and ``duty`` in [0, 1], scalar, per actuator or per
+    environment."""
+    name, shape = 'motor_switch_cycle', (model.nu,)
+    check_winding(name, constants, model.nu, ('resistance', 'inductance', 'torque_constant'))
+    chain.constant(name, 'period', constants['period'], shape, positive=True, env=nenv)
+    duty = chain.constant(name, 'duty', constants['duty'], shape, nonnegative=True, env=nenv)
+    if np.any(duty > 1):
+        chain.refuse(name, f'constant duty must lie in [0, 1], got {duty[duty > 1].flat[0]!r}')
+
+
+def apply(m, d, ctrl, force, state, *, resistance, inductance, torque_constant, period, duty):
+    voltage = force['actuator_force']
+    dtype, shape = voltage.dtype, voltage.shape
+    motor = parameters(dtype, shape[1:], resistance, inductance, torque_constant)
+    period, duty = parameters(dtype, shape, period, duty)
+    result = ops.reference('motor_switch_cycle')(d.actuator_moment, d.qvel, voltage, state['current'],
+                                                 timestep(m, dtype), *motor, period, state['phase'], duty)
+    return ({'actuator_force': result.actuator_force},
+            {'current': result.current, 'phase': result.phase, 'electrical_work': result.electrical_work,
+             'copper_loss': result.copper_loss, 'over_budget': result.over_budget})

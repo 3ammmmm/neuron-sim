@@ -1,0 +1,1159 @@
+# Changelog
+
+All notable changes to neuron_sim are listed in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html). While the major version is 0, a minor release may
+change the public interface; a patch release contains fixes only. `docs/release-process.md` describes how a
+release is made.
+
+## [Unreleased]
+
+The device-side work in this section (new kernels, the wide, bricked and streamed paths, and their size limits on
+the simulator and trainium) is written and checked by reading and static checks. None of it has run yet on the
+simulator or a chip.
+
+### Added
+
+- `python -m neuron_sim.ops.toolchain` prints the installed toolchain and, for each device, whether it is ready.
+  `--require <device>` exits with status 1 and prints the reasons and the install command when the device is not ready;
+  `--json` prints the same facts as JSON.
+- `docs/install.md`: what runs where, and how to install for the `cpu`, `simulator` and `trainium` devices, with pip
+  and with uv.
+- The package ships `py.typed`, so type checkers read its annotations.
+- `THIRD_PARTY_NOTICES.md`: the upstream projects that files of this repository are adapted from, generated from the
+  headers of those files.
+- `ns.Scene` composes a simulation in Python: `add_robot`, `add_plane`, `add_box`, `add_sphere`, `add_capsule`,
+  `add_cylinder`, `add_mesh` (OBJ and STL), `add_camera`, `add_light`, `add_terrain`, `add_drone`, `add_deformable` and
+  `add_options`, then `build(nenv, device)` returns an `ns.Sim`.
+- Entity handles (`sim.entity(name)`, `scene.entity(name)`) find dofs, joints and links by name, read and write `qpos`
+  and `qvel` per environment, give base and link poses and world velocities, and drive PD actuators with
+  `control_dofs_position`, `control_dofs_velocity` and `control_dofs_force`.
+- `scene.add_robot(..., world=False)` leaves out the floor, lights, sites and cameras that the robot file puts directly
+  in its world body, except the sites and cameras the file's sensors, tendons, actuators or equalities name; by default
+  they all come along and `pos` and `quat` move them with the robot.
+- The keyframes of a robot file are kept on its entity: `entity.keyframes` lists them and `entity.keyframe(name)`
+  returns a pose in the entity's `qpos` and `qvel` order, with a free base moved by the `pos` and `quat` it was added
+  with.
+- `entity.sites`, `entity.site(name)` and `entity.get_sites_pos(sites, env_ids)` give the sites on an entity's bodies
+  and their world positions.
+- `sim.joint(name)` gives the `qpos` and `qvel` columns, type and range of one joint of the whole model, and
+  `JointInfo.qvel` holds the velocity columns of a joint.
+- `sim.sensor(name, env_ids)` returns the readings of one model sensor; in a scene the short name without the entity
+  prefix works when it is unique.
+- `sim.reset_counts(env_ids)` returns how many times each environment has been reset.
+- `sim.warmup()` runs one step and puts the state back, so the step program is compiled before a timed loop;
+  `scene.build` calls it on trainium (`warmup=None`, the default) or when `warmup=True`.
+- `sim.last_run()` describes how the last step or forward of a Sim ran: the device, the route, the speed settings in
+  force and, under `settings_ignored`, why a setting was dropped.
+- `ns.GymBatch` turns a scene or a Sim into a batch of reinforcement-learning environments, with autoreset, seeding,
+  reset noise and action, observation and reward callbacks.
+- `ns.rigid.Options(integrator=...)` replaces the integrator before the model is checked, also with contact
+  `Options(nonconvex=...)`, in `ns.Sim` and `Scene.build`: a model whose own integrator is `implicit` or `discrete`
+  loads.
+- `ns.rigid.model_overrides(model, nenv, dtype, names)` returns the starting body tables of
+  `ns.rigid.Options(body_override=True)`.
+- Boxes and meshes collide with height fields of any size on every device, in a window of the field that follows the
+  solid, with at most 50 contacts per pair; analytic cones work on large fields next to plain boxes and meshes.
+- `ns.contact.pair_devices()` lists every pair of geom shapes with the devices its contact routine is verified on.
+- `sim.query("equality_violation")` returns the position and rotation error of every equality constraint.
+- `ns.actuation.Chambers` and `ns.actuation.Options(chambers=...)` attach dual-chamber fluid actuators to the general
+  drive (`drive=None` or `drive="general"`), on every device. The activation `act` and `act_dot` widen to the new
+  actuators, also after a reset. Before, `dual_chamber_drive` had no public switch.
+- `scene.add_deformable(kind, ...)` adds MPM, SPH, PBD, FEM, cloth and cable bodies from shapes, surface meshes or
+  tetrahedral files, with materials from `ns.deformables`, pins, attachments to rigid bodies (`attach=`) and SPH
+  coupling (`couple=`); it returns an `ns.DeformableEntity` that reads and writes positions and velocities per
+  environment.
+- `scene.add_deformable` also takes tetrahedral meshes as arrays (`tets=`, such as `ns.usd.tet_meshes`) and particle
+  positions (`points=`, such as `ns.usd.particles`); `ns.deformables.point_particles` is the sampler behind `points=`.
+- `DeformableEntity.attachments` and `DeformableEntity.attachment_gaps()` show how far each attached point is from the
+  point of its rigid body it was tied to.
+- `ns.deformables.fem_tables`, `fem_mesh` and `fem_state` build the FEM tables by hand.
+- `sph_volume_sources` takes an optional `source_latent_heat` constant (J/kg), so fluid fed into a melt also brings its
+  latent heat.
+- Tactile pads: `ns.sensors.taxel_grid` and `sim.query("tactile_taxels", grid=..., capacity=...)`.
+- `sim.query("range_scan", scan=...)` casts lidar patterns and height grids from a site and reads camera depth images.
+- Cameras: `sim.camera(name).render()` returns rgb, depth, segmentation and normal images of every environment,
+  `camera.set_pose` moves a camera, `ns.VideoWriter` writes videos or PNG frames, and `ns.preview` draws one environment
+  with MuJoCo's own renderer.
+- `camera.published(...)` returns one camera's part of the lit frame that the step publishes with
+  `ns.render.Options(lighting=True)`, in the format of `camera.render()`, without rendering again.
+- `ns.write_png(path, image)` writes a PNG with the standard library only, and `ns.to_rgb8(image)` turns float colours
+  into 8-bit colours.
+- A path tracer: `ns.render.Options(pathtrace=ns.render.PathTrace(...))` and `sim.query("pathtrace")` give linear, sRGB,
+  albedo, normal, depth and segmentation images, with materials (`ns.render.PathMaterial`), lights
+  (`ns.render.PathLight`), environments (`ns.render.PathEnvironment`), user textures (`ns.render.PathImage`), filmic
+  tone mapping and a denoiser (`ns.render.Denoise`). By default it hides geoms in groups 3, 4 and 5, where models
+  usually keep their collision shapes, as MuJoCo's viewer does.
+- Path-traced frames can be made inside the step loop with `PathTrace(every=N)` and read with
+  `sim.query("pathtrace", latest=True)` or `camera.render(mode="pathtrace")`; `PathTrace(resident=True)` keeps the path
+  state on the device for the whole render.
+- `sim.save`, `sim.restore`, `sim.get_state`, `sim.set_state` and `ns.State` save and restore every environment, with
+  `selected=` for the rows to change. On these calls and `sim.fork`, `labels=` names row identities and `env_ids`
+  always means row indices.
+- `sim.clone(src_ids, dst_ids)` copies environments, and `sim.fork(path)` and `ns.load(path, like=sim)` make a new Sim
+  from a checkpoint.
+- `remap=True` on `sim.restore` and `sim.set_state` restores a file saved from a model whose named elements were put in
+  another order.
+- Reset policies: `sim.reset(env_ids, policy=...)` takes `ns.reset.JointUniform`, `FreeBody`, `RigidTransform`,
+  `StateBank`, `InitialNoise`, `Chain` or any callable.
+- `ns.randomize` draws body mass, centre of mass, inertia, payloads and contact material per environment, with host
+  functions (`mass`, `com`, `inertia`, `payload`, `redistribute`, `material`, `stream`) and a step switch
+  (`ns.randomize.Options`) that draws again on every reset.
+- `ns.randomize.apply_material(sim, tables)` installs per-environment contact material tables, such as those of
+  `ns.randomize.material`, for the steps that follow.
+- USD: `ns.Sim` with a `.usda` file, `ns.usd.compile` and `ns.usd.load` read rigid stages; `ns.usd.tet_meshes`,
+  `particles`, `meshes`, `cloth_materials`, `cloth_layout`, `curves` and `cable_materials` read deformable inputs;
+  `ns.usd.limit_sources(sim, env)` maps limit rows back to USD joints on every device.
+- `entity.inverse_kinematics(link, pos, quat, ...)` and `ns.robotics.inverse_kinematics` solve batched inverse
+  kinematics, one target per environment; `local_pos=` aims a point fixed in the link instead of its origin, and
+  `ns.robotics.pose_error` gives the pose error. With `device="trainium"` on a Sim that packs several environments per
+  partition (`ns.envs_per_partition` above 1), inverse kinematics raises `ns.errors.DeviceError` before anything is
+  written.
+- Quadrotor drones: `scene.add_drone`, `ns.robotics.drone_spec`, `ns.robotics.Drone` and `ns.robotics.RotorModel`.
+  `scene.add_drone(file=...)` and `ns.robotics.drone_spec(file=...)` take every source `scene.add_robot` takes: a path,
+  MJCF text, a shipped model name or a `mujoco.MjSpec`.
+- Terrains: `ns.terrain` makes height-field terrains, `ns.terrain.grid` lays out tiles by difficulty, and
+  `scene.add_terrain` adds one to a scene.
+- Speed settings `ns.envs_per_partition(G)`, `ns.convergence_exit()`, `ns.balance_engines()`, `ns.dense_inertia()` and
+  `ns.matrix_engine_hessian()`, next to `ns.fused()`, `ns.substeps(K)` and `ns.shards()`.
+- `fused_step.max_envs_per_partition(model)` and `fused_step.footprint(model, G)`, in `neuron_sim.runtime.fused`, give
+  the largest packing that fits on chip and where the on-chip memory goes.
+- `sim.forward()` and `scene.build(...)` work inside `ns.envs_per_partition`: on the simulator the forward runs with one
+  environment per partition; on trainium packed state is copied through the host.
+- Examples: five tutorials and a folder of examples per topic under `examples/`, each with `--device`, `--nenv`,
+  `--steps` and `--out` and a `summary.json`.
+- A documentation site (mkdocs) with guides, topic pages, a generated operator catalogue and API reference.
+- `tools/build_docs_catalogue.py` generates the operator catalogue, the API pages and the examples gallery, and checks
+  the site and the public names used in the pages.
+- `docs/release-process.md` and the CI configuration in `ci/`.
+- `tools/check_release.py`: a static release check for version consistency, dependency floors, licence files, upstream
+  headers, machine paths, wording, secrets and file sizes.
+- `tools/check_imports_static.py` checks, without importing anything, that every in-repository import, name, fixture and
+  patch target resolves and that every test file can be collected.
+- `tools/bench/bench.py` and `tools/bench/mujoco_baseline.py` benchmark the engine and MuJoCo on the CPU with the same
+  scenes, settings and timing, and write JSON reports.
+- On the simulator and trainium an elastic FEM mesh whose step does not fit one SBUF partition runs on a wide path:
+  one environment over the 128 partitions of a launch, one launch per environment, with the element-node exchanges on
+  the matrix engine. `scene.build` picks the path by size and sets `ns.fem.Options(partitions=128)` for it; up to
+  73,216 tetrahedra fit (fewer with more than about 86,000 nodes). Meshes that fit one partition keep the same kernels
+  and results as before. The wide path runs the elastic advance with gravity, material damping and its stress state,
+  and `sim.reset(env_ids=...)` and the indexed reset of its fields on both devices. It needs no history, FEM terms or
+  step options (refused at attach, by name) and no `ns.envs_per_partition` above 1, and it matches the reference
+  device to float32 rounding, not bit for bit.
+- On the simulator, nodes attached to a rigid body (`attach=`) on a mesh beyond one partition run on the wide path:
+  the FEM-rigid link keeps the links and bodies in every partition and meets the mesh nodes on the matrix engine.
+  `ns.coupling.Link("fem", "rigid", ..., partitions=128)`, set by `scene.build`. Trainium refuses it with the reason,
+  as it does the link's heat term, `temperature` and variants on the wide path. `scene.build` refuses a scene with
+  more attached nodes than the wide exchange holds, with the bytes.
+- On the simulator and trainium an elastic FEM mesh too large for the wide path, without `attach=`, streams from
+  device memory: the fields stay in HBM and five stage kernels pass them through SBUF a few rows at a time, so SBUF no
+  longer grows with the mesh. `scene.build` picks it (still `partitions=128`). Limits: HBM (about 824 bytes per
+  tetrahedron and 184 per node per environment, plus 200 bytes per tetrahedron once, against about 12 GiB per core,
+  est.), the mesh order (a voxel cross-section up to about 100 x 100 cells) and time. The 98,304-tetrahedron box fits
+  152 environments. `scene.build` refuses a mesh or an environment count beyond it with the windows or the bytes.
+- `ns.fem.Options(partitions=...)`: SBUF partitions per environment of the elastic step on the devices. `None` (the
+  default) and 1 keep one environment per partition; 128 asks for the wide path, or the streamed path for a mesh too
+  large for it. cpu ignores it.
+- `examples/fem/beam.py --large` builds a 52,728-tetrahedron beam with a 1e-4 s step, which runs on the wide path on the
+  simulator and trainium.
+- Internal: `fem_wide_layout` (mesh ordering, corner gather and scatter schedules over P partitions, coverage check,
+  host model) and the wide `fem_resident` stages, which the simulator runs through `fem_step_entry` as a staged plan.
+- On the simulator and trainium, an MPM (`MpmElastic`) scene whose step does not fit one SBUF partition now builds:
+  `scene.build` spreads each environment over the 128 partitions of a NeuronCore (numeric `mpm_partitions` = 128, one
+  environment per launch), with the particle-grid exchange on the matrix engine (internal `mpm_wide_step`). Up to 25,600
+  particles fit on the smallest grid, and 125 to 1,000 particles on grids of up to 59 x 59 x 59 nodes; the exchange is
+  limited to 1,000,000 instructions per step. Results agree with today's step to float32 rounding. A scene that fits
+  one partition keeps today's kernel and numbers.
+- `ns.mpm.Options` and `step_mpm.enable` apply a model's `mpm_partitions` to its stored fields on the simulator and
+  trainium (`step_mpm.prepare`); with it they refuse other operators, terms and fibers.
+- `examples/mpm/jelly_on_ground.py --large`: a cube of 8,000 particles on every device, spread over 128 partitions on
+  the simulator and trainium.
+- New internal `mpm_spatial_step`: the brick and bucket planner, host re-bucketing and the reference model of the wide
+  MPM step's bucketed transfers.
+- Internal: `fem_stream_layout` (groups, windows and loop segments of the streamed stages, check, host models) and
+  the five streamed `fem_resident` stages; the wide FEM-rigid exchange, node update and field sums.
+- On the simulator and trainium, an MPM (`MpmElastic`) scene too large for the spread step now builds too, on one of two
+  new paths:
+  - Bricks: when a brick plan fits, `scene.build` cuts the grid into bricks planned from the particles and declares
+    `mpm_brick_rows`, `mpm_rebucket` = 1 and, as `mpm_nparticle`, the slots of all buckets. The step moves particles
+    between buckets on the device. 8,000 particles fit on 43 x 43 x 43 nodes, about 27,000 on 20 x 20 x 20.
+  - Streamed from HBM: otherwise the particles stay in HBM and pass through the grid a block of rows at a time
+    (`mpm_stream_rows`, `mpm_stream_buffers`; internal `mpm_stream_step`). Grids of up to 59 x 59 x 59 nodes fit.
+    Particles are bounded by the HBM of a core (about 1.2 kB per particle and environment, est.; up to about ten
+    million on a small grid) and by 100,000,000 exchange instructions per step.
+  - Both paths also need their environments in HBM. The `SceneError` beyond them names the closest brick plan, the
+    most environments and the most streamed particles.
+- `ns.mpm.Solver.rebucket(env_ids=None)` moves on the host the particles the bricked step could not place (flagged in
+  `abnormal`). With `mpm_rebucket`, `read` and `write` give and take per-particle fields in particle order (by
+  `particle_id`). The attach puts the state in bucket order and gives each `-1` id an unused one.
+- `examples/mpm/jelly_on_ground.py --huge`: a cube of 97,336 particles on every device, streamed from HBM on the
+  simulator and trainium.
+- An SPH liquid too large for the all-pairs step now builds on every device: `scene.build` gives it the cell-sorted
+  step (`ns.sph.SortedConfig`, `ns.sph.sorted_state`, `sim.solver("sph")` a `ns.sph.SortedSolver`). Boundary samples
+  become boundary particles, the slots are sorted by cell and each particle keeps a padded neighbour list that is
+  rebuilt only after a particle moves half a skin. On the simulator and trainium one environment spans the 128
+  partitions of a launch with its particles in device memory: up to about 300,000 fluid and boundary particles per
+  environment (an estimate), about 690 bytes each; `scene.build` refuses a scene whose stage kernels need more than
+  one SBUF partition or whose environments do not fit the HBM of a NeuronCore. On cpu a scene takes it when the
+  all-pairs state passes 256 MiB per environment (about 2,800 particles in float32, 2,200 in float64), and says so
+  in a warning. Scenes that fit the all-pairs step keep it, with the same kernels and numbers. The step runs the
+  default advance only (no terms, variants, term state, frame or `couple=`), and on the simulator and trainium one
+  external force per environment (gravity with one particle mass). It agrees with the all-pairs step to float32
+  rounding.
+- `examples/sph/liquid_in_box.py --scene large`: 60,000 particles in a 3 m tank on the cell-sorted step; `--scene full`
+  (432 particles) now also builds on the simulator and trainium.
+- New internal `sph_sorted_step` (the cell-sorted contract and its NumPy reference model), `sph_wide_step` (its five
+  stage kernels at 128 partitions per environment) and `step_sph_sorted` (the advance for Sim); `sph_resident` gains
+  `sorted_program`.
+- `scene.add_deformable("sph", ..., step=None|"all-pairs"|"cell-sorted")` chooses the SPH step. `None` (the default)
+  picks by size as before; `"all-pairs"` keeps the all-pairs step at any size (a device scene that does not fit is
+  refused); `"cell-sorted"` takes the cell-sorted step at any size and is refused with `couple=`. Every SPH body of
+  a scene must give the same `step`.
+- Internal: `neuron_sim.runtime.exchange_ops` (gather, scatter and sums between the partitions of one environment on
+  the matrix engine) and fields placed over P partitions per environment in the runtime, which the wide, bricked and
+  streamed paths use. Kernels with one environment per partition do not change.
+- `sim.forward(env_ids=...)` runs the forward for the given rows only; every other row keeps its exact bytes.
+- `sim.solver("actuation").write(..., persist=True)` makes the written values (PD gains, `pd_law` and drive-chain
+  inputs) the reset values of those rows. Without it, written values last until the next `sim.reset` of those rows,
+  autoresets included.
+- `sim.solver("cable").diverged()` names the environments whose cable went non-finite, and
+  `sim.solver("coupling").diverged()` names the environments a coupling link holds. The coupling method covers the
+  cable-rigid link, every carried link (the five cable links and nine more, such as sph-fem, sph-mpm-rigid and the
+  cloth-pbd anchor), the pbd-fem link, the cloth-rigid, fem-rigid, sph-rigid, mpm-rigid and pbd-rigid links and the
+  cloth-pbd binding; other links raise `NotImplementedError`. Those rows are kept as they are, the other
+  environments keep stepping, and `sim.reset` recovers them. Before, one such environment stopped the whole batch.
+- `action_slew_profile` reports flag 8 (`HELD`) for a row it held because its command or history was not finite.
+  Before, a held row reported 0, the same as a clean row.
+- The `drive_thermal` insert takes an optional `enabled` input, so `scene_drive_thermal` tables plug in directly.
+  A disabled slot passes its force through, keeps its temperature and makes no heat.
+
+### Changed
+
+- Python 3.12 or newer is required (`requires-python = ">=3.12"`). The `simulator` and `trainium` devices need Python
+  3.12, 3.13 or 3.14, the versions the Neuron toolchain packages are built for.
+- The package accepts any MuJoCo 4.1.x. The `test` extra pins MuJoCo 4.1.0, the version the test tolerance tables were
+  measured with.
+- NumPy 2.2 or newer is required (the reference code uses `np.matvec` and `np.vecmat`).
+- The `simulator` extra requires `nki>=0.8.0`; the `trn` extra requires `nki>=0.8.0`, `neuronx-cc>=2.29` and
+  `nrtpy>=2.36`, both from the AWS Neuron package index. The `[tool.uv]` section makes uv take these three packages from
+  that index only.
+- The `ToolchainMissing` message names the problem with the toolchain package and the command that installs it from the
+  source tree.
+- A missing toolchain raises `ToolchainMissing` with the install command and
+  `python -m neuron_sim.ops.toolchain --require <device>`. This covers `nki` on the simulator, for the plain and the
+  fused step, `nrtpy` on trainium, and the placeholder `nrtpy` package from the public index. `device="trainium"`
+  without `/dev/neuron0` raises `ns.errors.DeviceError` (a `ValueError`). Before, these gave a plain `RuntimeError` or
+  `AttributeError` with no fix. `docs/install.md` and `docs/faq.md` say which call raises each error on each device.
+- More first errors say what to do. `ns.Sim("humanoid")` raises `InvalidArgumentError` that points to
+  `ns.asset("humanoid")`, instead of the loader's file error. Contact `Options(nonconvex=...)` without SciPy raises
+  `ns.errors.DependencyError` that names the `mesh` extra. The hints for unsupported models say what to change.
+- A bad value in a topic's Options raises `ns.errors.OptionsError`, and a value of the wrong type raises
+  `ns.errors.InvalidTypeError`, in every topic. Each message starts `<topic> Options.<field>: ...`, and the new
+  `ns.errors.options_label(topic, field)` builds that prefix. Before, there were about ten forms, such as `cable: ...`
+  and `cloth options: ...`, and render, cable, cloth and actuation raised a plain `ValueError`. `OptionsError` is a
+  `ValueError`, so `except ValueError` clauses still catch it.
+- The package version is defined once, in `neuron_sim.__version__`, and `pyproject.toml` reads it from there.
+- The source distribution holds the package, its model files, the README, the changelog and the licence files; tests,
+  tools, examples and documentation sources stay in the repository. The wheel holds the modules and the listed package
+  data, and every model file under `neuron_sim/assets/models/` ships, in any folder depth.
+- The upstream licence texts, `LICENSES/Apache-2.0.txt` and `LICENSES/BSD-3-Clause-libccd.txt`, ship in the wheel and
+  the source distribution, and `THIRD_PARTY_NOTICES.md` names the text for each project. `tools/check_release.py`
+  fails when a licence text is missing or not listed in `license-files`.
+- The `test` extra includes scipy. The tests that need scipy skip when it is not installed; before, `pytest` stopped
+  while collecting them.
+- Internal: kernels that took a variable-length input list now name their inputs: the trainium pbd-rigid clear kernel
+  and two cable kernels (the no-edge drag kernel and the step entry with added fields). Optional inputs default to
+  None, the build refuses more inputs than the kernel names, and the package check refuses a new variable-length
+  kernel. Port order and kernel bodies do not change.
+- Devices are named `"cpu"` (also `"reference"`), `"simulator"` and `"trainium"` (also `"trn"`), in any case, by
+  `ns.Sim`, `Scene.build`, `ns.GymBatch` and `ns.ops.run`; `sim.device`, run records, accounting and error messages use
+  these names. `python -m neuron_sim.ops.toolchain --require` still takes `reference`, `simulator` or `trainium`.
+- Operator status texts (`op.verified`) read "verified on Trainium", "verified in the NKI simulator" or "reference
+  only".
+- `op.verified` reads "host code, no kernel" for host-side operators reached with `ns.ops.locate`, and "kernel not
+  verified, no reference" for operators with an unverified kernel and no reference, such as `dense_mass` and
+  `hessian_matrix_engine`. Before, both read "reference only". The catalogue pages use the same words.
+- Operator status corrected where no chip test stands behind "verified on Trainium". These now read "verified in the NKI
+  simulator": the coupling variants `cloth_rigid_coupling`, `cloth_wet_anchor`, `fem_rigid_attachment` and
+  `mpm_rigid_coupling`; `cloth_full_step`, `cloth_hinge_bending`, `cloth_hygrostrain`, `cloth_thermal_relaxation` and
+  `surface_triangle_deformation`; `pbd_predict`, `pbd_distance`, `pbd_angle_step`, `pbd_area_step`, `pbd_mixed_step`,
+  `pbd_volume`, `pbd_distance_step`, `pbd_correction_gather`, `pbd_compliant_step` and `pbd_variable_history`;
+  `mpm_fluid_stress` and `mpm_active_grid`; `fem_batch_state`, `fem_deformation_gradient`, `fem_plasticity` and
+  `fem_viscoelastic`; `sph_batch_state`, `sph_wall_heat`, `sph_density`, `sph_pressure_step`, `sph_cell_neighbors` and
+  `sph_fluid_step`; `cable_axial_force`, `cable_axial_damping`, `cable_remesh` and `cable_bending_geometry`;
+  `maximal_loop_step`, `cone_step_resident`, `render_delta_exchange`, `integrate_finish_fused`,
+  `rk4_stage_contact_accel` and `rk4_warmstart_commit`. These read "reference only": the 24 constraint maximal operators
+  (`maximal_motor`, `maximal_mixed_joint_step`, `maximal_joint_limit` and the other maximal step rows), because the step
+  runs them on cpu only, though their kernels can still be called by name on the simulator; `pbd_gather_corrections`,
+  `cable_nodal_force`, `archive_restore_transaction`, `state_archive` (cpu only) and the `support` primitive, which has
+  no kernel. `save_control_checkpoint` and `restore_control_checkpoint` say they work on cpu only, and
+  `rk4_transient_contact_velocity` is not verified yet.
+- Every error that `Sim`, `Scene`, the handles and the speed settings raise for wrong use is a class of `ns.errors`
+  under `ns.Error`, and also the builtin error raised before, so existing `except` clauses keep working. `ns.ops.run`
+  and `ns.ops.signature` raise `ns.errors.DeviceError` (also a `ValueError`) for an unknown device name.
+- A geom pair with no contact routine fails when the Sim is made with `UnsupportedPairError`, naming both geoms and how
+  to exclude the pair. `UnsupportedPairError` is an `ns.errors.UnsupportedModelError` (also a `NotImplementedError`).
+- A constraint assembly that does not fit on chip raises a `CapacityError` that names the constraint families, their row
+  counts and `max_contact_points`, the setting to lower.
+- A height-field window that does not fit on chip raises a `CapacityError` that names the pair, the two geoms and the
+  window, and says what to change.
+- With per-environment body records (`ns.rigid.Options(body_override=...)` or `ns.randomize.Options` with body ranges),
+  `xipos` is the record centre of mass, so `xfrc_applied`, the load terms and sensors that read `xipos` follow a moved
+  centre of mass. On cpu, gravity compensation uses the record mass and fluid forces use the record mass, inertia and
+  frame; `noninertial_frame_load` uses each environment's mass and inertia. Before, they all used the model's values.
+  The default path, without records, is unchanged up to rounding.
+- `ns.rigid.Options(body_override=...)` and `ns.randomize.Options` with body ranges raise
+  `ns.errors.UnsupportedSettingError` on `"simulator"` and `"trainium"` when the model has gravity compensation or fluid
+  forces, and point to `"cpu"`. Before, those forces silently used the model's mass.
+- The step-indexed terms `disturbance_event`, `spatial_load_regions` and `resident_mocap_sequence` count steps since
+  attach or the environment's last reset. Before, the step was derived from float32 time, so after about 10,000 steps an
+  event fired one step early or a mocap sample was skipped. Writing `time` no longer shifts their schedule.
+- `ns.solver.Options(method="cg")` needs a model with islands disabled, and an MJCF model without `island="disable"`
+  solves Newton island by island (`newton_islands`); the docs and docstrings now say so.
+- `ns.ops.run("newton_resident_plan", model, data, device="trainium")` runs the resident Newton plan, as documented.
+  Before, the call was refused.
+- The terms and tools of the solver topic run their NumPy reference on the host on every device, also on `"simulator"`;
+  `docs/devices.md` said they ran on the Sim's device. Call an operator by name with `ns.ops.run` to run its kernel.
+- The drive laws `drive_lag`, `actuator_multirate_activation`, `actuator_second_order`, `drive_fractional_delay`,
+  `drive_relay` and `drive_calibration_map` apply the model's actuator `forcerange`, tendon and joint `actuatorfrcrange`
+  and gravity compensation, as ordinary actuation does, and give no force through actuators in a group the model turns
+  off (`actuatorgroupdisable`). The held load that implicit PD laws (`pd_actuator_allocation` among them) see from the
+  actuators they do not drive is limited and gravity-compensated the same way. The PD laws that replace actuator forces
+  also give no force to actuators in a turned-off group, and `pd_actuator_allocation` leaves those actuators out. This
+  changes physics on these paths only. On models without these settings the results change only by rounding.
+- These six drive laws, and `action_delay_batch`, `drive_irregular_clock`, `cam_profile_drive` and `drive_slider_crank`,
+  refuse, when attached, a model whose actuators ordinary actuation does not support (for example an actuator `delay`)
+  with `ns.errors.UnsupportedModelError`. With `cam_profile_drive` and `drive_slider_crank` the shaft or crank torque is
+  added after the joint force limits, so the joint's `actuatorfrcrange` does not bound it.
+- `ns.actuation.Options(pd_law="implicit_pd_ball")` runs its kernel inside the step on the simulator and trainium.
+  Before, trainium refused it and the simulator step ran the NumPy reference. On the simulator, results now match the
+  reference up to float32 rounding. A per-environment `force_min` or `force_max` is refused on the simulator and
+  trainium; cpu still accepts it. Default physics does not change.
+- `ns.actuation.Options(inserts=...)` takes one insert given alone (a name or an `ns.ops.Use`) as a 1-tuple.
+  `drive_wakeup` without `transmission` is refused when attached, instead of at the first step.
+- The six coupling operators that run on cpu only (`mpm_fem_coupling`, `mpm_fem_heat_exchange`, `mpm_pbd_exchange`,
+  `sph_fem_heat_exchange`, `sph_mpm_drag` and `sph_mpm_heat_exchange`) have the status "reference only".
+- The FEM step options `ns.fem.Options(stress=...)`, `nodal=...` and `advance=...` launch their kernels when the Sim
+  device is `"simulator"`; before, only the reference ran. Results on the simulator may differ from cpu by float32
+  rounding. Results on cpu are unchanged.
+- `sim.configure` refuses the constants that name the items whose history a PBD term carries: `material_id`,
+  `original_length` and `endpoints` of `pbd_axial_creep`, and `hinge_id` and `hinges` of `pbd_hinge_plastic`. It raises
+  `ns.errors.OptionsError` that names the history fields to clear with `sim.solver("pbd").write(...)`. Before, the new
+  item took over the old item's history, which gave wrong results or raised "invalid active creep parameters or
+  history".
+- Every USD entry, `ns.Sim` on a stage included, raises `ns.errors.UnsupportedModelError` for a feature that is not read
+  and `ns.errors.InvalidArgumentError` for a malformed stage.
+- `GymStep(..., options=[ns.sensors.Options()])`, a sensors topic without views, is refused with
+  `ns.errors.OptionsError`.
+- Speed settings that get a wrong value or cannot run raise the new `ns.errors.SettingError` (a `ValueError`) or
+  `ns.errors.UnsupportedSettingError` (a `NotImplementedError`), or `ns.errors.InvalidTypeError`. When `ns.substeps`
+  above 1 or `ns.envs_per_partition` above 1 is in force and the fused step cannot run the model, the error is one of
+  the first two, with the original error as its `__cause__`.
+- `ns.convergence_exit()`, `ns.balance_engines()`, `ns.dense_inertia()` and `ns.matrix_engine_hessian()` are hints:
+  where they cannot act the step takes its usual route and `sim.last_run()["settings_ignored"]` says why.
+- `ns.envs_per_partition(G)` with G above 1 is refused wherever it cannot run, on the simulator as on trainium, instead
+  of being dropped silently.
+- Inverse dynamics and resident compositions called by name on a trainium Sim split across cores raise
+  `ns.errors.UnsupportedSettingError` (also a `NotImplementedError`).
+- Resident compositions called by name on a trainium batch packed with `ns.envs_per_partition` above 1 raise
+  `ns.errors.UnsupportedSettingError` (also a `NotImplementedError`) before anything is staged, instead of a confusing
+  `ValueError`.
+- `examples/` holds only programs on the public API (five tutorials and one folder per topic); benchmark and training
+  scripts on internal interfaces moved to `tools/chip_runs/`.
+- Every public name has a numpy-style docstring that names each parameter.
+- Refusals of `Options(terms=...)` and the operator catalogue print calls that attach as written. Every `pd_law` row
+  names `implicit_pd=...`; insert rows print a tuple; `drive_irregular_clock`, `actuator_multirate_activation` and
+  `drive_fractional_delay` name the optional constants they need; solver variant rows add `method='pgs'`, `method='tgs'`
+  or `noslip_iterations=...`; sleep rows print `sleep=Sleep(...)`; query and tool rows list their required constants.
+  Rows reached only by name give `ns.ops.locate(name, "host")` or `ns.ops.build` and `ns.ops.launch` where `ns.ops.run`
+  refuses them.
+- Refusals of step rows named in `Options(terms=...)`, and their catalogue rows, say when the row runs, instead of "runs
+  inside every step; nothing selects it" or an option that does not select it alone: the sensor families name the sensor
+  types that add them, the Newton and CG solves name the model's solver and island flag, and `rne_postconstraint`,
+  `implicit_muscle_velocity`, `warmstart_writeback`, `motor_envelope` and the periodic SPH advance name their condition.
+- The lint step enforces every selected rule except line length (E501) and import order (I001).
+- On the simulator and trainium, `scene.build` refuses an MPM (`MpmElastic`), SPH or elastic FEM scene whose step
+  cannot fit the one SBUF partition (212,984 bytes) each environment has there. The `ns.errors.SceneError` gives the
+  sizes, the bytes they need and how to shrink the scene. Before, MPM only warned, and SPH and FEM failed later inside
+  the kernel builder with `CapacityError`. cpu has no such limit and builds as before. The builders replay the tiles of
+  each step kernel, so the counts are exact, not lower bounds:
+  - MPM: the largest working set of one stage of the step, about 490 bytes per particle on a small grid and about 132
+    per grid node on a large one; at most 434 particles fit on the smallest grid. Checked in `numerics` and `build`,
+    the same count the kernel build refuses on. A larger scene takes the wide step over 128 partitions, with one
+    brick or several, or the streamed step (see Added), and is refused only beyond them. `MpmLiquid`, `MpmPlastic`
+    and `MpmSand` run on the host on the simulator and are not checked; the force-free mpm-rigid link still only warns.
+  - SPH: the particles, every particle pair, every boundary pair and the step's temporaries, also for coupled
+    (`couple=`) scenes. At most 32 particles fit without boundary samples (31 on trainium); the message says how many
+    fit with the scene's samples. A scene whose step would unroll more than 1,000,000 instructions is refused too.
+    A larger uncoupled scene takes the cell-sorted step (see Added); a coupled one is refused.
+  - FEM: 492 bytes per tetrahedron and 128 per node on the simulator, 372 per tetrahedron on trainium (the on-chip
+    memory the step kernels declare): about 380 and 550 tetrahedra for a bar in one partition. A larger elastic mesh
+    takes the wide path, and a still larger one without `attach=` the streamed path (see Added); `scene.build` refuses
+    one beyond them, and on trainium one beyond one partition with `attach=`. On the simulator a `FemPlastic` or
+    `FemViscoelastic` mesh whose history tables alone pass one partition (204 bytes per tetrahedron, 48 per node) is
+    refused; before, the builder said the history advance ran on the host there.
+- The MPM step on the simulator and trainium (`mpm_step_entry`, also behind `mpm_resident`) needs far less on-chip
+  memory per environment, with the same results: it loads each field when a stage needs it, copies each output out when
+  it is final, copies `affine` and `plastic_ratio` from input to output off chip, and no longer takes `env_id`,
+  `particle_id`, `bulk_modulus`, `viscosity` or `volume_ratio` as kernel inputs (`kernel.input_names`). On grids of
+  more than 64 nodes the deposit and (without fibers) force node sums run as runtime loops, so the program no longer
+  grows with the grid. The device jelly of `examples/mpm/jelly_on_ground.py` needs 85,820 bytes per environment.
+- The elastic FEM step on the simulator and trainium (`fem_step_entry`, `fem_resident`) frees each table after its last
+  use and copies each output out as soon as it is final, with the same results; the beam of `examples/fem/beam.py`
+  declares 104,832 bytes per environment on the simulator, not 191,680. `fem_step_entry.emit` now takes a keyword
+  `out=` that receives each output, and returns `None`. The non-finite checks of `fem_mass_load` and
+  `fem_viscous_force` take a few instructions per field instead of one per row.
+- `ns.shards()` with no count places a trainium batch on the cores of one chip (8 at LNC=1, 4 at LNC=2, or every
+  visible core when fewer are visible). Before, it asked for every visible core, which a host with more than one
+  visible chip refused. An explicit count is used as given, and one outside one visible chip is still refused.
+- `examples/mpm/jelly_on_ground.py` and `examples/sph/liquid_in_box.py` run on cpu, the simulator and trainium, with a
+  smaller default scene on the two devices so that it fits one partition: the jelly at 0.04 m (125 particles on a
+  7 x 7 x 9 node grid), the liquid as 8 particles in a small box (`--scene small`; `--scene full` is the cpu scene).
+  `examples/usd/usd_import.py` gives its SPH liquid no container on those devices.
+  `examples/coupling/liquid_and_ball.py` runs on cpu only: its pool needs about 49 MB per environment on the devices.
+  `examples/mpm/jelly_on_ground.py --large` and `--huge` and `examples/sph/liquid_in_box.py --scene large` are the
+  larger device scenes (see Added).
+- `ns.Sim` and `Scene.build` refuse a model timestep that is zero, negative or not finite, with
+  `ns.errors.InvalidArgumentError` (`SceneError` from `Scene.build`). `dtype=None` means the documented float32; before,
+  it gave float64 on cpu.
+- `sim.query`, `sim.tool` and `sim.configure` raise `ns.errors.OptionsError` for an unknown operator name, with the
+  close names. Before, they raised `ns.ops.MissingOperator`. `sim.entity(3)` and other names that are not strings raise
+  `ns.errors.InvalidTypeError` (before, `UnknownNameError`). `sim.read` with a list of names says to pass each name as
+  its own argument. Entity setters raise `ShapeError` for a ragged sequence and `InvalidTypeError` for values that are
+  not numbers.
+- The cpu state archives (`state_archive`, `archive_shards` and the control checkpoints) hold integration state only.
+  They refuse, on save and on restore, a Sim with attached topics that keep per-row state (randomize, cloth, FEM,
+  actuator history, sensor clocks and others) and point to `sim.save` and `sim.restore`. Before, the file silently
+  left that state out, and a restore mixed two moments.
+- Non-convex meshes (contact `Options(nonconvex=...)`): the seam comparisons are limited to 4,096 and counted when the
+  model is built; the error names the mesh. A mesh that cannot be decomposed raises an error that names it.
+  `Scene.build` raises both as `SceneError`. Before, the limit failed at the first step with no context.
+- Sensor operators in a scene take short names, as `sim.sensor` does; an ambiguous short name is refused with the
+  matches.
+- A term listed twice is refused at attach in three places: a render term (before, the earlier copies lost their
+  lights), a stateful cable term (before, it ran twice in a step) and a rigid load term.
+- A term given as one string or one `ns.ops.Use`, as in `terms="x"`, is refused in every topic before any topic
+  attaches, with `OptionsError` and the hint to write `terms=("x",)`. Before, cloth and sph, among others, read the
+  string letter by letter. A term item of the wrong type raises `InvalidTypeError`.
+- Cable and cloth `attach=` refuse a mocap body and a body welded under one (their tether damping was wrong). PBD
+  `attach=` refuses a free body that carries other bodies (the result was silently wrong). An FEM node tied to a body
+  welded under a mocap body gets the mocap link stiffness and damping, as the step already treated it.
+- `ns.render.Options` with `projector_light`: on the simulator the projector maps and shading run on the host; trainium
+  refuses the term with the reason. Before, the simulator failed with `CapacityError`.
+- `ns.sph.SortedConfig(pair_outputs=True)` runs on cpu only; the simulator and trainium refuse it at attach. Before, it
+  failed at the first step.
+- `ns.GymBatch` without an `observation` callback needs `qpos` and `qvel` in `fields`.
+- New input checks refuse values that used to run silently or fail late, each with a clear error:
+  - Options values, at attach, in sph, render, cable, cloth, pbd, fem, sensors and actuation: values that overflow
+    float32, are not finite, or have the wrong type or shape. The message names the field and the value. Before,
+    they failed at the first step or were cut short (pbd float counts, extra `pbd_multirate` periods);
+    `pbd_multirate` now takes exactly one period and one phase per group.
+  - Coupling: `Link` arrays with unknown or missing names, Options fields given as arrays (trainium dropped some of
+    them), temperature column counts and slider values, at attach, naming the pair.
+  - Rigid: contact material tables (restitution outside [0, 1], NaN), body records (negative mass, NaN, inertia that
+    is not physical), solver `iterations` (not a nonnegative integer), written `tgs_distance_body` ids, and a
+    `ns.randomize` restore from a wrong file. A symmetric (3, 3) payload inertia on a Sim with three rows is refused as
+    ambiguous.
+  - Sensors and queries: body ids in the sensor queries and views (`-1` read the last body), `contact_wrench_view`
+    ids and sensors-schedule writes that broadcast or cast.
+  - FEM: a negative or non-finite `dt`; a `dt` that differs between the nodes of one environment for terms, step options
+    and queries; a FEM `dt` other than the model timestep on the fem-pbd and mpm-fem links; `fem_stress_recovery`
+    with `owner` and no weights (weights must be barycentric); a `partitions` that is not None or a divisor of 128,
+    on cpu too (before, cpu dropped it).
+  - SPH: a negative or non-finite `dt` (0 pauses an environment); `sph_multiscale_probe` on a field that is not per
+    particle.
+  - MPM: active particles with negative or non-finite mass, volume or moduli, at attach and on write. The stage
+    fields `force_terms`, `velocity_terms` and `particle_terms` follow the terms rules, and their constants are
+    range-checked at attach.
+  - Cloth: at attach, `dt = 0` or a per-node `dt` for the strain limit, implicit integrator and thermal terms; on
+    `Solver.write`, a wrongly shaped optional field.
+  - Render: material ids and decal values, at attach and on write. At attach: decal and light-profile tables,
+    `two_sided`, texture sequences and anisotropic textures that overflow float32 or have the wrong dtype (integer
+    texture-sequence layers must be `uint8`), and an `exposure`, `light_size` or `shadow_bias` that overflows float32.
+    Before, they rendered wrong with no error.
+- The state fields `actuator_multirate_activation_time`, `_next_sample` and `_cursor` are `uint64`, not `int32`, so the
+  clock does not wrap; `Options(initial=...)` takes and `read()` returns `uint64` arrays. An `implicit_pd_sample_hold`
+  clock that would pass the `int32` range now raises `ValueError` instead of wrapping.
+- `ns.Sim(..., options=...)` and `ns.GymBatch(..., options=...)` take one Options, a list or tuple of them, or None,
+  like `ns.Scene`; other values raise `InvalidTypeError`. `GymBatch` also checks the types of its fields, callbacks
+  and seed. An Options class passed in place of an instance, or a solver handle, raises `InvalidTypeError` or
+  `OptionsError` and leaves the Sim usable; before, it gave a bare `TypeError` or `AttributeError`.
+- `EpisodeCheckpoint` refuses a `GymBatch` built with autoreset, which made it track the wrong episode; build the
+  batch with `autoreset=False`.
+- `sim.configure` refuses a new `body_id` or `group_id` for `impulse_envelope` and `correlated_external_load` that
+  changes the size of the term history; attach the term again instead. It also refuses changes to the constants that
+  name the history slots of more PBD terms, among them `pbd_chain_collapse`, `pbd_mass_ports` and
+  `pbd_mass_transfer`.
+- A cable or cable-rigid `write(target=...)` row that holds a NaN or an Inf while its last commit is finite is refused
+  with a `ValueError` that names the environments, on every device; trainium no longer swaps it silently for the last
+  bound target.
+- These models are refused when the Sim is made, with a message that names the bad tendon, asset or value; before,
+  the first step refused them or they ran with wrong results:
+  - with the `implicitfast` integrator: fluid forces (`density` or `viscosity` above 0) unless the spring and damper
+    passive forces are both disabled, and damped slack cables or plastic tendons, also when
+    `ns.rigid.Options(integrator="implicitfast")` is attached to an engine Model;
+  - a tendon wrap chain with geoms that are not cylinders;
+  - a tendon spring range with lower above upper, as MuJoCo's compiler refuses it (`InvalidArgumentError`); before,
+    the devices disagreed on which end wins;
+  - a height field with NaN or Inf heights (`ValueError` that names the asset, row and column); before, it lost
+    contacts silently;
+  - a timestep that rounds to 0 or to Inf in the Sim dtype.
+- More inputs are refused with a message that names the field, instead of a bare error, a later crash or a silently
+  wrong result:
+  - Actuation: `Chambers` values that are not finite or overflow float32; `body=[3]` on a single-body task-space PD
+    law; a `bodies` that is not 1-D on a multi-body PD law. The constants of 42 drive-chain inserts are checked at
+    attach, with an `OptionsError` that names the insert and the constant. Before, `pneumatic_drive` and
+    `winding_implicit_thermal` gave zero force or torque with no error, and others crashed at the first step.
+  - Term constants, in every topic, at attach and in `sim.configure`: NaN or negative seeds, seeds of the wrong
+    shape, malformed tables, the shapes of cable term constants and the `sph_fem_permeation` permeability. The
+    message names the topic, term, constant and row. Before, the check ran at the first step and gave a raw numpy,
+    `IndexError` or `len()` error.
+  - Cable controls and `target`: at attach, on every `write` and on the cable-rigid link, on every device, before
+    anything is bound. Before, a NaN stiffness, a negative damping, an unknown name or `min_length` above
+    `max_length` went into the step, and a missing arc gave a raw `KeyError`. `max_length=inf` now works on cpu too.
+  - Sensors and randomize: `observation_noise` and `observation_decimator` parameters and `ns.randomize` ranges that
+    overflow the Sim dtype; a `contact_wrench_view` `reference` that is not one finite world point per body pair,
+    shaped (Q, 3) or (nenv, Q, 3).
+  - PBD: a term that keeps state listed twice; `pbd_mass_ports` nodes and `pbd_chain_collapse` chains out of range;
+    active volume cells with a non-finite rest volume or strength.
+  - USD: a rigid prim nested inside a `Mesh`, `TetMesh`, `Points` or `BasisCurves` prim raises
+    `UnsupportedModelError` that names its path; before, it was dropped silently.
+- Restart tools refuse a checkpoint of the wrong kind with a `ValueError` that names what they expect: `tgs_restart`,
+  `maximal_joint_restart`, `loop_edge_restart`, `closed_loop_restore`, `pbd_restart`, `cloth_restart`, `sph_restart`,
+  `sleep_restart`, `pbd_rigid_restore` and `mpm_rigid_restore`. Before, they raised `TypeError`, `KeyError` or
+  `AttributeError`. `tgs_restart` also refuses an archive of another batch size or dtype, and names both.
+- The examples refuse `--nenv 0`, a negative `--steps` and a non-finite or negative `--delay` with a usage error.
+- When a step fails part way, the error carries a note naming the failing step and the terms that already wrote.
+- Cloth refuses, at attach or on `write`, a before or after term that keeps state listed twice, moisture `adjacency`
+  face ids out of range, a free-axis field whose length does not match its constant, out-of-range zip, stitch, water
+  and gas values, and a moisture mass that leaves a free node massless.
+- `ns.usd.load(dtype=...)` follows `ns.Sim`: None means float32, and other types raise `InvalidTypeError`.
+
+### Removed
+
+- The operators `cloth_tear_heat`, `fem_interface_split`, `cable_rigid_restore` and `cable_coupling_reset_scope`.
+- Operators that no simulation, query or tool could reach, most of them in io and runtime. io keeps save and restore,
+  environment clones, reset samplers, randomisation and the USD import.
+- `examples/pathtrace_demo.py`: use `examples/render/pathtrace_room.py` or `examples/render/pathtrace_materials.py`.
+
+### Fixed
+
+- Installing the `simulator` or `trn` extra can no longer pick up the placeholder packages of the same names on PyPI.
+- One diverged environment no longer stops the batch, writes NaN into healthy rows or puts NaN loads on bodies in
+  the places below. The bad row is held: it keeps what the step left, takes and gives no load, and the other rows
+  step as they would alone. `sim.reset` recovers it. Finite inputs give the same results as before.
+  - Coupling links: the cable-rigid link (a NaN body pose included) and its slider under a centre-of-mass pass, the
+    joined cable terms, every carried link (the cable-pbd link and its anchor variant, `Link("fem", "cloth", "cable")`,
+    `Link("mpm"|"sph", "cable", "rigid")`, and nine more such as sph-fem, sph-fem-rigid, sph-mpm-rigid and the
+    cloth-pbd anchor), the pbd-fem link, the cloth-rigid and fem-rigid links, the sph-rigid, mpm-rigid and pbd-rigid
+    links (a NaN kept pbd-rigid link multiplier included) and the cloth-pbd binding.
+    `sim.solver("coupling").diverged()` names the held rows. A held pbd-rigid row reads -1 for its claimed slot, and a
+    held mpm-rigid row shows no contact points. On trainium the sph-rigid, mpm-rigid and pbd-rigid programs hold such
+    a row as cpu does. The cloth-rigid and fem-rigid programs hold a row whose body pose is not finite; a row whose
+    cloth or FEM state diverged keeps stepping there but puts no non-finite load on its bodies. Node sets of a wrong
+    shape are refused at attach.
+  - Joined and heat terms: `mpm_sph_heat`, `cloth_pbd_heat`, `mpm_pbd_attachment`, `mpm_pbd_exchange`,
+    `mpm_pbd_heat`, `fem_pbd_heat`, `fem_pbd_binding`, `fem_cloth_coupling`, `mpm_fem_heat_exchange`,
+    `mpm_fem_surface_heat`, `sph_fem_heat_exchange`, `sph_fem_permeation`, `sph_mpm_heat_exchange`, `sph_cloth_heat`,
+    `sph_porous_cloth`, `cloth_rigid_heat`, `fem_rigid_heat`, `pbd_rigid_heat`, `cable_rigid_heat`, `cable_pbd_heat`,
+    `rigid_cloth_cable_heat`, `cloth_cable_eyelet`, `mpm_cable_exchange` and `mpm_cable_heat`. A single non-finite SPH
+    or MPM particle is left out of the exchange on its own.
+  - PBD: `pbd_thermal_strain`, `pbd_bilayer_curvature`, `pbd_weave_lock`, `pbd_woven_response`,
+    `pbd_velocity_tangent`, the cluster, frame, momentum, region-twist and inertia-shape terms (before, a
+    `LinAlgError`), `pbd_axial_relaxation`, `pbd_surface_slider`, `pbd_volume_relaxation`, `pbd_crease_strip`,
+    `pbd_travelling_mass`, `pbd_gas_cavity`, `pbd_chamber_valves`, `pbd_anchor_budget`, `pbd_mass_ports`,
+    `pbd_mass_transfer` and `pbd_chain_collapse`. In the mixed, angle and area steps a NaN node no longer moves fixed
+    or padding neighbours through rows that are not solved, on the reference and the device.
+  - FEM: every FEM before and after load and heat term, among them `fem_hydrostatic_face`, `fem_thermoelastic_work`,
+    `fem_volume_heat`, `fem_surface_radiation` and `fem_surface_convection`, and the history advance of the FEM step.
+    Under `fem_phase_enthalpy` a held row reads a NaN temperature. In `fem_interface_tie` a collapsed live tie
+    triangle gives no tie force for that step.
+  - MPM: `mpm_return_energy_limit`, `mpm_porous_region` and the heat terms `mpm_phase_enthalpy`,
+    `mpm_convective_heat`, `mpm_thermal_subcycle`, `mpm_combined_heat_boundary`, `mpm_thermal_boundary`,
+    `mpm_moving_heat` and `mpm_source_boundary_path`. In the heat terms a single non-finite particle is left out on
+    its own and keeps its state.
+  - Cloth: a chamber whose cooling exceeds its stored energy, and the seam damage term, which now adds no damage on a
+    NaN trial force.
+  - Sensors and render: `imu_specific_force`, `view_imu_preintegration`, `joint_load_envelope`, `view_joint_margins`
+    and cascade shadow maps (a held row keeps the ray-traced visibility of the light).
+  - Actuation and solvers: `implicit_pd_ball` on cpu, `action_slew_profile`, batched TGS and PGS body records with a
+    NaN inertia, and `sim.tool("tgs_restart")` save and restore.
+- On the simulator and trainium a diverged row stays NaN, as in the reference, instead of looking finite: the actuator
+  activation clamp of the Euler, implicit and fused steps, the maximal-joint warm start, the TGS normal impulse and
+  the CG warm-start choice no longer turn NaN into a bound or 0, and the line search passes Inf and NaN through
+  instead of freezing `qacc`.
+- Index reads on the device stay inside their environment: the GJK and EPA gathers read 0 for a "not found" index,
+  and `contact_sensor_gather` reads the zero row for an index out of range. Before, the first was undefined on the
+  chip and the second could read another environment's rows.
+- MPM heat transfer and `mpm_directional_heat` leave out a non-finite particle, on the reference and the device.
+  Before, one NaN particle made all its neighbour nodes NaN, even with zero conductance, or counted in the
+  directional heat and spread heat that is not physical.
+- Render: a subnormal raster determinant counts as degenerate and non-finite depth keys are dropped, so the tile
+  ranking no longer breaks. `light_miss` reads a NaN or zero ray direction as straight up on every device, and the
+  environment light guards NaN texel coordinates.
+- The implicit integrator in float32 used a tendon actuator-force clamp tolerance of 1e-10, which rounds to zero, so
+  a clamped total was treated as unclamped. Float32 now uses 1e-5, on the host and in the kernel; float64 is
+  unchanged.
+- `pd_law="pd_constraint_projection"` no longer treats contact rows as equality rows: the row mask comes from the
+  model's fixed layout, not the stored row type.
+- `sim.restore`, `sim.set_state`, `sim.fork`, `ns.load`, `sim.warmup()`, `restore_state` and `restore_shards` give the
+  restored rows the constraint row keys (`efc_type`, `efc_id`) a reset gives. Before, the keys stayed 0, so the cone
+  step and the PGS clutches read the wrong keys after a restore.
+- `sim.tool("tgs_restart")`: a failed restore leaves the Sim as it was, accounting included; a restore uses the
+  per-environment centre of mass of body records; the reassembly check allows rounding only, so a spinning
+  off-centre body restores.
+- On trainium, `sim.forward()` on state placed with `envs_per_partition` above 1 keeps the status flags and overflow
+  counters. Before, it reset them to zero.
+- A Sim with zero environments steps on trainium with `envs_per_partition` above 1, and the CG cone step runs with
+  `nenv=0` on the simulator.
+- EPA in the capsule-cylinder and height-field-capsule pairs stops at 1,000 steps, like the other pairs. Before, a
+  larger `ccd_iterations` failed the kernel build.
+- The fem-rigid link accepts rows with different frame counts, so a partial `sim.reset` no longer breaks the next
+  step.
+- `ns.randomize.material` and path-trace materials reach the right convex pieces on non-convex Sims; before, MJCF geom
+  ids were read as piece ids.
+- Scene: a failed `Scene.build` unbinds its entities, cameras and deformables, so the build can be retried; a camera
+  missing from the compiled model raises `SceneError`; a failed compile keeps the source keyframes unless a copy
+  without them compiles. `add_robot(kp=...)` and `drone_spec` point sensors and custom tuples that name a replaced
+  actuator at the new one (or refuse the tuple), and `add_robot(world=False)` keeps world elements a tuple names.
+  `Scene(path).to_xml()` writes absolute asset paths, as documented.
+- Gym: a failed `GymBatch` or `GymStep` build takes its Options back out of the Scene, and `gym_action` works on
+  trainium.
+- Randomize: `persist=True` no longer persists an earlier `persist=False` draw on another body. `sim.reset` with
+  `on_reset=True` checks the new draw first and raises before any value changes.
+- `imu_specific_force` accepts a `mount_quat` typed to four digits.
+- `ns.ops.run` on an empty Data batch gives the same result on trainium as on the simulator.
+- `stepping_stones` terrain works at every grid spacing: on a coarse grid the stone and gap sizes are scaled up
+  together.
+- `implicitfast` accepts undamped slack cables.
+- The USD reader skips plain `Mesh` prims, and raises `UnsupportedModelError` for time samples, transform operations it
+  does not read and unread prim types, as documented; before, these raised `InvalidArgumentError`.
+- An MPM model built with `mpm_rebucket` runs its first step; a bricked `write` that is refused leaves the state as it
+  was.
+- `random_uniform` terrain accepts its default `downsample` above `horizontal_scale` 0.8 m; a coarse spacing finer than
+  a quarter of the grid spacing is raised to it.
+- `ns.render.Options` refuses a non-numeric `exposure` or `light_size`, or a scalar `cascade`, with an error that names
+  the field.
+- Steps whose kernels use the matrix engine count its 512-byte identity in their on-chip memory bound; a build that does
+  not fit is refused with `CapacityError` when it is built, instead of failing on the chip.
+- `ns.rigid.Options(body_override=...)`, `ns.randomize.Options` and the `ns.randomize` body functions can move the
+  centre of mass of a body the model compiles as simple, or give it off-diagonal inertia: attaching gives the model the
+  full mass-matrix layout, so `M` and `qLD` hold the couplings this creates (and more entries than `sim.mjmodel.nC`).
+  Before, the mass matrix of such a body stayed diagonal and was wrong.
+- `dynamics_query`, `task_effective_mass` and the trainium `inverse_dynamics` follow each environment's body records
+  with `Options(body_override=...)` or randomized bodies, and their velocity bias includes the tendon-armature bias of
+  spatial tendons, as the step does.
+- Load terms `disturbance_event` and `impulse_envelope` run on the simulator; a missing load-term constant is refused at
+  attach.
+- With body records (`ns.rigid.Options(body_override=...)` or randomized bodies), `sim.query("body_group_momentum")`,
+  `sim.query("view_kinetic_partition")` and `sim.query("gravity_energy_view")` read each environment's record mass,
+  centre of mass and inertia on every device. Before, they used the model's values and gave wrong results. A record mass
+  written between frames now shows in `mass_delta`. Without body records the results do not change.
+- The subtree linear velocity and angular momentum sensors (`subtreelinvel`, `subtreeangmom`) use each environment's
+  body records with `ns.rigid.Options(body_override=...)` or randomized bodies, on every device. Before, they used the
+  model's mass and inertia, and a simulator or trainium Sim with body records refused them.
+- Models with the RK4 integrator build the fused step under `ns.substeps(K)` and the other speed settings, in
+  `fused_step.footprint` and `fused_step.max_envs_per_partition`, and with `ns.ops.build("fused_step", model)`. Before,
+  they failed with a raw unpacking error. An RK4 stage the fused step cannot run raises the documented
+  `ns.errors.SettingError` or `ns.errors.UnsupportedSettingError`.
+- `resident_rk4_effects` and `rk4_stage_refresh`, called by name on a model with a render chain, no longer fail with
+  `AttributeError`; the render passes are not part of the RK4 stages.
+- `entity.inverse_kinematics` and `ns.robotics.inverse_kinematics` with `device="trainium"` on a Sim split across cores
+  (`ns.shards`) raise `ns.errors.DeviceError` before anything is written. Before, they wrote the candidate pose and then
+  failed inside the solve with `UnsupportedSettingError`.
+- On trainium, a maximal-body population with no joints (`ns.rigid.Options(maximal=...)` with `joints=()`) raises
+  `NotImplementedError` at attach, naming `maximal_free_motion` and saying to use `"cpu"` or `"simulator"`, where it
+  runs. Before, it failed inside the resident program with an internal error.
+- `sim.tool("maximal_joint_restart")` accepts every joint kind without carried state (for example `point_line`,
+  `cylindrical`, `universal`, `axis`, `distance`, and gears matched by body identity); before it took only ball, hinge,
+  slider and fixed. It, and `closed_loop_restore`, `loop_edge_restart` and `partition_closed_loop` under
+  `Options(loop='wake')`, ignored the joint state the step carries and restored wrong results. They now raise
+  `NotImplementedError` naming those fields (screw, rack, `Joint('latch')`, hinge or slider latches, warm start, wake
+  and breakable), before any write. `loop='moving'` still works.
+- `sim.tool("maximal_shard_layout")` refuses a population with carried joint state with `NotImplementedError` naming the
+  fields, instead of an opaque `ValueError`.
+- `maximal_loop_step` can be reached by name: `ns.ops.run("maximal_loop_step", graph, data)` on cpu, and `ns.ops.build`
+  with `ns.ops.launch` on a device.
+- `sim.tool("loop_edge_restart")` no longer crashes on supported loop graphs with active resident tree edges: it takes
+  the resident mask and keeps it in the checkpoint.
+- `loop_constraint_history` accepts any number of resident joints; before it refused any count other than two.
+- Sphere against ellipsoid: on the simulator and trainium, a sphere whose center is within `ccd_tolerance` outside the
+  ellipsoid now makes the same deep contact as cpu.
+- Capsule-ellipsoid contacts honour the detection margin on every device. Two ellipsoids with a nonzero margin or gap
+  are refused on every device, instead of the margin being dropped on cpu. Sphere-ellipsoid contacts on cpu no longer
+  fail for a deep center with a margin or a center on the surface.
+- Height fields wider than 512 samples work on the simulator and trainium for sphere, capsule, convex and cone
+  contacts. Before, the row product exceeded the matrix engine width and the kernel failed validation.
+- A cone within one cell of a height field edge no longer gets a contact candidate on device that cpu never makes.
+  The contacts themselves were already right.
+- With contact `Options(nonconvex=...)`, contact rows inside the step keep the ids of the convex pieces, so normals and
+  bodies are right. Ids are mapped to MJCF geom ids only where contacts leave the engine: `sim.read`, pair events,
+  wrench, slip and batch views, `contact_report` and `range_scan` hits; `shape_query` takes and returns MJCF geom ids.
+  Checkpoint restore, scene reset and the solver tools copy the stored ids, not the mapped ones. An MJCF contact sensor
+  may name a split mesh by geom: it matches every piece on every device, and the net-force paths keep one sign for all
+  pieces. Before, the model was refused.
+- A model built with contact `Options(nonconvex=...)` that uses an unsupported feature raises
+  `ns.errors.UnsupportedModelError` with the same hint as any other model, in `Scene.build` too.
+- On a nonconvex Sim, cpu collides declared cones as cones, and cone geom ids (`Cone(geom, ...)` and the MJCF numeric
+  `neuron_sim_cones`) are MJCF geom ids, also for a carrier after a decomposed mesh; a cone on a decomposed mesh is
+  refused.
+- `ns.contact.Options(cones=...)` keeps the cones the model declares (MJCF numeric `neuron_sim_cones`).
+- With contact `Options(nonconvex=...)`, a material table with one row per MJCF geom is accepted and expanded to one row
+  per convex piece. Before, it was refused; a table with one row per piece still works as given.
+- A declared cone over a height field searches the field with its own bound, so it no longer misses contacts on fine
+  fields.
+- With `cone_groups=True`, `sim.reset` restores the constraint row keys, so the next step no longer fails.
+- TGS `load_steps` are refused when attached on `"cpu"` and `"simulator"` (they run on `"trainium"` only), instead of
+  failing at the first step.
+- Solver sleep layout, `sim.tool("tgs_restart", archive=...)`, `pgs_shard_layout` and `noslip_restore` work beside a
+  render or texture chain; TGS archives keep `uint32` and `uint64` extension state.
+- On trainium with `ns.solver.Options(cone_groups=True)`, `sim.reset` keeps the friction-cone row keys, so
+  `sim.tool("cone_shard_layout", ...)` works on reset environments. Before, it failed for every environment that was
+  reset.
+- `sim.tool("noslip_restart", ...)` no longer refuses every saved frame that has a contact, and
+  `sim.tool("noslip_shard_layout", ...)` no longer refuses every active contact. Both now read the blank contact keys
+  that `sim.reset` leaves as the layout keys. Keys that are set are still checked.
+- The PGS solver (`ns.solver.Options(method="pgs")`) on cpu no longer raises "unsupported active row type" on an active
+  tendon limit. It treats a tendon limit like a joint limit, as the simulator and trainium kernel already did. Inputs
+  that ran before give the same results.
+- `examples/solver/constraints_and_solvers.py` no longer crashes on its CG run: the Newton and CG runs use the model
+  with islands off.
+- `actuator_multirate_activation` no longer fails on its first step.
+- `pd_coupled_antiwindup`, `implicit_pd_energy_budget`, `pd_energy_tank`, `implicit_pd_sample_hold`,
+  `implicit_pd_transfer` and `pd_target_shaping` treat actuators in a group the model turns off (`actuatorgroupdisable`)
+  as not driven, as `pd_actuator_allocation` already did. Before, they allocated commands to those actuators, wound up
+  their integral, or charged energy and kept force state for a force that was then set to zero. Now
+  `pd_coupled_antiwindup` gives the command to the actuators that are on and holds the integral of the others, and the
+  energy laws charge nothing for a turned-off actuator. This changes physics only for models that turn off actuator
+  groups and use these laws; the default path is unchanged.
+- `ns.actuation.Options(drive="cam_profile_drive")` applied its efficiencies in the wrong direction. With
+  `drive_efficiency` below 1, the shaft got more power than the actuator gave (energy was created), and with
+  `regen_efficiency` below 1 a damping actuator lost strength instead of adding drag. Now `drive_efficiency` scales the
+  power the actuator gives the shaft, and `regen_efficiency` divides the power the shaft sends back. Physics changes
+  only when an efficiency is below 1; the default efficiencies of 1 give the same results as before.
+- The `drive_smooth_allocation` insert (`ns.actuation.Options(inserts=...)`) counted actuator gravity compensation
+  twice. Now it counts it once, and the unmet load is measured against the law's joint loads without it. This changes
+  physics only on models with actuator gravity compensation and gravity on that use this insert.
+- `ns.ops.run("implicit_pd_step", model, data, device=...)` works on the simulator and trainium with the same host batch
+  as on cpu. Before, trainium failed because the kernel's inputs were never uploaded. On the simulator and trainium, a
+  batch missing a port raises `ValueError` naming it, and a float64 batch raises `TypeError`.
+  `ns.ops.of_sim("implicit_pd_step", sim)` is now refused; it could never work. Physics does not change.
+- `sim.reset()` restores MPM state on cpu and the simulator; shared material tables of the Maxwell-type MPM stress
+  models serve every material.
+- `ns.ops.run("mpm_cell_resample", ..., device="simulator")` accepts a history with any trailing shape, as the reference
+  does.
+- `sim.tool("mpm_shard_layout")` maps every MPM advance: host-composition stresses and wide transfer stencils, added
+  state fields and the simulation time. Before, these advances were refused or mapped wrong. An extended step whose
+  extra ports are not added state fields or `time` is refused with `ValueError`; before, a step that read the last
+  step's grid or wrote back a base input such as `particle_mass` was copied silently.
+- `sim.tool("mpm_base_restart")` claimed a full checkpoint but silently dropped added fields. It now refuses both
+  actions with `ValueError` naming the added fields, and works with the 27- and 216-wide transfer stencils. The
+  simulation time is not saved.
+- An MPM term given by another accepted spelling (`'mpm.mpm_heat_transfer'`) crashed at the first step. Term names are
+  made canonical in `ns.mpm.Options.attach`, and an unknown name fails there with `ValueError`.
+- `sim.tool("mpm_scene_layout")` no longer crashes when the frame carries `material_id` (for example with
+  `mpm_species_transport` attached).
+- SPH inlet births (`sph_open_boundary`, `sph_open_enthalpy`) take the temperature, smoothing length, material and
+  material parameters they do not sample from the first valid particle of their environment in the initial state,
+  instead of the stale values of the slot they fill. An environment that starts empty needs all four in the samples.
+- SPH split, merge, topology transfer, thermal resample, scene layout and open boundaries carry or reset the declared
+  per-particle term state; a merge keeps the mixed polymer history; evaporation and sinks leave no term state in removed
+  slots. Resident SPH finds its advance on trainium.
+- SPH under `advance="periodic"`: `sph_split_merge` merges at the nearest image, `sph_adaptive_support` and
+  `sph_volume_sources` use minimum images, and particles placed by `sph_scene_layout` or born at an inlet start with
+  zero box crossings. The terms and queries that pair particles without minimum images refuse; `sph_section_flux` and
+  `sph_flux_control` refuse and point to `sph_periodic_section`.
+- SPH volume sources and sinks (`sph_volume_sources`) and surface evaporation (`sph_surface_evaporation`) carry the
+  declared per-particle term state with the mass they add or remove: species mass and enthalpy are conserved, and
+  evaporation takes its latent heat out of `enthalpy`. Before, concentration, enthalpy and the other amounts stayed as
+  they were. Only runs with declared term state change.
+- FEM term state attaches: the fiber control term field is `fiber_ctrl` (the `fem_active_fiber` constant is still
+  `ctrl`).
+- FEM `Options(nodal="fem_consistent_damping")` steps meshes with free nodes that no valid element touches. Errors and
+  the operator catalogue show the step options of FEM and actuation that take constants as `ns.ops.Use(name, ...)`.
+- `fem_damping_heat` on the simulator and trainium takes the nodal heat capacity, as the reference does.
+- FEM no longer fails to attach to a model with contact pairs. The FEM term sizes are named `nfem_pair`, `nfem_cavity`
+  and `nfem_branch`, so they no longer clash with the model's `npair`.
+- `Options(advance=ns.ops.Use("fem_thermal_clock", ...))` no longer fails on the simulator. The kernel is launched once
+  per distinct density row.
+- `sim.configure` refuses, with `ns.errors.OptionsError`, a new constant that would change the size of a FEM term field
+  set at attach: the `cavity` of `fem_chamber_heat`, `nodes_a` and `nodes_b` of `fem_open_interface_heat`, and the
+  branch tables of `fem_relaxation_heat`. The message says to attach the term again. Before, the next step failed. A new
+  value with the same count is still accepted.
+- The FEM term `fem_interface_heat` no longer requires `fraction`; leaving it out gives the result of the old default.
+  An array that holds exactly two pairs is no longer split into one value per side; it applies to both sides, like any
+  other array. A tuple of two values still gives one value per side.
+- PBD and cloth bodies from `scene.add_deformable` built from a scaled shape with an explicit `resolution` got a spacing
+  of `resolution` times the scale. `resolution` is now a world spacing in metres, as for every other kind. This changes
+  physics for those bodies only; `scale=1` or `resolution=None` is unchanged.
+- `sim.tool("pbd_restart")` no longer raises `ValueError` when saving an environment the step never advanced (turned off
+  with `enabled=`, or before the first step).
+- `ns.ops.run("pbd_resident", model, data, device="trainium")` works with the batch of a trainium Sim and builds the
+  program `sim.step()` runs. Before, it always failed with "PBD is not enabled", although that error and the docs
+  pointed to this call.
+- `ns.cable.Options` works on a core install without the kernel toolchain (it refuses cpu as documented), the thermal
+  strain's previous temperature starts at the initial temperature, and `cable_dynamic_pulley` accepts `min_length=None`.
+- Cable `axial="thermal"` accepts negative `expansion` and `reference_temperature`.
+- On trainium, `sim.tool("cable_restart")` did not bring back the saved payout length: the resident handoff overwrote it
+  with the committed length. A restored step now starts from the saved length, as on the simulator. The tool also works
+  when another topic shares cable field names.
+- Cloth-rigid links attach and step on an install without the kernel toolchain (cpu).
+- With `cloth_chamber_exchange` and `cloth_seam_vent` attached together, the chamber gas pressure was applied twice on
+  every step after the first. The vent now leaves the force to the exchange term. This changes physics for that pair
+  only; each term alone is unchanged.
+- A cloth step variant named in `terms=` is refused with the whole call that selects it, for example
+  `Options(friction_heat=True, stitch='sliding', parameters=..., fields=...)`.
+- `sim.tool("cloth_shard_layout")` works on a Sim where another topic shares cloth field names; its copies name the
+  batch field (`cloth_position`).
+- `ns.cloth.Options(uv=...)` no longer makes the caller's array read-only: it is copied at attach, and every term and
+  step variant reads that copy.
+- The resident cloth step builds on trainium next to FEM; before, it failed with "unknown field or untyped port:
+  position".
+- The cloth `cyclic_damage` membrane (`cloth_cyclic_damage`) takes `rate` and `residual` per face, as `(F,)`, `(F, 1)`
+  or `(F, 3)`. Before, a per-face value failed with a broadcast error, or on a three-face mesh was used as one value per
+  mode. A 1-D array of length three is always per mode; on a three-face mesh give a per-face value as `(F, 1)`.
+- SPH-rigid, PBD-rigid and cable-rigid links attach and step on an install without the kernel toolchain (cpu).
+- Coupling links that are only joined give the right refusal message.
+- `mpm_pbd_exchange` and `mpm_fem_coupling` add the velocity change the exchange gives the grid to each MPM particle.
+  Before, they replaced the particle velocity with the gathered grid velocity, which removed the particles' relative and
+  rotational motion every step, even far from any PBD point or FEM node. This changes physics for these two opt-in terms
+  (cpu only); the default path is unchanged.
+- On trainium, the PBD-rigid link lets bodies in environments with `enabled=False` move freely, as on cpu and the
+  simulator. Before, they stayed at their step-entry pose. This changes physics on trainium for disabled environments
+  only.
+- Disabled pbd-rigid rows (`enabled` 0) read the same on every device: zero outputs, -1 for both claimed slots, no load
+  and no link history, so a row enabled again does not warm-start from old links. Before, trainium kept the old
+  outputs, loads and link history. A held row reads the same way on trainium, and both claimed slots start and reset
+  at -1 on every device.
+- Writing new pbd-rigid links with `sim.solver("coupling").write(...)` also sets the reset links, on every device. A
+  row that `sim.reset` recovers takes the current links with an empty link history; before, it came back with the old
+  links. A batch whose rows hold different link tables is refused with a clear error. A held row's kept link history
+  follows its link IDs when the links are reordered, and the step and `pbd_rigid_restore` match the kept history to a
+  row that has one, not to row 0.
+- `ns.coupling.Options` refuses, at attach, the joined terms that write MPM particle position or velocity
+  (`mpm_cable_exchange`, `mpm_cloth_exchange`, `mpm_fem_coupling`, `mpm_pbd_attachment`, `mpm_pbd_exchange` and
+  `sph_mpm_drag`) on a model with `ns.mpm.Options(fibers=True)`, with `NotImplementedError`. Before, they failed at the
+  first step.
+- Tactile readings with `capacity` keep the pad's own deepest contacts; other contacts in the scene no longer use up the
+  limit.
+- `ns.sensors.Options(sensor_clock_randomization=...)` no longer fails on its first step.
+- Normal maps of the path tracer bend the right way on mirrored texture islands: each mesh face keeps the handedness of
+  its texture coordinates.
+- The default path-traced surface no longer returns more light than it receives at grazing angles.
+- The path tracer decodes model colours and texture bytes from sRGB before shading, so they show as written.
+- The path tracer keeps the background or environment light of a path that misses before its last bounce, and no longer
+  samples emitters with an emission texture or an alpha cutout as lights, which biased the image.
+- Path tracing meshes with many faces works on the simulator and trainium: the number of mesh tiles is no longer limited
+  by on-chip memory, and the hit test visits only the tiles a ray can reach.
+- `sim.warmup()` no longer counts its step as a frame step of `Options.pathtrace` with `every=N`, and a forked Sim has
+  its own path-traced frame store.
+- `camera.render()["rgb"]` maps NaN colours to 0.
+- `render_visibility` keeps layer bits 32 to 63 on the simulator and trainium: signed and unsigned 64-bit masks work,
+  and float masks raise `TypeError`.
+- On trainium, `ns.render.Options(materials=...)` together with frame `terms=` is no longer refused at attach: the frame
+  chain keeps the texture chain.
+- `ns.ops.run("raster_clip", model, data, intervals)` runs the reference by name; without `intervals` it uses the table
+  that `Options(clip=...)` stored. `Options(clip=...)` renders on the host on cpu and simulator and is refused on
+  trainium.
+- Naming a render step row in `ns.render.Options(terms=...)` gives an error that lists every field the option needs, for
+  example `Options(shadow_map='cascade', shadows=..., cascade=...)`. Before, it suggested an `Options` call that was
+  itself refused.
+- Shadow maps (`ns.render.Options(shadow_map=...)` other than `"ray"`) work on the simulator at the default
+  `shadow_size=256`: the shadow step computes the maps with the reference on the host, and the pose, ray and shading
+  kernels still run on the simulator. Before, the step failed with `CapacityError`.
+- `ray_batch_bindings` and `render_resident_batches` import without the kernel toolchain, as their "host code" catalogue
+  rows say; only binding a ray kernel needs `nki`.
+- `sim.tool("render_shutter_samples")` returns a `ShutterSamples` record on every device; on the simulator it returned a
+  dict.
+- The randomize step switch continues exactly after `sim.restore`, `sim.set_state`, `sim.fork` and `ns.load` when
+  every row is restored onto itself, and `sim.reset` with a repeated row draws once.
+- `sim.restore`, `sim.set_state`, `sim.fork`, `ns.load` and `sim.warmup()` keep a trainium Sim's own cores and packing
+  whatever settings are in force, and work on packed state. On the simulator they work inside `ns.envs_per_partition`.
+- Indexed resets work on trainium state split across cores (`ns.shards`) and, for a `GymBatch`, on packed state
+  (`ns.envs_per_partition`).
+- On trainium, `ns.GymBatch` resets (`reset` and autoreset) went around `sim.reset`: declared topic reset values, the
+  `ns.randomize` redraw on reset, the reset-stage terms and `sim.reset_counts` were wrong on the chip. They now reset
+  the Sim itself on every device, and repeated `env_ids` are accepted on trainium as on cpu. This changes results on
+  trainium only.
+- `GymStep` resets (`reset`, and autoreset in `step`) went around `sim.reset`: attached topic state carried over,
+  `ns.randomize` did not redraw, reset terms did not run and `sim.reset_counts` did not move. They now reset through
+  `sim.reset` on every device, as `ns.GymBatch` does. Repeated ids are refused with `ns.errors.InvalidArgumentError` and
+  boolean ids with `ns.errors.InvalidTypeError`; on cpu and simulator a failed reset puts the batch and counts back.
+- `SceneStep.reset` (`scene_step_extension`) skipped `sim.reset` on trainium, and on cpu it dropped the `ns.randomize`
+  redraw and the reset counts. It now resets the Sim itself on every device, so topic state, the redraw, the reset terms
+  and `sim.reset_counts` agree across devices. On cpu and simulator a failed host reset or publication puts the whole
+  batch back, counts, view and topic state included; before, only part of it was restored.
+- `BackendStep.reset` (`backend_step_extension`) went around `sim.reset`, so attached topic state, `ns.randomize` and
+  `sim.reset_counts` were not reset. It now resets through `sim.reset` and publishes like `GymStep`, refuses repeated
+  ids, puts the host batch back on failure, and still returns its receipt.
+- `GymStep`, `SceneStep` and `BackendStep` crashed on a Sim with other topics attached. They now publish batch views
+  through `ns.sensors.Options(views=True)`: `GymStep` adds it by itself for a new Sim or an unbuilt Scene, and on a Sim
+  built with other topics and no views the three raise `ns.errors.OptionsError` asking for it.
+- After `GymStep.step` (`ns.ops.locate("gym_step_extension", "host")`), `sim.last_run()` describes the step it just ran;
+  before, it kept the record of an older step. An autoreset rollback puts the earlier record back.
+- CPU state archives (`state_archive`) and shard directories (`archive_shards`) hash the same stable description of the
+  model's static configuration as `sim.save`. Archives of models without configuration objects are unchanged. A save
+  whose static configuration holds a value with no stable description (for example a lock) now raises `ValueError`
+  naming it, as `sim.save` already did.
+- `RotorModel.torque` and `Drone.rotor_wrench` raise `ShapeError` when the rotor speeds do not have one value per rotor,
+  instead of broadcasting them into wrong tables.
+- Dynamics queries and inverse dynamics on packed trainium state are refused, instead of reading the wrong batch.
+- Packed environments (`ns.envs_per_partition`) accept models with plain extension fields.
+- Resident operators called by name, such as `ns.ops.run("cloth_resident", model, data, device="trainium")`, which could
+  not build before, build their program from the fields the Sim declared, so a topic's resident plan expands. Next to
+  another topic that declares fields of the same name (cloth next to FEM), the run reads and writes the topic's own
+  fields; before, it used the wrong names. A root that two declared steps could own raises `ValueError` naming both.
+- The queries `group_observation_stats`, `actuator_work_view`, `drive_tracking_view`, `joint_load_envelope` and
+  `support_phase_view` run their host reference on `"simulator"` and `"trainium"`, instead of raising
+  `DeviceUnavailable`.
+- `sim.read` and `sim.fields()` include the declared state of attached topics on cpu and the simulator, as they already
+  did on trainium.
+- `sim.configure` raises `ns.errors.OptionsError` for a term constant that only seeds term state at attach (for example
+  `ctrl` of `fem_active_fiber`), and names the term field to write with `sim.solver(...).write`. Before, the change was
+  accepted and had no effect.
+- `sim.query` and `sim.tool` on an operator of a package without a step table (io, envs, robotics and others) raise
+  `ns.errors.OptionsError` that says how to call it, instead of a raw `AttributeError`.
+- `ns.ops.locate("randomization_restart", "host")` finds `save_randomization` and `restore_randomization`.
+- `ns.ops.build("payload_randomization", model, capacity=...)` accepts an engine model; before it crashed. A missing or
+  bad `capacity` raises `ValueError`.
+- `ns.usd.cloth_layout` raises `ns.errors.InvalidArgumentError` for a fixed node or triangle vertex out of range, as
+  documented, instead of a bare `IndexError`.
+- The operator catalogue's PBD advance rows name the carried fields and the required advance inputs.
+- The docstrings of six PD laws that replace actuator forces (`implicit_pd_transfer`, `implicit_pd_energy_budget`,
+  `implicit_pd_sample_hold`, `pd_coupled_antiwindup`, `pd_energy_tank` and `pd_target_shaping`) said `qfrc_actuator`
+  changes by the transposed actuator moment times the change in force. They now say the new forces go through the
+  standard transmission, with the model's tendon and joint force limits and gravity compensation; the
+  `pd_actuator_allocation` docstring now names gravity compensation too. Docs only; the results do not change.
+- `docs/topics/constraints.md` said contact rows always read key 0 in `sim.read("efc_type", "efc_id")`. With
+  `ns.solver.Options(cone_groups=True)` every row, contact slots included, carries its fixed key from the model's row
+  layout, and a reset keeps it. The page and the `ns.solver.Options` docstring now say so.
+- The docstring of the `contact_wrench_view` reference said `local_force` is the load on geom 1. It is the load geom 1
+  exerts on geom 2, as `contact_force` gives it, and the docstring now says so. The results do not change.
+- The constraint docs say that `closed_loop_restore`, `loop_edge_restart` and `partition_closed_loop` refuse
+  `loop="wake"`, and that `loop_constraint_history` only plans and works with every loop method. Before, they said all
+  four refuse.
+- The quick start in the `ns.Sim` and package docstrings calls `control_dofs_position(0.3)`; the old
+  `control_dofs_position([0.3] * n_dofs)` raised `ShapeError`.
+- The `sim.last_run()` docstring and the speed guide said `"execution"` can be `"mixed"` on any device. It is `"mixed"`
+  only on trainium; on the simulator a step with host segments reports `"simulator"`, and `"steps"` shows each segment.
+- The state guide described the randomness of reset policies wrongly. `JointUniform`, `FreeBody` and `StateBank` draw
+  from the counter-based stream on their own channel, `InitialNoise` from a hash of seed, environment, episode and
+  joint, and `RigidTransform` draws nothing; all give the same values for the same seed, row and episode on every
+  device.
+- `docs/guide/state.md`, the `ns.randomize` module and `Options` docstrings and
+  `examples/randomize/randomize_and_reset.py` say that `ns.randomize.Options` draws its values on the host (at attach,
+  on `sim.reset` and on `sim.solver("randomize").draw`) and that the step program installs them. Before, they said the
+  step program drew them.
+- The `ns.randomize` docstrings name the error classes the functions really raise (`UnknownNameError`,
+  `OutOfRangeError`, `InvalidTypeError` and `InvalidArgumentError`), and `ns.randomize.material` gives the real clamp
+  range of `solimp`: impedances and mid-point in [0.0001, 0.9999], width at least 0, power at least 1. The code does not
+  change.
+- The MPM topic page gives the checkpoint call that works: `sim.tool("mpm_base_restart", action="checkpoint")`, then
+  `action="restore", saved=...`. The cable topic page says that `sim.attach(ns.cable.Options(...))` raises on cpu, not
+  building the `Options` object.
+- The rendering guide said the `raster_clip` kernel is launched with `ns.ops.launch`, which does not take it; it now
+  gives `ns.ops.build("raster_clip", model, intervals)` and `kernel.simulate(data)`. It also said the
+  `environment_light` term has no kernel form: its kernel `environment_lighting` is called by name with
+  `device="simulator"`.
+- The rendering docs say what four calls need: `render_pick` and `render_occlusion_hierarchy` need
+  `ns.render.Options(lighting=True)` or every result is invalid, `pose_publish_shard_layout` needs `poses`, and
+  `render_world_pose` runs on the simulator only. The catalogue rows show the `Options` and the device. The
+  `environment_lighting` call by name returns a dict with `diffuse`, `specular`, `rgb` and `hit`, as the docs now say.
+- The operator catalogue no longer prints calls that fail. Query and tool rows name their required keywords (for example
+  `sim.tool("mpm_base_restart", action=...)`). Host, ports and resident units show `ns.ops.locate(name, "host")`,
+  `ns.ops.build` with `ns.ops.launch`, or the trainium call, instead of an `ns.ops.run` that raises. Constraint maximal
+  rows give the `ns.rigid.Options(maximal=ns.rigid.MaximalBodies(..., joints=...))` call, the `pathtrace_frames` row
+  gives `ns.render.Options(pathtrace=ns.render.PathTrace(every=N))`, and cloth and constraint loop rows name the
+  `Options` fields they need.
+- The operator catalogue gives calls that attach. Coupling term and variant rows start with their `ns.coupling.Link`,
+  and joined links name the topic options attached with them. Cable, cloth, render and coupling rows show the `Options`
+  fields they need (cable terms that read slider, wrap or attachment state show `state=...`). Render query and tool rows
+  show their keywords, `sim.tool("mpm_fiber_remesh", split=...)` shows that it takes `split=` or `merge=`, kernels with
+  no cpu reference show `device="simulator"`, and the `shadow_camera_union`, `shadow_stable_cascades` and
+  `shadow_receiver` rows give the call that selects them.
+- The operator catalogue lists `lighting_diffuse` as called by name and gives the call; it said the step runs it, but
+  the step lights pixels with `material_lighting`.
+- The operator catalogue says that `raster_camera_bindings` `build` needs the `nki` package. Before, it claimed to be
+  host code only; without `nki` the call raises `ModuleNotFoundError`.
+- The catalogue no longer lists `rk4_warmstart_commit` as run by `ns.rigid.Options(integrator="rk4")`: it is a
+  standalone program built with `ns.ops.build`, and the RK4 step uses only its warm-start copy.
+- The catalogue no longer offers a by-name resident call for `cholesky_resident`, which could not work. It now shows
+  `ns.ops.locate("cholesky_resident", "kernel")`; its `build(nv=...)` returns a child plan that only a parent Newton
+  solve can feed.
+- The catalogue rows of `sph_density_projection` and `sph_divergence` no longer say they are not run by the SPH advance:
+  they run inside it with `ns.sph.Options(pressure="dual")`.
+- Simulator, compiled and chip tests are skipped, with a reason that names the fix, when a toolchain package is a
+  placeholder or too old, instead of failing. A chip test written for trn2 is skipped, with the reason, on a machine
+  whose target is unknown or another one, and a test that needs `NEURON_RT_VISIBLE_CORES` is skipped with the reason
+  when it is not set.
+- Chip tests no longer read a file that exists only on some machines: their reports take the machine facts from
+  `NEURON_SIM_IMAGE`, or from the installed packages and the product name of the instance. They stage packed kernels
+  (`G` above 1) in the partition-row layout the launcher expects.
+- Mesh-mesh and box-mesh face contacts on the simulator and trainium keep repeated points of the clipped face outline
+  before they pick the four contacts, as the reference does. Before, an outline with more than four points and two
+  equal consecutive points gave different contacts on the device. This changes physics on the device face path only.
+- `scene.add_deformable("fem", ..., pin=..., velocity=...)` starts the pinned nodes at rest, as the PBD, cloth and cable
+  builders do. Before, a pinned node kept reporting the start velocity, and with material damping it pushed damping
+  forces into the free nodes next to it. Only scenes that set both `pin=` and a nonzero `velocity=` change.
+- `ns.ops.run("drive_inverse_map", ..., device="simulator")` runs. Before, it failed at once because its kernel bound
+  the inputs to a plain namespace instead of a Data object.
+- `examples/rigid/falling_shapes.py` builds again: it excludes contact between the box and the cylinder, a pair with no
+  contact routine, which made `scene.build` raise `UnsupportedPairError`. The two start 0.9 m apart, so the motion does
+  not change.
+- `examples/speed/speed_settings.py` runs `ns.shards(2)` instead of `ns.shards()`, which a host with more than one
+  visible chip refused before the change to `ns.shards()` above.
+- `examples/fem/beam.py` no longer documents a simulator command at a resolution that does not fit; it says to keep the
+  default 0.05 on the simulator and trainium.
+- The `sim.sensor` docstring said a sensors-topic schedule keeps its delayed readings out of `sensordata`. Each step
+  copies the delivered readings back, so `sim.sensor` returns the delayed readings; the docstring now says so.
+- The randomisation snippet of `docs/guide/state.md` made two draws on one body, so the second replaced the first. It
+  now gives all the quantities of a body in one call, as the "calls never add up" rule requires.
+- `docs/known-limits.md` says that every PD law except `implicit_pd_ball` is refused on trainium, and that body records
+  (`ns.rigid.Options(body_override=...)`, randomized body mass or inertia) are refused on the simulator and trainium
+  when the model has gravity compensation or fluid forces. `docs/concepts.md` and `docs/faq.md` give every phrase of
+  `op.verified`.
+- `examples/README.md` gives `pytest tests/examples -m "not simulator"` for the cpu runs only: a plain
+  `pytest tests/examples` also starts the simulator runs when the simulator extra is installed.
+- `sim.restore`, `sim.set_state`, `sim.fork`, `ns.load` and `sim.warmup()` work on a Sim with a render texture chain;
+  before, they and the checkpoint header failed on any render chain. A restore keeps the Sim's own render inputs:
+  render inputs and render term state are not part of the saved state. `docs/guide/state.md` lists what a restore does
+  not take from the file.
+- On trainium, `sim.restore` and `sim.fork` keep the Sim's own reset table. Before, they replaced it, so a later
+  `sim.reset` went back to the wrong values.
+- The cloth-rigid link (`attach=` on cloth), the FEM-rigid link (`attach=` on FEM) and the six fluid/deformable-rigid
+  triple links step in the coupling phase and add their load to `qfrc_coupling`, like the cable-rigid link. Before,
+  they stepped as a drive: on a model with no actuators they were refused at attach, and their pull went into
+  `qfrc_actuator`, so actuator force sensors were wrong. The total force does not change.
+- Links to rigid bodies follow a randomized or overridden centre of mass (`ns.randomize`, `body_override`). On cpu and
+  the simulator: coupled liquid (`couple=`) places its boundary samples there, and `sph_rigid_heat` its heat samples;
+  FEM, cable and cloth attachments keep their tie points (before, they pulled 0.03 to 0.05 m off the body); the six
+  rigid triples, the cable slider and PBD `attach=` place their points from it; the rigid joints of the fem-cable and
+  cloth-cable links use the record mass and inertia. Trainium refuses coupled liquid and the FEM, cable, cloth and PBD
+  attachments next to a centre-of-mass pass; the six rigid triples have no trainium program.
+- A fork of a cable, free or tied to rigid bodies, owns its frame state. Before, stepping the branch changed the
+  template.
+- After `sim.reset`, a free cable handle reports the reset state, not the state from before the reset.
+- `ns.GymBatch` and `GymStep` built from a scene or its built Sim run the scene's per-step deformable work and bind a
+  free cable's next frame after every step. Before, cables froze after one step or repeated one frame.
+- `sim.reset` and `sim.fork` no longer fail on large read-only lazy fields.
+- `sim.clone`, a partial restore and `sim.fork` keep each row's identity: the cloth, FEM and cloth-rigid `env_id` and
+  the environment id of the `ns.randomize` record. Before, they copied it, giving two rows one identity, and the next
+  step failed.
+- A restored Sim with a sensors-topic schedule returns the delayed readings, not the raw ones.
+- `sim.reset` restores render inputs on cpu and the simulator as on trainium, and `sim.clone` copies them.
+- `sim.warmup()` returns `False`, without stepping, when the state cannot be restored.
+- `fem_pbd_heat` and the other joined heat terms are refused at attach with a clear message when the PBD temperatures
+  they need are missing or when they sit next to `fem_phase_enthalpy`. Joined cloth, cable and MPM terms that need
+  added fields are checked at attach too, and the error names the field. Before, they failed at the first step.
+- The PGS and TGS solvers (`ns.solver.Options(method="pgs")`, `"tgs"`) follow per-environment body records
+  (randomized or overridden mass, inertia and centre of mass) and fill `efc_force` on every device. Touch, force and
+  torque sensors, contact reports and no-slip after PGS now see the contact and limit forces. Before, they used the
+  model's values (a drawn centre of mass made a TGS body drift every step) and left `efc_force` empty or zero. TGS spin
+  and rolling rows stay zero.
+- TGS distance pairs with body records use each environment's centre of mass. Before, they used another environment's
+  or crashed with more than one environment.
+- After a reset with no forward, the before-step TGS joint terms factor the missing mass rows on the host, and the TGS
+  transmission limit recomputes the transmission of the reset rows. Before, the first refused the Sim and the second
+  clamped the wrong speed. Neither needs `sim.forward()` after a reset now.
+- `ns.solver.Options(noslip="sleep")` and `Sleep(source="noslip")` can be attached. Before, two writers of one field
+  refused them.
+- After a reset or autoreset, `ns.GymBatch`, `GymStep`, `SceneStep` and `BackendStep` forward the reset rows, so
+  their body poses, sensor readings and actuator forces are fresh. Before, they were blank or stale. Other rows keep
+  their exact bytes.
+- A topic handle reset (`sim.solver(topic).reset`) no longer writes the old reset table back after `sim.reset` has
+  drawn a new episode. On cpu and the simulator it undid the new `ns.randomize` draws.
+- Path-traced step-loop frames follow `sim.restore`, `sim.set_state`, `sim.fork` and `ns.load` (the frame is marked
+  stale), `sim.clone` copies the frame rows, and `sim.reset` restarts the temporal history of the reset rows. Before, a
+  camera kept returning the old image, and a new episode blended in frames of the old one. A warm-up in the middle of a
+  run keeps the latest frame and the history.
+- With body records (`ns.randomize`, `body_override`), the published body velocities (`cvel`) of the batch views and
+  of the `GymStep`, `SceneStep` and `BackendStep` observations, and the cameras and lights that track a centre of mass
+  in pose export and shadows, use each environment's centre of mass on every device. Before, they used the model's.
+- On split (non-convex) meshes every public geom id is an MJCF geom id: `camera.render` and `camera.published`
+  segmentation, path-traced segmentation, `render_pick`, `raster_geomid`, `render_geomid`, the shadow id fields,
+  `instance_pixel_view`, and the `PathTrace` geom overrides and per-geom tables. Before, they gave convex piece ids.
+- `ns.randomize.material(geoms=...)` covers every convex piece of a split mesh, and `Options(groups=...)` takes one
+  entry per MJCF geom or one per piece. Before, only the first piece was reached.
+- One environment that goes non-finite no longer stops the whole batch. The bad row is kept to itself, and the other
+  rows run as without it, in: the drive chain and host PD laws (the row gets standard actuation output, and a NaN or
+  huge control gives zero control), the IMU noise process, inverse dynamics on trainium, `shape_query` (reported as a
+  miss), `spatial_load_regions`, `contact_pair_events`, `contact_slip_view`, eight cloth thermal host terms, the SPH
+  step (the particle is frozen and left out) and the SPH open-boundary, evaporation, adaptive-support, cloud-remap and
+  flux-control terms.
+- Joined PBD couplings (fem-pbd, cable-pbd, mpm-pbd attachment, exchange and heat, sph-pbd and cloth-pbd heat) honour
+  the PBD `enabled` switch. Before, they still moved or heated the PBD nodes of a switched-off environment.
+- The joined SPH density is right on the first step, after a reset, and in a row with a stray or bad-mass particle.
+  Before, joined terms read zero, or recomputed the row as unstepped.
+- `sim.clone` moves the host-held cable controls, last commit and target with the row. A free cable handle after
+  `sim.clone`, `sim.restore`, `sim.set_state` or `ns.load` decodes its grid from the batch rows, not the host's old
+  grid.
+- A cable tied to rigid bodies next to MPM reads its own renamed fields. Before, it read the wrong arrays.
+- `impulse_envelope` delivers exactly its share of the impulse on every step. Late in long float32 runs it divided by
+  a rounded step length (+2.3% at 512 to 2,048 s with 1 ms steps). Results are the same while the time is exact.
+- `material_override_step` no longer installs values that attach would refuse, the `disturbance_envelope` simulator
+  entry checks its knots like the reference, and a refused `Solver.write` of the rigid, coupling, FEM, PBD, solver or
+  render topic changes nothing. Before, the fields ahead of the refused one stayed written.
+- On the bricked MPM path, `sim.tool("mpm_base_restart")` runs; scene layout and the resample tools raise
+  `NotImplementedError` instead of giving wrong identities.
+- `mpm_pbd_attachment` checks its targets against the frame of the first step, not only the initial frame.
+- `fem_interface_tie` reads only live rows, not padded ones.
+- `gravity_energy_view` no longer crashes on cpu with a valid mask, and `sensor_mount_randomization` takes one site
+  given as a scalar. `instance_pixel_view` takes an empty selection and unsigned ids, and `rolling_camera_projection`
+  and `rolling_shutter_view` run on the simulator with no bodies or no points.
+- `ns.ops.launch` on a kernel that spreads one environment over more than one partition returns `(nenv, *tail)` per
+  port, as `Kernel.simulate` does. A flat wide output it cannot rebuild is refused.
+- Inverse kinematics on trainium leaves out environments with a non-finite start instead of failing the batch, and
+  refuses repeated `env_ids`, which gave wrong answers.
+- Bad input no longer crashes or hangs: `ns.terrain` `stepping_stones` with a tiny pitch and `random_uniform` with a
+  tiny downsample, shape sampling (now capped), VTK files with negative counts, truncated ASCII STL, cable `attach=`
+  and `hover_speed` with `nenv=0`, `ns.usd.limit_sources` with no degrees of freedom, the FEM step and
+  `fem_plastic_heat` with `nenv=0`, and an sph-rigid link with no environment (now refused at attach).
+- `Drone.hover_speed` uses the record masses of `ns.randomize` and `body_override`; it takes `env_ids` and returns one
+  speed per environment when the masses differ.
+- USD: each deformable reader reads its own prims, so one stage can hold rigid bodies with `TetMesh`, `Points` or
+  `BasisCurves`. `scene.add_deformable(tets=...)` keeps the node numbering of the arrays and refuses nodes that no
+  tetrahedron uses.
+- Smaller fixes: the actuation `Solver.reset` no longer raises "explicit drives not enabled" for implicit PD and other
+  drives; `scene_drive_thermal` takes unnamed actuators and short names; `GymStep.step` after `close()` raises
+  `ns.errors.InvalidArgumentError` instead of `AttributeError`; the render `raster_uv` write raises the same error
+  classes on the host as on trainium; `fem_surface_load` takes its faces as a list.
+- `sim.fork` and branch restore of a trainium Sim with zero environments give the branch its own empty device
+  containers. Before, they failed with "shared resident storage".
+- `sph_resident.build(model)` on a cell-sorted model gives prefixed names, so `bind` works.
+- The `fem_resident` catalogue row no longer calls the wide and streamed launches verified on Trainium.
+- The SPH docs and the cell-sorted build refusal say that the same mass needs the same material and the same volume
+  per particle. Before, they said one material and one resolution were enough, which Poisson sampling and a
+  non-uniform scale break. The terrain docs say height-field contact works on every device for spheres, capsules,
+  boxes and meshes, and the quadruped-on-terrain examples use `world=False`.
+
+### Checkpoint compatibility
+
+Files saved by an earlier build do not restore in these cases, because what they record (a phase, a binding, a
+segment name or the digest of the static configuration) has changed:
+
+- a Sim with a cloth-rigid link or one of the six fluid/deformable-rigid triple links;
+- a Sim with an FEM-rigid link, or with batch views next to `ns.randomize` or `body_override`;
+- a Sim with render poses or shadows next to a centre-of-mass pass;
+- a Sim whose model has configuration objects (solver variants, sensor terms, maximal loops, coupling and others),
+  saved before the stable description of the static configuration; plain models are not affected.
+
+These files load differently:
+
+- cpu state archives (`state_archive`, `archive_shards`, control checkpoints) of a Sim with attached per-row topics
+  are refused on save and on restore; use `sim.save` and `sim.restore`;
+- a restore keeps the Sim's own render inputs and render term state, which are not saved; on trainium it keeps the
+  Sim's own reset table;
+- a partial restore and `sim.fork` keep each row's identity fields (cloth, FEM, cloth-rigid and randomize ids) instead
+  of taking them from the file;
+- every restore (`sim.restore`, `sim.set_state`, `sim.fork`, `ns.load`, `restore_state`, `restore_shards`) gives the
+  restored rows the constraint row keys of a reset; before, they stayed 0;
+- `sim.tool("tgs_restart")` refuses an archive that is not the mapping its save returned, or that holds another batch
+  size or dtype, with a `ValueError`; it takes the centre of mass from the Sim's body records and accepts an archive
+  whose reassembly differs by rounding only;
+- the other restart tools (`maximal_joint_restart`, `loop_edge_restart`, `closed_loop_restore`, `pbd_restart`,
+  `cloth_restart`, `sph_restart`, `sleep_restart`, `pbd_rigid_restore`, `mpm_rigid_restore`) refuse a checkpoint of
+  the wrong kind with a `ValueError`;
+- a partial restore that puts back pbd-rigid rows saved before new links were written leaves rows with different link
+  tables, and the next step refuses them; write the links again with `sim.solver("coupling").write(...)`;
+- `EpisodeCheckpoint` refuses a `GymBatch` built with autoreset.

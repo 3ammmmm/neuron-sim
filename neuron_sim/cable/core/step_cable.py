@@ -1,0 +1,366 @@
+"""Explicit cable frame binding for a public Sim.
+
+The public route is sim.attach(ns.cable.Options(...)) and sim.solver('cable'), whose write binds
+each next frame. enable(sim, target, bindings, **controls) is the lower-level function: it declares
+the same advance on a Sim with nothing else attached and returns the Cable frame owner instead of a
+solver handle; before each subsequent sim.step(), call cable.prepare() or
+cable.prepare(new_target, **controls). A new grid owns its own payout lengths.
+"""
+
+from copy import copy, deepcopy
+from functools import partial
+from types import SimpleNamespace
+
+import numpy as np
+
+from neuron_sim.ops.operator import Operator
+from neuron_sim.runtime import plan, step_extension
+from neuron_sim.runtime.device_names import canonical
+from neuron_sim.runtime.layout import FieldSpec
+from neuron_sim.cable.core import cable_resident as resident
+from neuron_sim.cable.core import cable_step_entry as entry
+from neuron_sim.cable.core import cable_step_state as schema
+
+OPERATOR = Operator(
+    name="step_cable",
+    summary="Cable frame binding for a public Sim: enable the cable step, prepare frames and read snapshots.",
+    reference=(),
+    kernel=(),
+    static=(),
+    host=("extension", "Cable", "enable"),
+    device_entry=None,
+    status="chip",
+    internal=False,
+)
+
+
+def _host_only(*args, **kwargs):
+    raise NotImplementedError('cable: the selected step variants run on device "simulator" only')
+
+
+def extension(model, *, device='sim', variants=None, state=()):
+    """Declare only static capacities, not a batch or its controls; ``state`` adds further declared fields
+    (host path only)."""
+    device = canonical(device)
+    dims = schema.dimensions(model)
+    cables, size = int(dims.ncable), int(dims.capacity)
+    if cables < 1 or size < 2:
+        raise ValueError('expected at least one cable and two node slots')
+    nodes = (cables, size)
+    shapes = {'old_ids': (*nodes, 8), 'old': (*nodes, 15), 'new_ids': (*nodes, 8), 'initial': (*nodes, 15),
+              'keys': (cables, 3), 'materials': (cables, 5), 'dt': nodes, 'masks': (*nodes, 2),
+              'controls': (*nodes, 14), 'supports': (cables, 2, 4),
+              'restored': (*nodes, 15), 'diagnostics': (*nodes, 15)}
+    integers = {'old_ids', 'new_ids', 'keys', 'masks', 'supports'}
+    extra = tuple(state)
+    state = tuple(FieldSpec(name, shape, 'int' if name in integers else 'real', 'advance', name)
+                  for name, shape in shapes.items())
+    if device == 'trn':
+        state = tuple(spec for spec in state if spec.name in resident.BINDING.reads)
+        if variants:
+            raise NotImplementedError('cable: step variants are not in the resident cable program')
+        if extra:
+            raise NotImplementedError('cable: added step state is not in the resident cable program')
+        return step_extension.StepExtension(resident.BINDING, 'advance', state=state)
+    state += extra
+    if variants:
+        build = partial(entry.build, variants=dict(variants))
+        binding = entry.binding(variants)
+        implementation = plan.Implementation(binding, _host_only, build)
+        return step_extension.StepExtension(binding, 'advance', state=state, implementation=implementation)
+    return step_extension.StepExtension(entry.BINDING, 'advance', state=state)
+
+
+def _inputs(sim, target, bindings, previous, controls):
+    if len(target['arc']) != sim._data.nenv:
+        raise ValueError('cable environment count must match Sim')
+    packed = entry.bind(sim._model, target, bindings, sim._model.opt.timestep, previous=previous, **controls)
+    return {name: getattr(packed, name).copy() for name in entry.BINDING.reads}
+
+
+# Batch fields that hold the bound frame: its identities (``new_ids``, ``supports``), its packed state
+# (``initial``) and its payout (``controls``). They are declared step state, so Sim.clone, Sim.set_state,
+# Sim.restore and ns.load move them with the row.
+_IDS = ('new_ids', 'supports')
+_BOUND = _IDS + ('initial', 'controls')
+
+
+def _identity(digits):
+    """Signed int64 identities from the three 21-bit digits of ``cable_remesh._digits`` (last axis)."""
+    low, middle, high = np.moveaxis(np.asarray(digits).astype(np.int64), -1, 0)
+    return low | (middle << 21) | (high << 42)
+
+
+def _bound_target(template, new_ids, supports, initial=None, controls=None):
+    """The bound frame's target, decoded from the batch fields that ``cable_step_entry.bind`` packed from it.
+
+    Identities, reverse and fixed flags come from ``new_ids``, endpoints and moving supports from
+    ``supports``; ``endpoint_fixed`` is the fixed flag of each endpoint node. With ``initial`` and ``controls``
+    the node and segment state and the payout ``length`` come from the batch too, so every field ``bind``
+    reads is the row's own; without them those fields are the template's (``entry.unpack`` replaces them).
+    The step outputs, which ``bind`` does not read, and the dtypes come from ``template``. So a row copied or
+    restored by the Sim carries its own bound grid, whatever the host-held target says.
+    """
+    node_id = _identity(new_ids[..., 4:7])
+    fixed = new_ids[..., 7] != 0
+    endpoint_id = _identity(supports[..., :3])
+    hit = (node_id[..., None, :] == endpoint_id[..., None]) & (endpoint_id[..., None] >= 0)
+    values = dict(cable_id=_identity(new_ids[..., 0, :3]), reverse=new_ids[..., 0, 3] != 0, node_id=node_id,
+                  fixed=fixed, endpoint_id=endpoint_id, moving=supports[..., 3] != 0,
+                  endpoint_fixed=(hit & fixed[..., None, :]).any(axis=-1))
+    if initial is not None:
+        segments = initial[..., :-1, :]
+        values.update(arc=initial[..., 0], position=initial[..., 1:4], velocity=initial[..., 4:7],
+                      reference_length=segments[..., 7], mass=segments[..., 8], momentum=segments[..., 9:12],
+                      plastic_stretch=segments[..., 12], internal_extension=segments[..., 13],
+                      temperature=segments[..., 14], length=controls[..., :-1, 10])
+    result = {name: np.array(value, copy=True) for name, value in template.items()}
+    result.update({name: np.array(value, dtype=template[name].dtype, order='C', copy=True)
+                   for name, value in values.items()})
+    return result
+
+
+class Cable:
+    """Per-Sim frame owner. Only the launcher commits restored and diagnostics.
+
+    The bound frame is read back from the batch rows (``_bound``), not from the host-held target, so rows
+    that ``Sim.clone``, ``Sim.set_state``, ``Sim.restore`` or ``ns.load`` replaced keep the grid they carry.
+    """
+
+    def __init__(self, sim, target, bindings, controls, frames=None):
+        self._sim = sim
+        self._frames = frames
+        self._stored = step_extension.qualified_names(sim, 'cable')
+        self._pending = self._commit()
+        if frames is not None:
+            return
+        self._bindings = bindings
+        self._controls = deepcopy(controls)
+        self._target = {name: value.copy() for name, value in target.items()}
+
+    @property
+    def _sim(self):
+        return self._owner
+
+    @_sim.setter
+    def _sim(self, sim):
+        """Bind the owner to ``sim``. Rebinding (``Sim.fork`` binds a copy to the branch) keeps whether the frame
+        has advanced since the last bind: the pending commit becomes the branch's own array when it had not,
+        and no array when it had, so the copy never holds the template's commit."""
+        rebind = '_owner' in self.__dict__ and sim is not self._owner
+        waiting = rebind and self._pending is self._commit()
+        self._owner = sim
+        if rebind:
+            self._pending = self._commit() if waiting else None
+
+    def __copy__(self):
+        """A copy with its own frame state, so preparing frames on a ``Sim.fork`` branch never changes this one.
+
+        ``Sim.fork`` binds the copy to the branch. The resident frames (trainium) are copied as well as the
+        target and controls of the host path. Binding it keeps whether the frame had advanced (see ``_sim``).
+        """
+        clone = object.__new__(type(self))
+        clone.__dict__.update(self.__dict__)
+        if self._frames is not None:
+            clone._frames = copy(self._frames)
+        if '_target' in self.__dict__:
+            clone._target = {name: value.copy() for name, value in self._target.items()}
+        if '_controls' in self.__dict__:
+            clone._controls = deepcopy(self._controls)
+        return clone
+
+    def _field(self, name):
+        return self._stored.get(name, name)
+
+    def _commit(self, data=None):
+        """The commit array of ``data`` (default the owner's batch); its identity tells whether a step ran."""
+        data = self._sim._data if data is None else data
+        name = self._field('restored')
+        return data.tensors[name] if self._frames is not None else getattr(data, name)
+
+    def cloned(self, src, dst, previous):
+        """Take in a ``Sim.clone`` that made rows ``dst`` copies of rows ``src`` (``previous``: the batch before).
+
+        The host-held controls and target of those rows follow their source, so the next ``prepare`` binds a
+        destination row with its source's settings. A frame that had not advanced before the copy still has not:
+        the copy replaces the host batch arrays, so the pending commit becomes the new one.
+        """
+        if self._pending is self._commit(previous):
+            self._pending = self._commit()
+        if self._frames is not None:
+            self._frames.cloned(src, dst)
+            return
+        self._controls = resident._copy_control_rows(self._controls, self._sim._data.nenv, src, dst)
+        self._target = resident._copy_rows(self._target, src, dst)
+
+    def _require_advance(self):
+        if self._pending is self._commit():
+            raise RuntimeError('cable frame has not advanced')
+
+    def _rows(self, *names):
+        """The batch fields ``names`` (unqualified) of every row: device reads on trainium, views on the host."""
+        if self._frames is not None:
+            values = self._sim.read(*(self._field(name) for name in names))
+            return {name: values[self._field(name)] for name in names}
+        data = self._sim._data
+        return {name: getattr(data, self._field(name)) for name in names}
+
+    def _bound(self, values=None, *, identities=False):
+        """The target of the bound frame of every row, decoded from the batch (``_bound_target``): every field
+        ``bind`` reads, or with ``identities`` only the identities, flags and endpoints (fields ``_IDS``)."""
+        names = _IDS if identities else _BOUND
+        values = self._rows(*names) if values is None else values
+        template = self._frames._target if self._frames is not None else self._target
+        return _bound_target(template, *(values[name] for name in names))
+
+    @staticmethod
+    def _fresh(restored, node_id):
+        """(env,) bool: the rows that hold a cable node but no commit, so have not advanced since their frame was
+        bound: before their first step, after ``Sim.reset``, or restored, set or loaded from a state saved so.
+
+        A step writes the whole commit ``restored`` from the bound state, and a live node has a mass, so the
+        commit of a row that advanced is never all zero; the host ``prepare`` clears it with each new frame.
+        The mark is in the rows, so ``Sim.save``, ``Sim.restore``, ``Sim.set_state``, ``Sim.clone``,
+        ``Sim.fork`` and ``ns.load`` carry it. The resident program (trainium) reads the commit as the next
+        step's previous state, so there ``prepare`` keeps it and only rows whose commit is still zero are marked.
+        """
+        rows = len(restored)
+        empty = ~np.asarray(restored).reshape(rows, -1).any(axis=1)
+        return empty & (np.asarray(node_id) >= 0).reshape(rows, -1).any(axis=1)
+
+    def _snapshot(self, strict):
+        """The commit of every row, unpacked on the row's own grid. A row without a commit (``_fresh``) gives
+        its bound frame; with ``strict`` it is refused when no row that holds a node has a commit."""
+        values = self._rows('restored', 'diagnostics', *_IDS)
+        model = self._frames.model if self._frames is not None else self._sim._model
+        ids = self._bound(values, identities=True)
+        fresh = self._fresh(values['restored'], ids['node_id'])
+        if not fresh.any():
+            result = SimpleNamespace(**{name: values[name] for name in ('restored', 'diagnostics')})
+            return entry.unpack(model, ids, result)
+        held = (np.asarray(ids['node_id']) >= 0).reshape(len(fresh), -1).any(axis=1)
+        if strict and not (held & ~fresh).any():
+            raise RuntimeError('cable frame has not advanced')
+        more = self._rows(*_BOUND)
+        bound = self._bound(more)
+        restored = np.array(values['restored'], copy=True)
+        restored[fresh] = np.asarray(more['initial'])[fresh]     # a valid packed state for unpack's checks
+        snapshot = entry.unpack(model, ids, SimpleNamespace(restored=restored, diagnostics=values['diagnostics']))
+        for name, value in snapshot.items():
+            value[fresh] = bound[name][fresh]
+        return snapshot
+
+    def read(self):
+        """Return an independent cable snapshot after a successful step.
+
+        Raises RuntimeError when the frame has not advanced: this batch has not stepped since this owner bound
+        its frame, or no row that holds a node has a commit (``_fresh``). A row without a commit next to rows
+        with one gives its bound frame.
+        """
+        self._require_advance()
+        return self._snapshot(strict=True)
+
+    def committed(self):
+        """The commit of every row, a row without one giving its bound frame (``_fresh``); None when this batch
+        has not stepped since this owner bound its frame, whose last commit the caller keeps."""
+        if self._pending is self._commit():
+            return None
+        return self._snapshot(strict=False)
+
+    def diverged(self):
+        """``(env,)`` bool: the rows whose last commit holds a NaN or an Inf on a live cable
+        (``cable_step_state.nonfinite_rows``); all False before the frame has advanced."""
+        if self._pending is self._commit():
+            return np.zeros(self._sim._data.nenv, bool)
+        return schema.nonfinite_rows(self._snapshot(strict=False))
+
+    def prepare(self, target=None, **controls):
+        """Bind one new frame, retaining unspecified controls and the last commit.
+
+        A row whose last commit diverged (NaN or Inf, :meth:`diverged`) does not stop the other rows, and a
+        ``target`` may hold that row as it is (a grid from :meth:`read`). The same rule holds on every device: a
+        row of ``target`` that holds a NaN or an Inf while its last commit is finite is a user error, and the
+        whole write is refused with a ValueError that names those environments; nothing is bound. On the host
+        path a diverged row is kept as it is: its bound frame, its controls and its commit stay, so no frame is
+        bound from invalid values. On trainium a diverged row is bound from the target it was last bound with
+        (with the controls given), and the resident program, which reads the commit as the next step's previous
+        state, goes on stepping it from its diverged commit, so it stays diverged. ``Sim.reset`` of that
+        environment recovers it.
+
+        The controls are checked first, on every device, as ``Options.attach`` checks them
+        (``cable_step_entry.check_controls``): a ``min_length`` or ``max_length`` given alone is compared with the
+        bound other one.
+
+        Raises
+        ------
+        OptionsError
+            A control is unknown (``previous`` among them), does not broadcast to its grid shape, or has a value
+            outside its range; nothing is bound.
+        ValueError
+            A row of ``target`` holds a NaN or an Inf while its last commit is finite.
+        """
+        frames = self._frames
+        entry.check_controls(frames._target if frames is not None else self._target, controls,
+                             kept=frames._controls if frames is not None else self._controls)
+        if self._frames is not None:
+            self._require_advance()
+            if target is None:
+                target = self._bound()
+            else:
+                # A row of the target that holds a NaN or an Inf on a live cable (the diverged row of a grid from
+                # read) is bound from the target it was last bound with, which is finite. The commit is read from
+                # the device only on this path, to refuse a non-finite row whose commit is finite.
+                bad = schema.nonfinite_rows(target)
+                if bad.any():
+                    schema.refuse_nonfinite_target(bad & ~schema.nonfinite_rows(self._snapshot(strict=False)))
+                    if self._frames._target is not None:
+                        target = schema.with_rows(target, self._frames._target, bad)
+            self._sim.write(**{self._field(name): value
+                               for name, value in self._frames.prepare(target, **controls).items()})
+            self._pending = self._commit()
+            return
+        previous = self.read()
+        if target is None:
+            target = previous
+        bad = schema.nonfinite_rows(previous)
+        schema.refuse_nonfinite_target(schema.nonfinite_rows(target) & ~bad)
+        if bad.any():
+            # bind the diverged rows from their own bound frame (finite), then put their batch rows back
+            bound = self._bound()
+            previous, target = (schema.with_rows(values, bound, bad) for values in (previous, target))
+        settings = self._controls | deepcopy(controls)
+        fields = _inputs(self._sim, target, self._bindings, previous, settings)
+        self._target = {name: value.copy() for name, value in target.items()}
+        self._controls = settings
+        # The step writes the whole commit, so clearing it changes no step; it marks the rows as bound and not
+        # yet advanced (``_fresh``) in the state that Sim.save and Sim.fork carry.
+        name = self._field('restored')
+        fields = {self._field(key): value for key, value in fields.items()}
+        fields[name] = np.zeros_like(getattr(self._sim._data, name))
+        if bad.any():
+            data = self._sim._data
+            fields = schema.with_rows(fields, {key: getattr(data, key) for key in fields}, bad)
+        self._sim._data = self._sim._data.replace(**fields)
+        self._pending = self._commit()
+
+
+def enable(sim, target, bindings, **controls):
+    """Enable a fresh sim batch with the model timestep and the resident cable advance's three sweeps.
+
+    The controls are checked first, on every device (``cable_step_entry.check_controls``, an OptionsError).
+    """
+    entry.check_controls(target, controls)
+    if getattr(sim, '_adapter', None) is not None:
+        if len(target['arc']) != sim._data.nenv:
+            raise ValueError('cable environment count must match Sim')
+        frames = resident.Frames(sim._model, target, bindings, **controls)
+        step_extension.enable(sim, extension(sim._model, device=sim._device), **frames.seed)
+        return Cable(sim, target, bindings, controls, frames)
+    if sim._device != 'sim':
+        raise NotImplementedError('cable runs on devices "simulator" and "trainium" only')
+    item = extension(sim._model)
+    if max(1, len(bindings)) != schema.dimensions(sim._model).ncable:
+        raise ValueError('material table size must match cable_ncable')
+    fields = _inputs(sim, target, bindings, None, controls)
+    step_extension.enable(sim, item, **fields)
+    return Cable(sim, target, deepcopy(dict(bindings)), controls)
