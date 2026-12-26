@@ -8,6 +8,7 @@ import pytest
 
 import neuron_sim as ns
 from neuron_sim import deformables as nd
+from neuron_sim.runtime import attach
 
 pytestmark = pytest.mark.chip
 
@@ -31,7 +32,7 @@ def _poison(sim):
     ids = sim.solver('coupling').read('node_id')['node_id'][BAD]
     cable, slot = np.argwhere(ids >= 0)[0]
     restored[BAD, cable, slot, 1] = np.nan
-    sim.write(cable_restored=restored)
+    attach.write_state(sim, cable_restored=restored)    # the commit is step-written state, not a sim.write input
 
 
 def test_diverged_cable_rigid_row_stays_in_its_environment():
