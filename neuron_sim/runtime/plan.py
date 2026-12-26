@@ -609,6 +609,14 @@ def fusion_groups(schedule):
     if any(step.kind != moves.get(step.name, 'segment') for step in steps):
         return ()
     smooth = tuple(step.name for step in steps[:end] if step.group not in ('constraints', 'collision'))
-    if not smooth or any(name not in fused_smooth.MODULES for name in smooth):
+    if not smooth or any(name not in fused_smooth.MODULES and name not in fused_smooth.SENSORS
+                         for name in smooth):
         return ()
     return smooth, collision, constraints, finish
+
+
+def whole_step_sensors(groups):
+    """Smooth-phase sensor steps of ``fusion_groups`` that only the whole fused step evaluates."""
+    from neuron_sim.runtime.fused import fused_smooth
+
+    return tuple(name for name in groups[0] if name in fused_smooth.SENSORS)

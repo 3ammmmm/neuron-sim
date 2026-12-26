@@ -230,6 +230,13 @@ simulator or a chip.
 
 ### Changed
 
+- The whole fused step runs models with position and velocity sensors (`sensor_pos_scalar`, `sensor_pos_frame`,
+  `sensor_vel_scalar`, `sensor_vel_frame`) inside its program, with one or more environments per partition. Before,
+  any such sensor sent the step back to one launch per segment (`fallback_reason` "unsupported plan") and
+  `envs_per_partition` above 1 was refused. Results are byte-identical to the segment step. The quadruped scene on
+  one chip (8192 environments) goes from 72k to 205k env-steps/s, 254k with two environments per partition, and its
+  first step from 51 s to 12 s. When the whole step does not fit, such a model runs segment by segment (the separate
+  group launches do not evaluate sensors).
 - Python 3.12 or newer is required (`requires-python = ">=3.12"`). The `simulator` and `trainium` devices need Python
   3.12, 3.13 or 3.14, the versions the Neuron toolchain packages are built for.
 - The package accepts any MuJoCo 4.1.x. The `test` extra pins MuJoCo 4.1.0, the version the test tolerance tables were

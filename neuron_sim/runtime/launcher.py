@@ -1287,6 +1287,8 @@ def _device_steps(model, data, schedule):
         return steps, 'step', None
     except (CapacityError, NotImplementedError, NCCError) as error:
         reason = str(error)
+    if plan.whole_step_sensors(groups):
+        return schedule.steps, 'segments', reason + '; position and velocity sensors need the whole fused step'
     names = ['fused_smooth']
     if groups[1]:
         names.append('fused_collision')
