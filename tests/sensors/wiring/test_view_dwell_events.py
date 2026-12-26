@@ -17,7 +17,7 @@ def test_view_dwell_events_advances_by_the_timestep():
         result = sim.query('view_dwell_events', channels=channels, enter=0.1, exit=-0.1, dwell=2 * TIMESTEP,
                            state=state)
         expected = reference(frame(sim)[:, channels], 0.1, -0.1, 2 * TIMESTEP, TIMESTEP, generation=zeros,
-                             state=expected)
+                             state=None if expected is None else expected.state)
         same(result, expected)
         state = result.state
 

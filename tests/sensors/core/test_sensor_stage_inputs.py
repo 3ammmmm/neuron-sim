@@ -63,6 +63,7 @@ def _check_ports(model, stages):
                 assert (sensor.reftype, sensor.refid) == (model.sensor_reftype[index], model.sensor_refid[index])
 
 
+@pytest.mark.simulator
 @pytest.mark.parametrize("path", ["quadruped/quadruped.xml", "actuator/tendon_force_clamp.xml"])
 def test_real_model_ports(path):
     raw = mujoco.MjModel.from_xml_path(str(MODELS / path))
@@ -76,6 +77,7 @@ def test_empty_stages(sensors, disabled):
     assert [stage.entries for stage in stages] == [(), (), ()]
 
 
+@pytest.mark.simulator
 @pytest.mark.parametrize(("xml", "index", "fields"), [
     ('<clock/><jointpos joint="hinge"/>', 0, {"qpos": None, "time": None}),
     ('<jointvel joint="hinge"/>', 1, {"qvel": None}),
@@ -93,6 +95,7 @@ def test_single_stage(xml, index, fields):
     assert _edges(entry) == fields
 
 
+@pytest.mark.simulator
 def test_mixed_forward_order_and_loads():
     model = _model(MIXED, floor=True, motor=True)
     stages = build(model)
@@ -113,6 +116,7 @@ def test_mixed_forward_order_and_loads():
     assert "sensordata" not in acceleration.fields
 
 
+@pytest.mark.simulator
 def test_unconstrained_force_uses_copy_not_solver():
     post, force = build(_model('<force site="target"/>'))[2].entries
     assert _edges(post)["qacc"] == "qacc <- qacc_smooth"
@@ -120,6 +124,7 @@ def test_unconstrained_force_uses_copy_not_solver():
     assert _edges(force) == {"cfrc_int": "rne_postconstraint", "site_xmat": "kinematics"}
 
 
+@pytest.mark.simulator
 def test_spatial_tendon_path():
     raw = mujoco.MjModel.from_xml_string('''<mujoco>
       <worldbody><site name="anchor" pos="1 0 0"/>
@@ -142,6 +147,7 @@ def test_spatial_tendon_path():
     assert post["actuator_force"] == "actuation"
 
 
+@pytest.mark.simulator
 @pytest.mark.parametrize("reference", ["reference", "other"])
 def test_moving_reference_identity(reference):
     pair = PAIR.replace('refname="reference"', f'refname="{reference}"')
@@ -155,6 +161,7 @@ def test_moving_reference_identity(reference):
                                           "site_xpos": "kinematics", "site_xmat": "kinematics"}
 
 
+@pytest.mark.simulator
 def test_different_reference_kind():
     model = _model('<framelinvel objtype="site" objname="target" reftype="body" refname="base"/>')
     entry, = build(model)[1].entries
@@ -181,11 +188,13 @@ def test_contact_stage_isolation():
     assert build(model) == stages
 
 
+@pytest.mark.simulator
 def test_contact_without_candidates():
     entry, = build(_model('<contact data="force"/>'))[2].entries
     assert entry.segment == "sensor_contact" and not entry.fields
 
 
+@pytest.mark.simulator
 def test_site_filtered_contact():
     model = _model('<contact data="dist" site="fixed"/>', floor=True)
     stages = build(model)
@@ -195,6 +204,7 @@ def test_site_filtered_contact():
     assert "efc_force" not in entry.fields
 
 
+@pytest.mark.simulator
 @pytest.mark.parametrize("missing", ["sensor_acc_frame", "rne_postconstraint", "com_vel"])
 def test_missing_step(monkeypatch, missing):
     model = _model('<accelerometer site="target"/>')

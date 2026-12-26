@@ -14,8 +14,10 @@ def test_relative_body_view_query(device):
     result = sim.query('relative_body_view', reference_ids=reference_ids, target_ids=target_ids)
     state = sim.read('xpos', 'xquat')
     linvel, angvel = body_motion(sim, mjm, device)
+    targets = np.broadcast_to(target_ids, (3, 4)).copy()
     expected = ops.run('relative_body_view', state['xpos'], state['xquat'], linvel, angvel, reference_ids,
-                       np.broadcast_to(target_ids, (3, 4)).copy(), device=device)
+                       targets, device=device)
     assert_same(result, expected)
-    np.testing.assert_array_equal(result.valid, target_ids != -1)
+    # valid is (nenv, S): the shared target row is broadcast to every environment.
+    np.testing.assert_array_equal(result.valid, targets != -1)
     assert np.any(result.linvel != 0)

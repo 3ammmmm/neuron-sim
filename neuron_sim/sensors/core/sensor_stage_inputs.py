@@ -89,7 +89,11 @@ def _producer(model, specs, writers, field, stage):
 
 
 def build(model: Model) -> tuple[StageInputs, ...]:
-    """Describe direct edges in forward order, including the postconstraint call, without Data."""
+    """Describe direct edges in forward order, including the postconstraint call, without Data.
+
+    The fields are the pruned input ports of each step's built kernel, so this needs the NKI
+    toolchain (``ops.ToolchainMissing`` without it). Models without active sensors return early.
+    """
     if not model.nsensor or model.opt.disableflags & DisableBit.SENSOR:
         return tuple(StageInputs(stage, ()) for stage in STAGES)
 

@@ -59,6 +59,7 @@ def build(model: Model, generation: Hashable = 0) -> Inputs:
 
     Producers are direct writers in schedule order. Reads include the inputs
     of rne_postconstraint and follow physical port order excluding sensordata.
+    The ports come from sensor_stage_inputs.build, which needs the NKI toolchain.
     """
     stages = sensor_stage_inputs.build(model)
     pending = {(stage.stage, entry.segment): entry for stage in stages for entry in stage.entries}

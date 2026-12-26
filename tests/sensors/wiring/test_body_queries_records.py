@@ -58,7 +58,7 @@ def _references(base, tables, qpos, qvel):
         data = _forward(model, qpos[row], qvel[row])
         mujoco.mj_subtreeVel(model, data)
         dense = np.zeros((model.nv, model.nv))
-        mujoco.mj_fullM(model, dense, data.qM)
+        mujoco.mj_fullM(model, data, dense)
         found.append((model, data, dense))
     return found
 
