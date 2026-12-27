@@ -119,7 +119,7 @@ def _spin(cx, weights, radius, relative):
     trace = cx.binary('add', rows[0].cols(0), rows[1].cols(1))
     cx.issue('add', trace, trace, rows[2].cols(2))
     positive = cx.binary('ge', trace, 2.**-126)
-    inverse = emit_recip_or(cx, trace, positive, 0.)
+    inverse = emit_recip_or(cx, trace, positive, 0., exact=True)
     cx.release(positive)
     for axis, row in enumerate(rows):
         cx.issue('neg', row, row)
@@ -130,7 +130,7 @@ def _spin(cx, weights, radius, relative):
     cofactors = [emit_cross(cx, rows[(axis + 1) % 3], rows[(axis + 2) % 3]) for axis in range(3)]
     determinant = emit_dot3(cx, rows[0], cofactors[0])
     full = cx.binary('ge', determinant, 3 * 2.**-23)
-    reciprocal = emit_recip_or(cx, determinant, full, 0.)
+    reciprocal = emit_recip_or(cx, determinant, full, 0., exact=True)
     cx.release(determinant)
     for axis, (row, cofactor) in enumerate(zip(rows, cofactors, strict=True)):
         projected = emit_dot3(cx, row, momentum)
@@ -157,7 +157,7 @@ def _fraction(cx, members, count):
     maximum = _reduce(cx, incidence, 'min_cols')
     cx.release(incidence)
     cx.issue('neg', maximum, maximum)
-    scale = emit_recip_or(cx, maximum, active, 0.)
+    scale = emit_recip_or(cx, maximum, active, 0., exact=True)
     cx.release(maximum)
     cx.release(active)
     cx.issue('mul_rows', scale, scale, cx.fields['damping'])
@@ -195,7 +195,7 @@ def emit(cx, model, constants):
     count = _reduce(cx, members)
     occupied = cx.binary('ge', count, 1.)
     total = _reduce(cx, weights)
-    inverse = emit_recip_or(cx, total, occupied, 0.)
+    inverse = emit_recip_or(cx, total, occupied, 0., exact=True)
     cx.release(total)
     radius = _center(cx, position, fields['center'], members, weights, occupied, inverse)
     relative = _center(cx, speed, fields['center_velocity'], members, weights, occupied, inverse)

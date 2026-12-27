@@ -141,7 +141,7 @@ def _project(cx, endpoints, projected, gradients, masses, response, movable, alp
     cx.release(residual)
     cx.issue('add', response, response, alpha)
     divisor = cx.select(movable, response, 1.)
-    delta = emit_div(cx, numerator, divisor)
+    delta = emit_div(cx, numerator, divisor, exact=True)
     cx.release(divisor)
     cx.release(numerator)
     cx.issue('add', fields['multiplier'], fields['multiplier'], delta)
@@ -184,7 +184,7 @@ def emit(cx, model, constants):
     dt = cx.binary('fill', fields['compliance'], 1.)
     cx.issue('mul_rows', dt, dt, fields['timestep'].cols(0))
     cx.issue('mul', dt, dt, dt)
-    alpha = emit_div(cx, fields['compliance'], dt)
+    alpha = emit_div(cx, fields['compliance'], dt, exact=True)
     cx.release(dt)
     cx.issue('fill', fields['multiplier'], fields['multiplier'], 0.)
     for sweep in range(model.iterations + 1):

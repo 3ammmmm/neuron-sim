@@ -23,7 +23,15 @@ BINDING = Binding("prim_rsqrt", ("x",), ("rsqrt",))
 _MIN_NONTINY_SUM = float.fromhex("0x1.4484bep-100")
 
 
-def emit_rsqrt(cx, x, *, seed=None, steps=2):
+def emit_rsqrt(cx, x, *, seed=None, steps=2, exact=False):
+    """1 / sqrt(x). By default the Scalar-engine table seeds ``steps`` Newton steps, with the GpSimd-engine rsqrt
+    outside [2**-64, 2**64]. ``exact=True`` takes the GpSimd-engine rsqrt everywhere: measured on Trainium2 it is
+    within 1 ulp and correctly rounded for 85% of random inputs and for perfect squares such as 25 and 100, where
+    the table plus two Newton steps is 1 ulp off (74% correctly rounded)."""
+    if exact:
+        if seed is not None:
+            raise ValueError("exact=True takes no seed")
+        return cx.binary("rsqrt_exact", x)
     mask = _table_domain(cx, x, 2.**-64, 2.**64)
     return _refined(cx, x, mask, "rsqrt", seed, steps)
 

@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="pbd_vector_angle_limits",
-    status="simulator",
+    status="chip",
     internal=False,
 )
