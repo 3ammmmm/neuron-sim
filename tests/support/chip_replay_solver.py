@@ -4,7 +4,7 @@ A chip test of a standalone operator reuses the inputs, the reference and the ch
 test module, unchanged, and moves only the launches::
 
     from tests.solver.sleep import test_sleep_excitation as simulator
-    from tests.support import chip_replay
+    from tests.support import chip_replay_solver as chip_replay
 
     pytestmark = pytest.mark.chip
     chip_replay.replay_module(simulator, globals())

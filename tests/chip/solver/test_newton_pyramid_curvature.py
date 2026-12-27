@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from tests.solver.newton import test_newton_pyramid_curvature as simulator
-from tests.support import chip_replay
+from tests.support import chip_replay_solver as chip_replay
 
 pytestmark = pytest.mark.chip
 

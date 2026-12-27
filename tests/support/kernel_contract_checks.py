@@ -86,7 +86,7 @@ def simulator_only(launch=True):
 def launches():
     """Record the kernel launches of the block: yields a list that gets the function of each launched kernel.
 
-    Here a launch is a call of ``nki.simulate``; a chip replay (``tests/support/chip_replay.py``) records the
+    Here a launch is a call of ``nki.simulate``; a chip replay (``tests/support/chip_replay_solver.py``) records the
     block's launches on the NeuronCore instead.
     """
     import nki

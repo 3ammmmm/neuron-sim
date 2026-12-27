@@ -7,7 +7,7 @@ process, where its launch reaches the core.
 import pytest
 
 from tests.solver.newton import test_newton_start as simulator
-from tests.support import chip_replay
+from tests.support import chip_replay_solver as chip_replay
 
 pytestmark = pytest.mark.chip
 

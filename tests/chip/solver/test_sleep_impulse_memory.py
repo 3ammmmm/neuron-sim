@@ -3,7 +3,7 @@
 import pytest
 
 from tests.solver.sleep import test_sleep_impulse_memory as simulator
-from tests.support import chip_replay
+from tests.support import chip_replay_solver as chip_replay
 
 pytestmark = pytest.mark.chip
 

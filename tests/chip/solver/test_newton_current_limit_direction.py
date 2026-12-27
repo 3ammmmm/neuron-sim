@@ -3,7 +3,7 @@
 import pytest
 
 from tests.solver.newton_directions import test_newton_current_limit_direction as simulator
-from tests.support import chip_replay
+from tests.support import chip_replay_solver as chip_replay
 
 pytestmark = pytest.mark.chip
 

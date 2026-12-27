@@ -3,7 +3,7 @@
 import pytest
 
 from tests.solver.linesearch import test_linesearch_derivative_sum as simulator
-from tests.support import chip_replay
+from tests.support import chip_replay_solver as chip_replay
 
 pytestmark = pytest.mark.chip
 

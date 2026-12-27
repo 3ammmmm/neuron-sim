@@ -1,7 +1,7 @@
 """Standalone kernel launches: one built kernel, one physical batch, in the NKI simulator or on a core.
 
 Status: the device branch runs in the chip tests that replay simulator tests on a core
-(``tests/support/chip_replay.py``, for example ``tests/chip/solver/test_noslip_sweep.py``).
+(``tests/support/chip_replay_solver.py``, for example ``tests/chip/solver/test_noslip_sweep.py``).
 
 ``Kernel.simulate_batch`` delegates to :func:`launch`, so every simulator launch passes through the
 simulator branch of this module, those of the simulation step on ``'sim'`` included. Only the device
