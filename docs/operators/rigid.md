@@ -9,41 +9,41 @@ The operators whose units live under `neuron_sim/rigid/` (`neuron_sim/rigid/solv
 | Operator | Summary | Status | How it is reached |
 |---|---|---|---|
 | `acceleration` | Unconstrained generalized force and acceleration from the factored mass matrix. | verified on Trainium | in the step |
-| `body_drag_view` | Directional drag on body-mounted samples in a runtime affine flow, summed into body loads. | verified in the NKI simulator | term, before the step: `Options(terms=[ns.ops.Use("body_drag_view", body_id=..., local_pos=..., material_mat=..., linear=..., quadratic=..., flow_velocity=..., flow_gradient=...)])` |
+| `body_drag_view` | Directional drag on body-mounted samples in a runtime affine flow, summed into body loads. | verified on Trainium | term, before the step: `Options(terms=[ns.ops.Use("body_drag_view", body_id=..., local_pos=..., material_mat=..., linear=..., quadratic=..., flow_velocity=..., flow_gradient=...)])` |
 | `body_override_com_pos` | Centres of mass, spatial inertias and motion axes from per-environment body records. | verified on Trainium | in the step: `Options(body_override=True)` |
 | `camlight` | Camera and light world poses, specialized by attachment mode. | verified on Trainium | in the step |
 | `com_pos` | Subtree centres of mass, spatial inertias and motion axes of each kinematic tree. | verified on Trainium | in the step |
 | `com_vel` | Top-down body spatial velocities and time derivatives of the motion axes. | verified on Trainium | in the step |
-| `correlated_external_load` | Time-correlated scalar disturbances applied as body wrenches along world or body-fixed directions. | verified in the NKI simulator | term, before the step: `Options(terms=[ns.ops.Use("correlated_external_load", tau=..., group_id=..., coefficient=..., scale=..., body_id=..., direction=..., local_pos=..., local=...)])` |
+| `correlated_external_load` | Time-correlated scalar disturbances applied as body wrenches along world or body-fixed directions. | verified on Trainium | term, before the step: `Options(terms=[ns.ops.Use("correlated_external_load", tau=..., group_id=..., coefficient=..., scale=..., body_id=..., direction=..., local_pos=..., local=...)])` |
 | `crb` | Composite rigid-body inertia and lower-CSR joint-space mass, including tendon armature. | verified on Trainium | in the step |
-| `disturbance_envelope` | Step-averaged disturbance schedules at moving body-local points with user-load feedback. | verified in the NKI simulator | term, before the step: `Options(terms=[ns.ops.Use("disturbance_envelope", start=..., stop=..., body_id=..., local_pos=..., local_end=..., force=..., torque=...)])` |
-| `disturbance_event` | Scheduled world wrenches at body-local points, with a count that selects the live prefix of each event row. | verified in the NKI simulator | term, before the step: `Options(terms=[ns.ops.Use("disturbance_event", start=..., stop=..., body_id=..., local_pos=..., force=..., torque=...)])` |
+| `disturbance_envelope` | Step-averaged disturbance schedules at moving body-local points with user-load feedback. | verified on Trainium | term, before the step: `Options(terms=[ns.ops.Use("disturbance_envelope", start=..., stop=..., body_id=..., local_pos=..., local_end=..., force=..., torque=...)])` |
+| `disturbance_event` | Scheduled world wrenches at body-local points, with a count that selects the live prefix of each event row. | verified on Trainium | term, before the step: `Options(terms=[ns.ops.Use("disturbance_event", start=..., stop=..., body_id=..., local_pos=..., force=..., torque=...)])` |
 | `dynamics_query` | Point Jacobians, mass matrix, gravity and velocity-dependent bias for one body point per environment. | verified on Trainium | `sim.query("dynamics_query", body_ids=..., points=...)` |
 | `factor_m` | Tree-sparse factorization of the mass matrix in CSR storage. | verified on Trainium | in the step |
-| `impulse_envelope` | Step-average world loads from piecewise-linear impulse schedules at moving body-local points. | verified in the NKI simulator | term, before the step: `Options(terms=[ns.ops.Use("impulse_envelope", start=..., stop=..., body_id=..., impulse=..., local_pos=..., knots=..., heights=...)])` |
+| `impulse_envelope` | Step-average world loads from piecewise-linear impulse schedules at moving body-local points. | verified on Trainium | term, before the step: `Options(terms=[ns.ops.Use("impulse_envelope", start=..., stop=..., body_id=..., impulse=..., local_pos=..., knots=..., heights=...)])` |
 | `integrate_euler` | Semi-implicit Euler step of position, velocity, activation and time with implicit DoF damping. | verified on Trainium | in the step: `Options(integrator='euler')` |
 | `integrate_implicit` | Implicitfast integration with actuator and damping derivatives and standalone free-body solves. | verified on Trainium | in the step: `Options(integrator='implicitfast')` |
 | `integrate_rk4` | Fourth-order Runge-Kutta step from an evaluated forward state on the joint configuration manifold. | verified on Trainium | in the step: `Options(integrator='rk4')` |
 | `inverse` | Inverse-dynamics force assembly, with the discrete-time acceleration conversion. | verified on Trainium | `sim.query("inverse")` |
 | `kinematics` | Forward kinematics of bodies, inertial frames, joint anchors and axes, geoms and sites. | verified on Trainium | in the step |
-| `noninertial_frame_load` | Fictitious translation, centrifugal, Coriolis and Euler loads on bodies in a moving frame. | verified in the NKI simulator | term, before the step: `Options(terms=[ns.ops.Use("noninertial_frame_load", acceleration=..., omega=..., alpha=...)])` |
+| `noninertial_frame_load` | Fictitious translation, centrifugal, Coriolis and Euler loads on bodies in a moving frame. | verified on Trainium | term, before the step: `Options(terms=[ns.ops.Use("noninertial_frame_load", acceleration=..., omega=..., alpha=...)])` |
 | `passive` | Joint, tendon and body passive loads in generalized coordinates. | verified on Trainium | in the step |
 | `passive_fluid` | Inertia-box fluid viscosity and drag loads projected into generalized coordinates. | verified on Trainium | in the step |
 | `passive_gravcomp` | Body-level gravity compensation projected into generalized coordinates. | verified on Trainium | in the step |
 | `point_jdot_velocity` | Linear and angular Jdot times qvel at world points fixed to bodies. | verified on Trainium | in the step |
-| `resident_mocap_sequence` | Mocap positions and orientations selected once per physical step from resident sequences. | verified in the NKI simulator | term, before the step: `Options(terms=[ns.ops.Use("resident_mocap_sequence", pos_sequence=..., quat_sequence=...)])` |
+| `resident_mocap_sequence` | Mocap positions and orientations selected once per physical step from resident sequences. | verified on Trainium | term, before the step: `Options(terms=[ns.ops.Use("resident_mocap_sequence", pos_sequence=..., quat_sequence=...)])` |
 | `rk4_external_inputs` | Bind the protected external inputs to their consumers in each of the four RK4 stages. | host code, no kernel | by name: `ns.ops.locate("rk4_external_inputs", "host")` holds `ExternalInput`, `Consumer`, `Stage`, `ExternalInputs`, `build`. RK4 schedule description; not a step stage |
-| `rk4_stage_contact_accel` | Contact rows and one smooth-start CG acceleration for an RK4 stage of a free sphere on a plane. | verified in the NKI simulator | by name: `kernel = ns.ops.build("rk4_stage_contact_accel", ...)`, then `ns.ops.launch(kernel, device=..., **ports)`. free-sphere contact RK4 program; the scheduled RK4 advance does not call it |
+| `rk4_stage_contact_accel` | Contact rows and one smooth-start CG acceleration for an RK4 stage of a free sphere on a plane. | verified on Trainium | by name: `kernel = ns.ops.build("rk4_stage_contact_accel", ...)`, then `ns.ops.launch(kernel, device=..., **ports)`. free-sphere contact RK4 program; the scheduled RK4 advance does not call it |
 | `rk4_stage_refresh` | Describe and check the field versions each of the four RK4 forward evaluations reads and writes. | host code, no kernel | by name: `ns.ops.locate("rk4_stage_refresh", "host")` holds `Call`, `Stage`, `Refresh`, `build`, `validate`. RK4 schedule description; not a step stage |
 | `rk4_transient_contact_velocity` | RK4 end velocity and contact counts of a centered free sphere through a transient contact. | kernel not verified, no reference | by name: `kernel = ns.ops.build("rk4_transient_contact_velocity", ...)`, then `ns.ops.launch(kernel, device=..., **ports)`. free-sphere contact RK4 program; the scheduled RK4 advance does not call it |
-| `rk4_warmstart_commit` | Four contact RK4 stages of a free sphere, the committed state and the warm-start acceleration. | verified in the NKI simulator | by name: `kernel = ns.ops.build("rk4_warmstart_commit", ...)`, then `ns.ops.launch(kernel, device=..., **ports)`. free-sphere contact RK4 program; the scheduled RK4 advance uses only its warm-start emit |
+| `rk4_warmstart_commit` | Four contact RK4 stages of a free sphere, the committed state and the warm-start acceleration. | verified on Trainium | by name: `kernel = ns.ops.build("rk4_warmstart_commit", ...)`, then `ns.ops.launch(kernel, device=..., **ports)`. free-sphere contact RK4 program; the scheduled RK4 advance uses only its warm-start emit |
 | `rne` | Recursive Newton-Euler bias forces in the centre-of-mass frame. | verified on Trainium | in the step |
 | `smooth_force_sources` | Generalized force inputs summed into qfrc_smooth, with their producers, signs and enable state. | host code, no kernel | by name: `ns.ops.locate("smooth_force_sources", "host")` holds `ForceSource`, `SmoothForcePlan`, `build`. smooth-pass description; not a step stage |
 | `solve_m` | Sparse tree substitutions that solve the factored mass-matrix system. | verified on Trainium | in the step |
-| `spatial_load_regions` | Loads from moving oriented boxes with cubic fades, summed into world wrenches on sample bodies. | verified in the NKI simulator | term, before the step: `Options(terms=[ns.ops.Use("spatial_load_regions", start=..., stop=..., region_pos=..., region_quat=..., inner=..., outer=..., local_force=..., body_id=..., local_pos=...)])` |
+| `spatial_load_regions` | Loads from moving oriented boxes with cubic fades, summed into world wrenches on sample bodies. | verified on Trainium | term, before the step: `Options(terms=[ns.ops.Use("spatial_load_regions", start=..., stop=..., region_pos=..., region_quat=..., inner=..., outer=..., local_force=..., body_id=..., local_pos=...)])` |
 | `subtree_vel` | Subtree linear velocity and angular momentum about each subtree centre of mass. | verified on Trainium | in the step |
-| `task_constrained_response` | Directional mobility, effective mass and constraint forces under supplied bilateral constraints. | verified in the NKI simulator | `sim.query("task_constrained_response", direction=...)` |
-| `task_effective_mass` | Directional mobility and effective mass for a unit task load with runtime joint locks. | verified in the NKI simulator | `sim.query("task_effective_mass", body_ids=..., points=..., direction=...)` |
+| `task_constrained_response` | Directional mobility, effective mass and constraint forces under supplied bilateral constraints. | verified on Trainium | `sim.query("task_constrained_response", direction=...)` |
+| `task_effective_mass` | Directional mobility and effective mass for a unit task load with runtime joint locks. | verified on Trainium | `sim.query("task_effective_mass", body_ids=..., points=..., direction=...)` |
 | `tendon` | Fixed and spatial tendon lengths, Jacobians and wrap path records. | verified on Trainium | in the step |
 | `tendon_bias` | Tendon-armature bias force of straight spatial tendon segments. | verified on Trainium | in the step |
 | `tendon_path_index` | Static tendon declarations indexed by tendon ID and absolute model wrap ID. | host code, no kernel | by name: `ns.ops.locate("tendon_path_index", "host")` holds `PathItem`, `Branch`, `TendonPath`, `TendonPathIndex`, `build`. tendon port description; not a step stage |
@@ -81,9 +81,9 @@ Building blocks are found and called by name like any operator; `ns.ops.list(int
 | `rk4_plane_sphere` | Plane and sphere contact candidates at the position of one RK4 stage. | verified on Trainium |
 | `rk4_smooth_stage` | Unconstrained acceleration of one intermediate RK4 stage from the step-start state and rates. | verified on Trainium |
 | `rk4_smooth_stages` | Evaluate the four smooth forward stages of an RK4 step and their derivative triples. | reference only |
-| `rk4_stage3_position` | Emit the two RK4 midpoint positions from step-start state and position rates. | verified in the NKI simulator |
-| `rk4_stage_actdot` | Activation rates at one resident RK4 stage from the step-start activation. | verified in the NKI simulator |
-| `rk4_stage_calls` | Emit the four RK4 derivative calls and collect their rate rows in one resident context. | verified in the NKI simulator |
+| `rk4_stage3_position` | Emit the two RK4 midpoint positions from step-start state and position rates. | verified on Trainium |
+| `rk4_stage_actdot` | Activation rates at one resident RK4 stage from the step-start activation. | verified on Trainium |
+| `rk4_stage_calls` | Emit the four RK4 derivative calls and collect their rate rows in one resident context. | verified on Trainium |
 | `rk4_stage_sphere_rows` | Active flags and pyramid Jacobian rows of a free sphere on a plane at one RK4 stage. | verified on Trainium |
 | `rk4_stage_state` | Position, velocity, activation and time of one intermediate RK4 stage from the step-start state. | verified on Trainium |
 | `rk4_stage_time` | Time of one RK4 derivative evaluation, measured from the step-start time. | verified on Trainium |
@@ -107,5 +107,5 @@ Building blocks are found and called by name like any operator; `ns.ops.list(int
 | `tendon_site_path` | Produce local path records for straight site-only spatial tendons. | reference only |
 | `tendon_spool` | Tendon length and moment for a drum wound by a hinge, with optional idler cylinders. | verified on Trainium |
 | `tendon_wrap` | Arc length and contact points of a tendon wrapping one sphere or cylinder. | verified on Trainium |
-| `tendon_wrench_current_path` | Model-bound tendon path wrench kernel whose six snapshot ports are rebound at launch. | verified in the NKI simulator |
-| `two_tendon_wrenches` | Sum the body wrenches of two spatial tendons from resident path snapshots. | verified in the NKI simulator |
+| `tendon_wrench_current_path` | Model-bound tendon path wrench kernel whose six snapshot ports are rebound at launch. | verified on Trainium |
+| `two_tendon_wrenches` | Sum the body wrenches of two spatial tendons from resident path snapshots. | verified on Trainium |

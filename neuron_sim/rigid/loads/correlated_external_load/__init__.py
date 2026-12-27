@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="correlated_external_load",
-    status="simulator",
+    status="chip",
     internal=False,
 )

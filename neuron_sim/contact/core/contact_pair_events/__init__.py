@@ -11,6 +11,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="contact_pair_events",
-    status="simulator",
+    status="chip",
     internal=False,
 )

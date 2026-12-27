@@ -15,6 +15,16 @@ from tests.contact.slots.test_capped_import import _pack, _slot_fields
 from tests.contact.slots.test_mixed_group_forward_records import _check_slots, _frame
 
 
+def _launch(kernel, args, compiled, directory):
+    """One batch of ``kernel``: the trn2 compiled program, or ``Kernel.simulate_batch`` (the NKI simulator)."""
+    if compiled:
+        return _run(kernel.function, args, compiled, directory)
+    from tests.support import kernel_contract_checks as _testing
+
+    with _testing.simulator_only():
+        return kernel.simulate_batch(*args)
+
+
 def _scene(tmp_path, fixed_dim, dtype):
     from tests.support.mujoco_reference import mjref
 
@@ -107,7 +117,7 @@ def test_mixed_groups(fixed_dim, nenv, frames, compiled, monkeypatch, tmp_path):
         args = _inputs(kernel, before, address, rows, candidates, lanes)
         folder = tmp_path / str(step)
         folder.mkdir()
-        real, keys, diag = _run(kernel.function, args, compiled, folder)
+        real, keys, diag = _launch(kernel, args, compiled, folder)
         actual = {}
         for bank, widths in ((real, port.REAL), (keys, port.KEYS)):
             offset = 0

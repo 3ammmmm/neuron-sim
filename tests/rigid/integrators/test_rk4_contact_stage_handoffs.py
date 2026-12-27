@@ -133,6 +133,10 @@ def _run(backend, model, initial, directory):
             assert result.ok, result.line()
     else:
         outputs, _, _ = compile_program(kernel, args, directory)
+    return _trace(model, kernel, outputs, initial)
+
+
+def _trace(model, kernel, outputs, initial):
     trace = {key: array.reshape(128 * kernel.G, 4, -1)[:initial.nenv]
              for key, array in zip(kernel.writes, outputs, strict=True)}
     for key in ('ncon', 'time', 'committed'):

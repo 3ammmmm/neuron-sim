@@ -91,6 +91,132 @@ def simulator_only(launch=True):
         assert not called, f"{where} launched for a call with no work"
 
 
+@contextmanager
+def trainium_only(launch=True):
+    """The chip counterpart of :func:`simulator_only`: every standalone launch of the block runs on a NeuronCore.
+
+    The block runs inside ``runtime.executor.using('trn')``; neither the NumPy reference nor the NKI simulator may
+    run in it, and at least one launch must reach the device (none with ``launch=False``).
+    """
+    import nki._simulator as backend
+
+    from neuron_sim.runtime import executor
+
+    root = Path(_conv.__file__).resolve().parents[2]
+    units = [ops.get(name) for name in ops.names(internal=True)]
+    numpy_ref = {str(root.joinpath(*unit.module.split("."), "reference.py")) for unit in units
+                 if unit.shape == "package" and unit.reference}
+    numpy_ref |= {str(root.joinpath(*unit.module.split("."))) + ".py" for unit in units
+                  if unit.shape == "module" and unit.reference and not unit.kernel}
+    witness = backend.simulate_kernel.__code__
+    old = sys.getprofile()
+
+    def observe(frame, event, arg):
+        if event == "call":
+            if frame.f_code.co_filename in numpy_ref:
+                raise AssertionError("trainium launch called the reference")
+            if frame.f_code is witness:
+                raise AssertionError("trainium launch ran the NKI simulator")
+        if old is not None:
+            old(frame, event, arg)
+
+    with executor.using("trn") as scope:
+        sys.setprofile(observe)
+        try:
+            yield scope
+        finally:
+            sys.setprofile(old)
+    if launch:
+        assert scope.launches, "no launch reached the NeuronCore"
+    else:
+        assert not scope.launches, "a NeuronCore launch for a call with no work"
+
+
+_FUNCTIONS = {}
+
+
+def launch_function(function, args, returns_tuple=None):
+    """Launch a bare NKI kernel function once on the NeuronCore, as ``nki.simulate(function)(*args)`` in the simulator.
+
+    For the probe kernels that simulator tests build without a ``conv.Kernel``; only inside :func:`trainium_only`.
+    The outputs come back in the function's return order with the shapes it declared, as one array when there is
+    exactly one (a tuple with ``returns_tuple=True``, for a function that returns a 1-tuple).
+    """
+    from tempfile import TemporaryDirectory
+
+    from neuron_sim.runtime import device as _device
+    from neuron_sim.runtime import executor
+    from neuron_sim.sim import Sim
+
+    scope = executor._SCOPE.get()
+    assert scope is not None and scope.device == "trn", "launch_function runs inside trainium_only()"
+    arrays = [np.ascontiguousarray(value) for value in args]
+    shapes = tuple(array.shape for array in arrays)
+    dtypes = tuple(array.dtype for array in arrays)
+    key = function, shapes, dtypes
+    runtime, session = _device._runtime()
+    if key not in _FUNCTIONS:
+        reads = tuple(f"input_{index}" for index in range(len(arrays)))
+        kernel = _conv.Kernel(getattr(function, "__name__", "kernel"), reads, (), 1, {}, 0, function, shapes,
+                              input_dtypes=dtypes)
+        with TemporaryDirectory(prefix="neuron_function_") as folder:
+            compiled, tensors = _device._compile_neff(kernel, folder)
+            model = runtime.NrtpyModel.load_from_neff(compiled.neff_path, core_id=_device._CORE)
+        sources = dict(zip(tensors, range(len(arrays)), strict=True))
+        targets = [(spec.name, tuple(int(axis) for axis in spec.shape)) for spec in compiled.output_specs]
+        _FUNCTIONS[key] = model, sources, targets
+    model, sources, targets = _FUNCTIONS[key]
+    buffers = Sim._buffers(dict.fromkeys(("bytes_in", "uploads", "bytes_out", "downloads"), 0))
+    inputs = {}
+    for name, info in model.input_tensors_info.items():
+        index = sources[name.removesuffix(".must_alias_input")]
+        assert arrays[index].nbytes == info.size and arrays[index].dtype == np.dtype(info.dtype), name
+        inputs[name] = buffers.write(array=arrays[index], name=name, core=_device._CORE).tensor_ref
+    results, outputs = [], {}
+    for name, shape in targets:
+        info = model.output_tensors_info[name]
+        ref = session.allocate_tensor(size=info.size, core_id=_device._CORE, name=name)
+        results.append((runtime.NrtpyTensor(ref, tuple(info.shape), np.dtype(info.dtype), name), shape))
+        outputs[name] = results[-1][0].tensor_ref
+    session.execute(model.model_ref, inputs, outputs)
+    scope.launches += 1
+    CHIP_BODY["launches"] += 1
+    values = tuple(buffers.read(tensor).reshape(shape) for tensor, shape in results)
+    return values if returns_tuple or len(values) != 1 else values[0]
+
+
+CHIP_BODY = {"armed": False, "launches": 0}
+
+
+def on_trainium(monkeypatch, returns_tuple=None):
+    """Run a simulator test body on the chip: its ``simulator_only`` witnesses become :func:`trainium_only`, and a
+    bare ``nki.simulate(function)(*args)`` inside them launches the function with :func:`launch_function`.
+
+    The NKI simulator itself is refused for the rest of the test, whichever way it is reached, and
+    ``tests/chip/conftest.py`` fails the test when no launch reached the NeuronCore.
+    """
+    import nki
+    from nki.framework import _simulate
+
+    from neuron_sim.runtime import executor
+
+    def refuse(self, *args, **kwargs):
+        raise AssertionError("a chip test ran the NKI simulator")
+
+    device = executor._launch_on_device
+
+    def counted(kernel, args):
+        CHIP_BODY["launches"] += 1
+        return device(kernel, args)
+
+    CHIP_BODY.update(armed=True, launches=0)
+    monkeypatch.setattr(_simulate.SimulateKernel, "__call__", refuse)
+    monkeypatch.setattr(executor, "_launch_on_device", counted)
+    monkeypatch.setattr(sys.modules[__name__], "simulator_only", trainium_only)
+    monkeypatch.setattr(nki, "simulate", lambda function: lambda *args: launch_function(function, args,
+                                                                                       returns_tuple))
+
+
 def resident_view(model, data):
     """Attach a Sim reader to an already staged state, without resetting it."""
     from neuron_sim.runtime.accounting import Recorder

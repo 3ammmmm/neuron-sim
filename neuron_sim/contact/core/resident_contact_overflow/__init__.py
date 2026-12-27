@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=("ContactOverflow", "build"),
     device_entry=None,
-    status="simulator",
+    status="chip",
     internal=False,
 )
