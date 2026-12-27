@@ -306,8 +306,10 @@ def test_kernel_empty_family(sensors):
     assert not cx.ops and cx.peak == 0
     data = loader.make_data(model, 1, np.float32)
     data.sensordata.fill(19)
-    with _testing.simulator_only():
+    # No sensors (nsensordata = 0): sensordata is empty, so nothing launches (Kernel.idle).
+    with _testing.simulator_only(launch=bool(model.nsensordata)):
         actual = kernel_module.build(model).simulate(data)
+    assert actual.sensordata.shape == data.sensordata.shape
     np.testing.assert_array_equal(actual.sensordata, data.sensordata)
 
 

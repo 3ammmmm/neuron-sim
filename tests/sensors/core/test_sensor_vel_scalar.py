@@ -292,8 +292,11 @@ def test_no_work(content):
     data = data.replace(sensordata=np.full_like(data.sensordata, 17))
     kernel = sensor_vel_scalar.build(model)
     assert not any(kernel.instructions.values()) and kernel.sbuf_peak == 0
-    with _testing.simulator_only():
-        np.testing.assert_array_equal(kernel.simulate(data).sensordata, data.sensordata)
+    # No sensors (nsensordata = 0): sensordata is empty, so nothing launches (Kernel.idle).
+    with _testing.simulator_only(launch=bool(model.nsensordata)):
+        result = kernel.simulate(data)
+    assert result.sensordata.shape == data.sensordata.shape
+    np.testing.assert_array_equal(result.sensordata, data.sensordata)
 
 
 @pytest.mark.simulator

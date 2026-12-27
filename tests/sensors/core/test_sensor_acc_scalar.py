@@ -325,7 +325,8 @@ def test_empty_family():
     assert not context.ops and not context.peak
     assert not built.input_names
     assert built.compile()['seconds'] > 0
-    with _testing.simulator_only():
+    # No sensors (nsensordata = 0): sensordata is empty, so nothing launches (Kernel.idle).
+    with _testing.simulator_only(launch=bool(model.nsensordata)):
         result = built.simulate(data)
     np.testing.assert_array_equal(result.sensordata, data.sensordata, strict=True)
 

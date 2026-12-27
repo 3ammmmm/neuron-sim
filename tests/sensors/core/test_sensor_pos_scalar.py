@@ -258,8 +258,10 @@ def test_empty(name):
         data.sensordata[:] = 71
     program = kernel.build(model)
     assert not any(program.instructions.values()) and not program.sbuf_peak
-    with _testing.simulator_only():
+    # No sensors (nsensordata = 0): sensordata is empty, so nothing launches (Kernel.idle).
+    with _testing.simulator_only(launch=bool(model.nsensordata)):
         result = program.simulate(data)
+    assert result.sensordata.shape == data.sensordata.shape
     np.testing.assert_array_equal(result.sensordata, data.sensordata)
 
 

@@ -335,8 +335,10 @@ def test_empty_emit(xml):
     data.sensordata.fill(8.)
     program = kernel.build(model)
     assert not any(program.instructions.values())
-    with _testing.simulator_only():
+    # No sensors (nsensordata = 0): sensordata is empty, so nothing launches (Kernel.idle).
+    with _testing.simulator_only(launch=bool(model.nsensordata)):
         actual = program.simulate(data)
+    assert actual.sensordata.shape == data.sensordata.shape
     np.testing.assert_array_equal(actual.sensordata, data.sensordata)
 
 

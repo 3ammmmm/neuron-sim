@@ -325,8 +325,10 @@ def test_kernel_empty_family(xml):
     sensor_acc_frame.emit(cx, model, {})
     assert not cx.ops and kernel.sbuf_peak == 0
     assert kernel.instructions['DMA'] == sum(kernel.instructions.values()) == 1
-    with _testing.simulator_only():
+    # No sensors (nsensordata = 0): sensordata is empty, so nothing launches (Kernel.idle).
+    with _testing.simulator_only(launch=bool(model.nsensordata)):
         result = kernel.simulate(data)
+    assert result.sensordata.shape == data.sensordata.shape
     np.testing.assert_array_equal(result.sensordata, data.sensordata)
     assert Path(kernel.compile()['neff']).stat().st_size > 0
 
