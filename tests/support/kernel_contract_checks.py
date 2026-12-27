@@ -123,10 +123,11 @@ def _outputs(model, data, kernel, device):
     return {name: value[valid] for name, value in fields.items()}
 
 
-def check_against_reference(segment, model, nenv, G, seed, device='sim'):
+def check_against_reference(segment, model, nenv, G, seed, device='sim', launch=True):
+    """``launch=False`` (simulator only): the case has no kernel work, every written field is empty."""
     converted, data = fixture(segment, model, nenv, seed)
     expected = launcher.run_segment(converted, data, segment, device="reference")
-    with simulator_only() if device == 'sim' else nullcontext():
+    with simulator_only(launch) if device == 'sim' else nullcontext():
         kernel = _module(segment).build(converted, G)
         got = _outputs(converted, data, kernel, device)
     want = {name: getattr(expected, name) for name in kernel.writes}

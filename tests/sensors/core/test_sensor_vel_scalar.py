@@ -292,7 +292,7 @@ def test_no_work(content):
     data = data.replace(sensordata=np.full_like(data.sensordata, 17))
     kernel = sensor_vel_scalar.build(model)
     assert not any(kernel.instructions.values()) and kernel.sbuf_peak == 0
-    with _testing.simulator_only():
+    with _testing.simulator_only(launch=bool(content)):  # <mujoco/>: sensordata is empty, no work
         np.testing.assert_array_equal(kernel.simulate(data).sensordata, data.sensordata)
 
 

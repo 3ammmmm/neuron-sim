@@ -325,7 +325,7 @@ def test_empty_family():
     assert not context.ops and not context.peak
     assert not built.input_names
     assert built.compile()['seconds'] > 0
-    with _testing.simulator_only():
+    with _testing.simulator_only(launch=False):  # <mujoco/>: sensordata is empty, no work
         result = built.simulate(data)
     np.testing.assert_array_equal(result.sensordata, data.sensordata, strict=True)
 

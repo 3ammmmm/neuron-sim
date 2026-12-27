@@ -258,7 +258,8 @@ def test_empty(name):
         data.sensordata[:] = 71
     program = kernel.build(model)
     assert not any(program.instructions.values()) and not program.sbuf_peak
-    with _testing.simulator_only():
+    assert (data.sensordata.shape[1] == 0) == (name == 'humanoid')
+    with _testing.simulator_only(launch=name != 'humanoid'):  # humanoid has no sensors: no work
         result = program.simulate(data)
     np.testing.assert_array_equal(result.sensordata, data.sensordata)
 

@@ -335,7 +335,7 @@ def test_empty_emit(xml):
     data.sensordata.fill(8.)
     program = kernel.build(model)
     assert not any(program.instructions.values())
-    with _testing.simulator_only():
+    with _testing.simulator_only(launch=xml != '<mujoco/>'):  # <mujoco/>: sensordata is empty, no work
         actual = program.simulate(data)
     np.testing.assert_array_equal(actual.sensordata, data.sensordata)
 

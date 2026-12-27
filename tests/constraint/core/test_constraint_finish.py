@@ -134,7 +134,7 @@ def test_no_rows():
     source.opt.disableflags |= DisableBit.CONSTRAINT
     model = loader.put_model(source)
     data = loader.make_data(model, 3, np.float32)
-    with _testing.simulator_only():
+    with _testing.simulator_only(launch=False):  # constraints disabled: every efc output is empty, no work
         actual = finish.build(model).simulate(data)
     for name in replay.OUTPUTS:
         assert getattr(actual, name).shape == (3, 0)

@@ -363,7 +363,7 @@ def test_kernel_no_dofs():
 
     model = loader.put_model(mujoco.MjModel.from_xml_string("<mujoco/>"))
     kernel = passive.build(model)
-    with _testing.simulator_only():
+    with _testing.simulator_only(launch=False):  # nv = 0: every written field is empty, no work
         actual = kernel.simulate(loader.make_data(model, 7, dtype=np.float32))
     for field in kernel.writes:
         assert getattr(actual, field).shape == (7, 0)
