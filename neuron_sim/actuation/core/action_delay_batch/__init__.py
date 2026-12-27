@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="action_delay_batch",
-    status="simulator",
+    status="chip",
     internal=False,
 )

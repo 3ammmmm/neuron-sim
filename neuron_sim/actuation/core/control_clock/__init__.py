@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="control_clock",
-    status="simulator",
+    status="chip",
     internal=False,
 )

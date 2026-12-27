@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="control_packet_state",
-    status="simulator",
+    status="chip",
     internal=False,
 )
