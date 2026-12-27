@@ -1,6 +1,6 @@
 site_name: neuron-sim
 site_description: Batched physics and rendering on AWS Trainium
-site_url: https://neuron-sim.github.io/neuron-sim/
+site_url: https://neuron-sim.readthedocs.io/en/latest/
 repo_url: https://github.com/neuron-sim/neuron-sim
 repo_name: neuron-sim/neuron-sim
 edit_uri: edit/main/docs/
