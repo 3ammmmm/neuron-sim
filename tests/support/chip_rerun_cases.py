@@ -3,7 +3,7 @@
 A chip module re-exports the cases of one simulator test module::
 
     from tests.mpm.material.test_mpm_cyclic_material import *     # noqa: F401,F403
-    from tests.support.chip_rerun import trainium_module                 # noqa: F401
+    from tests.support.chip_rerun_cases import trainium_module                # noqa: F401
 
     CHIP_RERUN = True
 
