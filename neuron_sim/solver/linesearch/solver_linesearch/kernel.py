@@ -388,6 +388,8 @@ def emit_linesearch(cx, model, inputs, *, diagnostics=False, running=None, marks
             cx.issue('copy', home.tile, item.tile)
         first, second = homes[:len(first)], homes[len(first):len(first) + len(second)]
         count, stopped, chasing, searching, tried_l, tried_r, weight_l, weight_r, tier, streak = homes[len(first) * 2:]
+        # Slots 2 and 3 may also chase an interior step; a countdown makes that test the same ops in every slot.
+        early_slots = zero.op('fill', 2.)
     mark = len(arena.temps)
     budget = max(2, model.opt.ls_iterations)
     for index in range(2, budget):
@@ -395,7 +397,11 @@ def emit_linesearch(cx, model, inputs, *, diagnostics=False, running=None, marks
         same = zero > signed
         proposal = step(first)
         interior = _or((first[0] > proposal) * (proposal > zero), (zero > proposal) * (proposal > first[0]))
-        may_chase = _or(_not(bracketed), interior) if index < 4 else _not(bracketed)
+        if homes is None:
+            may_chase = _or(_not(bracketed), interior) if index < 4 else _not(bracketed)
+        else:
+            # interior * 1 is interior and interior * 0 is 0, so this is the same mask as the two forms above.
+            may_chase = _or(_not(bracketed), interior * early_slots.op('ge', 1.))
         advance = chasing * _not(signed > -gtol) * may_chase
         entering = chasing * _not(advance)
         second = choose(entering * bracketed * same, initial, second)
@@ -467,6 +473,7 @@ def emit_linesearch(cx, model, inputs, *, diagnostics=False, running=None, marks
             for home, item in zip(homes, state, strict=True):
                 if item is not home:
                     cx.issue('copy', home.tile, item.tile)
+            cx.issue('offset', early_slots.tile, early_slots.tile, -1.)
             state = homes
             first, second = homes[:len(first)], homes[len(first):len(first) + len(second)]
             (count, stopped, chasing, searching, tried_l, tried_r, weight_l, weight_r, tier,

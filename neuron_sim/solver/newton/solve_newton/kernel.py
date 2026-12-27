@@ -210,10 +210,11 @@ def _fold_search(ops, count, scratch=None):
                 end += 1
             repeats = 1 + (end - start) // width
             control = True
-            marks = [index for index in range(start, start + width) if ops[index][0] == 'ls_live']
+            marks = [index for index in range(start + width - 1, min(start + 2 * width - 1, len(ops)))
+                     if ops[index][0] == 'ls_live']
             if scratch is not None and marks:
-                # The periodic run is ops[start:end + width]; start the block just after a mark.
-                shifted = marks[-1] + 1
+                # The periodic run is ops[start:end + width]; take the first block that ends on a mark.
+                shifted = marks[0] - width + 1
                 if 1 + (end - shifted) // width >= 4:
                     start = shifted
                     repeats = 1 + (end - start) // width
