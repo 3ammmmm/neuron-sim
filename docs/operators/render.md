@@ -125,6 +125,6 @@ Building blocks are found and called by name like any operator; `ns.ops.list(int
 | `raster_cylinder_depth` | Arbitrate one camera ray between a posed cylinder and a retained camera-space primitive. | verified on Trainium |
 | `raster_device` | Adapter from resident 128-environment batches to the pixel-parallel raster leaf. | verified on Trainium |
 | `raster_ellipsoid_pixel` | Arbitrate one world-space pixel ray against a posed ellipsoid and keep the nearer hit. | verified on Trainium |
-| `raster_planar_tile_depth` | Pixel-parallel nearest-depth reduction over one retained planar raster tile. | verified in the NKI simulator |
+| `raster_planar_tile_depth` | Pixel-parallel nearest-depth reduction over one retained planar raster tile. | verified on Trainium |
 | `raster_plane_sphere_pixel` | Resolve one retained camera-space primitive against one sphere for a single pixel. | verified on Trainium |
 | `raster_sphere_cylinder_select` | Select the nearest sphere or cylinder hit on one world-space pixel ray per lane. | verified on Trainium |
