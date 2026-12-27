@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="sample_material_atlas",
-    status="simulator",
+    status="chip",
     internal=False,
 )

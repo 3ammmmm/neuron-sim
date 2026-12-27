@@ -11,6 +11,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="instance_light_budget",
-    status="simulator",
+    status="chip",
     internal=False,
 )

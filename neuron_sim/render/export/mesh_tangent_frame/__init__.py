@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="mesh_tangent_frame",
-    status="simulator",
+    status="chip",
     internal=False,
 )

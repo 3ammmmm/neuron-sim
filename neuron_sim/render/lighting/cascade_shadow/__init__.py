@@ -11,6 +11,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="cascade_shadow",
-    status="simulator",
+    status="chip",
     internal=False,
 )

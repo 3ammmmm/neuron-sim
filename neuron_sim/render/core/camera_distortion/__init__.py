@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="camera_distortion",
-    status="simulator",
+    status="chip",
     internal=False,
 )

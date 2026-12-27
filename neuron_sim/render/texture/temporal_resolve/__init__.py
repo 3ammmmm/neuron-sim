@@ -11,6 +11,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="temporal_resolve",
-    status="simulator",
+    status="chip",
     internal=False,
 )

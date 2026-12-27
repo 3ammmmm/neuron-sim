@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="area_lighting",
-    status="simulator",
+    status="chip",
     internal=False,
 )

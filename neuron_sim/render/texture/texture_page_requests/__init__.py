@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="texture_page_requests",
-    status="simulator",
+    status="chip",
     internal=False,
 )
