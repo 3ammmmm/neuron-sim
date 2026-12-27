@@ -1,10 +1,16 @@
-"""cloth_hydrostatic on a NeuronCore: the simulator kernel cases, graded against the reference with their limits."""
+"""cloth_hydrostatic on a NeuronCore.
+
+The simulator kernel cases, with every launch on the core, graded against the reference with the simulator
+test's own limits (tests/support/chip_launch.py).
+"""
 
 import pytest
 
 from tests.cloth.loads import test_cloth_hydrostatic as kernel_cases
-from tests.cloth.loads.test_cloth_hydrostatic import check  # noqa: F401  (fixtures)
 from tests.support.chip_launch import on_chip
+
+# The simulator module's fixtures, used here under their own names.
+check = kernel_cases.check
 
 pytestmark = pytest.mark.chip
 

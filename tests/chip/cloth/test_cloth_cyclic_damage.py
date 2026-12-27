@@ -1,10 +1,16 @@
-"""cloth_cyclic_damage on a NeuronCore: the simulator kernel cases, graded against the reference with their limits."""
+"""cloth_cyclic_damage on a NeuronCore.
+
+The simulator kernel cases, with every launch on the core, graded against the reference with the simulator
+test's own limits (tests/support/chip_launch.py).
+"""
 
 import pytest
 
 from tests.cloth.core import test_cloth_cyclic_damage as kernel_cases
-from tests.cloth.core.test_cloth_cyclic_damage import launch  # noqa: F401  (fixtures)
 from tests.support.chip_launch import on_chip
+
+# The simulator module's fixtures, used here under their own names.
+launch = kernel_cases.launch
 
 pytestmark = pytest.mark.chip
 

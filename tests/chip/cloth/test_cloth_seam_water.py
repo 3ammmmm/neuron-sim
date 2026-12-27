@@ -1,4 +1,8 @@
-"""cloth_seam_water on a NeuronCore: the simulator kernel cases, graded against the reference with their limits."""
+"""cloth_seam_water on a NeuronCore.
+
+The simulator kernel cases, with every launch on the core, graded against the reference with the simulator
+test's own limits (tests/support/chip_launch.py).
+"""
 
 import pytest
 

@@ -1,10 +1,16 @@
-"""cloth_seam_friction_heat on a NeuronCore: the simulator kernel cases, graded against the reference with their limits."""
+"""cloth_seam_friction_heat on a NeuronCore.
+
+The simulator kernel cases, with every launch on the core, graded against the reference with the simulator
+test's own limits (tests/support/chip_launch.py).
+"""
 
 import pytest
 
 from tests.cloth.seams import test_cloth_seam_friction_heat as kernel_cases
-from tests.cloth.seams.test_cloth_seam_friction_heat import run  # noqa: F401  (fixtures)
 from tests.support.chip_launch import on_chip
+
+# The simulator module's fixtures, used here under their own names.
+run = kernel_cases.run
 
 pytestmark = pytest.mark.chip
 

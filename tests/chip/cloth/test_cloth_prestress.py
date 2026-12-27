@@ -1,10 +1,16 @@
-"""cloth_prestress on a NeuronCore: the simulator kernel cases, graded against the reference with their limits."""
+"""cloth_prestress on a NeuronCore.
+
+The simulator kernel cases, with every launch on the core, graded against the reference with the simulator
+test's own limits (tests/support/chip_launch.py).
+"""
 
 import pytest
 
 from tests.cloth.core import test_cloth_prestress as kernel_cases
-from tests.cloth.core.test_cloth_prestress import run  # noqa: F401  (fixtures)
 from tests.support.chip_launch import on_chip
+
+# The simulator module's fixtures, used here under their own names.
+run = kernel_cases.run
 
 pytestmark = pytest.mark.chip
 

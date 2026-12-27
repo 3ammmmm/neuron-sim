@@ -1,6 +1,10 @@
-"""surface_triangle_deformation on a NeuronCore: the simulator kernel cases, graded against the reference with their limits."""
+"""surface_triangle_deformation on a NeuronCore.
 
-import numpy as np  # noqa: F401
+The simulator kernel cases, with every launch on the core, graded against the reference with the simulator
+test's own limits (tests/support/chip_launch.py).
+"""
+
+import numpy as np
 import pytest
 
 from tests.cloth.core import test_surface_triangle_deformation as kernel_cases
