@@ -117,11 +117,11 @@ Building blocks are found and called by name like any operator; `ns.ops.list(int
 | `convex_face_four` | Select complete contact records from a cyclic, masked face contour. | verified on Trainium |
 | `convex_face_pair` | Fused zero-margin face/face branch for convex hulls with uniform face arity. | verified on Trainium |
 | `convex_margin_compact` | Assemble one separated convex pair's fixed slots in the producer's Context. | verified on Trainium |
-| `convex_penetration_features` | Convex support identities carried through the native device simplex and horizon loops. | verified in the NKI simulator |
+| `convex_penetration_features` | Convex support identities carried through the native device simplex and horizon loops. | verified on Trainium |
 | `convex_segment_witness` | Closest witnesses from the two support pairs of a difference-space segment. | reference only |
 | `convex_separated_slots` | NKI slot fill from the separated branch of the convex pair narrowphase. | verified on Trainium |
-| `convex_separated_witness` | Closest world-space pair on two strictly separated convex hulls. | verified in the NKI simulator |
-| `convex_single_pair` | One penetrating, non-manifold hull pair without separation or global compaction. | verified in the NKI simulator |
+| `convex_separated_witness` | Closest world-space pair on two strictly separated convex hulls. | verified on Trainium |
+| `convex_single_pair` | One penetrating, non-manifold hull pair without separation or global compaction. | verified on Trainium |
 | `convex_support_pair` | World-space support witnesses for pairs of convex vertex sets. | reference only |
 | `convex_triangle_witness` | Nearest subface of three supplied support pairs and its witness points on both bodies. | verified on Trainium |
 | `cylinder_cap_four` | Four contact slots of a cylinder cap contour by exact deduplication and a strict hull walk. | verified on Trainium |
