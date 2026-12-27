@@ -23,9 +23,10 @@ def test_exchange(mode, count, level, tmp_path):
 def test_broadcast_single_triangle():
     """The simulator case's closed-form values, within one float32 ulp.
 
-    The simulator reproduces them exactly. On the chip the face heat came back as 35.999996, one ulp
-    (3.8e-6) below 36: the core's float32 division rounds differently from IEEE. One ulp is that measured
-    difference; the reference comparison of test_exchange keeps the simulator's own limits.
+    The simulator reproduces them exactly. On the chip the face heat came back as 35.999996 (36), the fluid
+    heats as -179.99998 (-180) and 143.99998 (144), each one float32 ulp away, and the temperature exactly:
+    the core's float32 division rounds differently from IEEE. One ulp is that measured difference; the
+    reference comparison of test_exchange keeps the simulator's own limits.
     """
     from neuron_sim.cloth.thermal.cloth_porous_heat import kernel
     from tests.support.kernel_contract_checks import simulator_only
