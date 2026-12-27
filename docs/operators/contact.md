@@ -20,7 +20,7 @@ The operators whose units live under `neuron_sim/contact/` (`neuron_sim/contact/
 | `contact_pair_events` | Start, stay and end events with durations and impulses for each contacting geometry pair. | verified on Trainium | `sim.query("contact_pair_events")` |
 | `contact_pair_inputs` | Model-only gather rows of geometry, pair and slot indices for each narrowphase family. | host code, no kernel | by name: `ns.ops.locate("contact_pair_inputs", "host")` holds `GeomInput`, `PairInput`, `make_contact_pair_inputs`. model-only gather indices for resident narrowphase inputs; no step stage |
 | `contact_params` | Static contact parameters per candidate slot: margins, friction and solver references. | verified on Trainium | in the step |
-| `contact_record_unpack` | Restore complete dense contact records from fixed-slot fields using the current record-to-slot map. | verified in the NKI simulator | by name: `kernel = ns.ops.build("contact_record_unpack", ...)`, then `ns.ops.launch(kernel, device=..., **ports)`. restores MuJoCo contact record order from slots; Sim never builds that order |
+| `contact_record_unpack` | Restore complete dense contact records from fixed-slot fields using the current record-to-slot map. | verified on Trainium | by name: `kernel = ns.ops.build("contact_record_unpack", ...)`, then `ns.ops.launch(kernel, device=..., **ports)`. restores MuJoCo contact record order from slots; Sim never builds that order |
 | `contact_slip_view` | Fixed-slot contact motion and signed pair work, with private history ports. | verified on Trainium | `sim.query("contact_slip_view")` |
 | `contact_without_force_rows` | Read contact-frame wrenches without filtering out detected, rowless slots. | verified on Trainium | `sim.query("contact_without_force_rows")` |
 | `contact_wrench_view` | Directed contact loads from committed slots, without a solver launch. | verified on Trainium | `sim.query("contact_wrench_view", body_pairs=..., reference=...)` |
@@ -32,7 +32,7 @@ The operators whose units live under `neuron_sim/contact/` (`neuron_sim/contact/
 | `material_response_rows` | Raise contact normal rows to the mixed restitution target after soft assembly. | verified on Trainium | in the step when `Options(material=...)` is set |
 | `material_response_step` | Commit current-frame contact material values without rewriting contact records. | verified on Trainium | in the step when `Options(material=...)` is set |
 | `mesh` | Geom-local convex hull, padded hull and height-field tables built once per model precision. | verified on Trainium | in the step |
-| `mixed_contact_groups` | Import one uncapped and one capped condim group from a single contact stream into the slot banks. | verified in the NKI simulator | by name: `kernel = ns.ops.build("mixed_contact_groups", ...)`, then `ns.ops.launch(kernel, device=..., **ports)`. imports packed MuJoCo contact groups into slot banks; Sim never builds packed MuJoCo contacts |
+| `mixed_contact_groups` | Import one uncapped and one capped condim group from a single contact stream into the slot banks. | verified on Trainium | by name: `kernel = ns.ops.build("mixed_contact_groups", ...)`, then `ns.ops.launch(kernel, device=..., **ports)`. imports packed MuJoCo contact groups into slot banks; Sim never builds packed MuJoCo contacts |
 | `narrowphase_box_box` | Oriented box contact patches and supporting-edge witnesses, compacted into the contact buffer. | verified on Trainium | in the step |
 | `narrowphase_capsule_capsule` | Two segment-witness capsule-capsule candidates per pair, compacted into the contact buffer. | verified in the NKI simulator | in the step |
 | `narrowphase_capsule_convex` | Signed two-slot capsule contacts with boxes and convex meshes, compacted into the contact buffer. | verified in the NKI simulator | in the step |
@@ -91,7 +91,7 @@ Building blocks are found and called by name like any operator; `ns.ops.list(int
 | `capsule_ellipsoid_pair` | Native convex contact of one capsule and ellipsoid pair, with the capsule as first body. | verified on Trainium |
 | `capsule_ellipsoid_record_slot` | Replace one capsule-ellipsoid candidate slot with a precomputed record. | reference only |
 | `capsule_ellipsoid_record_store` | Write one capsule-ellipsoid contact record into its resident candidate slot. | verified on Trainium |
-| `capsule_ellipsoid_shallow` | Shallow capsule-ellipsoid contact record when the capsule axis stays outside. | verified in the NKI simulator |
+| `capsule_ellipsoid_shallow` | Shallow capsule-ellipsoid contact record when the capsule axis stays outside. | verified on Trainium |
 | `capsule_ellipsoid_shallow_candidates` | Shallow capsule-ellipsoid branch written into one resident candidate slot. | verified in the NKI simulator |
 | `contact_body_wrench` | Accumulate contact forces into the external wrench of each body about its root centre of mass. | verified on Trainium |
 | `contact_compact` | Select the active narrowphase candidates and write them into the fixed contact slots. | verified on Trainium |
@@ -114,8 +114,8 @@ Building blocks are found and called by name like any operator; `ns.ops.list(int
 | `contact_slot_solver_params` | Scatter compact contact solref and solimp rows into copies of the fixed-slot fields. | reference only |
 | `contact_solver_params_scatter` | Scatter compact solref and solimp contact rows into copies of the fixed-slot fields. | verified in the NKI simulator |
 | `contact_solver_params_to_dense` | Gather fixed-slot contact solref and solimp into each environment's C record order. | reference only |
-| `convex_face_four` | Select complete contact records from a cyclic, masked face contour. | verified in the NKI simulator |
-| `convex_face_pair` | Fused zero-margin face/face branch for convex hulls with uniform face arity. | verified in the NKI simulator |
+| `convex_face_four` | Select complete contact records from a cyclic, masked face contour. | verified on Trainium |
+| `convex_face_pair` | Fused zero-margin face/face branch for convex hulls with uniform face arity. | verified on Trainium |
 | `convex_margin_compact` | Assemble one separated convex pair's fixed slots in the producer's Context. | verified in the NKI simulator |
 | `convex_penetration_features` | Convex support identities carried through the native device simplex and horizon loops. | verified in the NKI simulator |
 | `convex_segment_witness` | Closest witnesses from the two support pairs of a difference-space segment. | reference only |
@@ -163,7 +163,7 @@ Building blocks are found and called by name like any operator; `ns.ops.list(int
 | `hfield_capsule_limit` | Pair-local deepest-then-farthest selection of height-field capsule records in prism order. | verified in the NKI simulator |
 | `hfield_capsule_pair` | Pair-local contact records between a height field and a capsule, one per prism. | reference only |
 | `hfield_capsule_pair_slots` | Rebuild the uncompressed candidate slots of one height-field capsule pair. | reference only |
-| `hfield_capsule_prism` | Zero-margin contact record of one height-field prism against one capsule. | verified in the NKI simulator |
+| `hfield_capsule_prism` | Zero-margin contact record of one height-field prism against one capsule. | verified on Trainium |
 | `hfield_capsule_scatter` | Route retained height-field capsule contacts to their reserved candidate intervals. | verified in the NKI simulator |
 | `hfield_convex_pair` | Pair-local zero-margin contacts between a height field and a convex hull, one record per prism. | reference only |
 | `hfield_convex_route` | Route supplied height-field/convex contacts into their reserved candidate intervals without compaction. | verified in the NKI simulator |
