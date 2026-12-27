@@ -85,7 +85,7 @@ Building blocks are found and called by name like any operator; `ns.ops.list(int
 | `elliptic_slot_finish` | Finish preassembled rows using this frame's elliptic contact slot parameters. | verified on Trainium |
 | `elliptic_slot_row_ranges` | Write elliptic rows directly into a caller's initialized constraint tile. | verified on Trainium |
 | `elliptic_slot_rows` | Write elliptic contact constraint Jacobian rows at fixed contact slots. | reference only |
-| `friction_finish` | Friction-only constraint rows assembled and finished in one resident kernel. | verified in the NKI simulator |
+| `friction_finish` | Friction-only constraint rows assembled and finished in one resident kernel. | verified on Trainium |
 | `frictionless_normal_row` | Frictionless contact projection for an already identified contact. | verified on Trainium |
 | `frictionless_position` | Position fields for one supplied active frictionless contact per environment. | reference only |
 | `frictionless_row_position` | Position and margin fields of one supplied frictionless contact row per environment. | verified on Trainium |
@@ -96,8 +96,8 @@ Building blocks are found and called by name like any operator; `ns.ops.list(int
 | `normal_contact_row` | Emit one frictionless contact Jacobian row on the caller's SBUF tiles. | verified on Trainium |
 | `normal_row_from_slot` | One frictionless contact row from a per-environment physical contact slot. | verified on Trainium |
 | `pyramid_row_pair` | Opposing constraint Jacobian rows for one selected pyramidal friction direction. | verified on Trainium |
-| `pyramid_slot_finish` | Finish paired pyramid contact rows using the solver parameters of their physical slots. | verified in the NKI simulator |
-| `pyramid_slot_friction` | Assemble addressed pyramidal contact rows using this frame's compact friction records. | verified in the NKI simulator |
+| `pyramid_slot_finish` | Finish paired pyramid contact rows using the solver parameters of their physical slots. | verified on Trainium |
+| `pyramid_slot_friction` | Assemble addressed pyramidal contact rows using this frame's compact friction records. | verified on Trainium |
 | `pyramid_slot_jac` | Update only the pyramidal part of the constraint Jacobian from the physical contact records. | verified on Trainium |
 | `pyramid_slot_row_ranges` | Write fixed-slot pyramidal pairs at their same-frame constraint addresses. | verified on Trainium |
 | `pyramid_slot_rows` | Expand fixed pyramidal contact slots at their supplied row addresses. | reference only |
