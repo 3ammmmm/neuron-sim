@@ -120,8 +120,9 @@ class Workspace(_conv.Context):
     fits.
     """
 
-    def __init__(self, group):
+    def __init__(self, group, reserve=0):
         super().__init__(group)
+        self.reserve = int(reserve)
         self.conflicts = []
         self.retired = set()
 
