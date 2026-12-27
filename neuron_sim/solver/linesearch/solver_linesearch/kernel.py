@@ -160,7 +160,7 @@ def _prepare(arena, model, fields, jv, mv):
     base1 = (search * (fields['Ma'] - fields['qfrc_smooth'])).total()
     base2 = (search * mv).total() * 0.5
     first, second = base1, base2
-    families, cones = [], []
+    families, cones, merged = [], [], None
     rows = layout.nefc_max
     if rows:
         linear = (jv * jar) * mass
@@ -187,6 +187,16 @@ def _prepare(arena, model, fields, jv, mv):
                 loss_data = loss, bound, radius, _not(bound > radius), _sign(residual)
                 arena.trim(mark, loss_data)
             families.append((start, count, entries, loss_data))
+        plain = [family for family in families if not family[3]]
+        if plain:
+            # The rows without friction loss in one piece: their element-wise terms are the same whatever the
+            # rows are cut into, and the step-free ones are made once here instead of at every probe. Each
+            # 24-row block is still summed alone and added in order, so every cost keeps its rounding.
+            begin, end = plain[0][0], plain[-1][0] + plain[-1][1]
+            initial, velocity, weight, mask = (tile.part(begin, end - begin) for tile in (jar, jv, mass, enabled))
+            merged = (begin, end - begin, initial, velocity, mask, tuple((start - begin, count) for start, count, *_
+                                                                         in plain),
+                      initial.op('lt', 0.), -_square(initial), weight * 0.5)
         for start, count, address, _, width in _solver._groups(model):
             mark = len(arena.temps)
 
@@ -234,6 +244,8 @@ def _prepare(arena, model, fields, jv, mv):
             eq = states.part(0, layout.ne).tile
             arena.cx.issue('fill', eq, eq, 1.)
         for start, count, (initial, velocity, weight, mask), loss_data in families:
+            if merged is not None and not loss_data:
+                continue
             row_mark = len(arena.temps)
             move = alpha * velocity
             end = initial + move
@@ -255,6 +267,19 @@ def _prepare(arena, model, fields, jv, mv):
                                                     _square(active.where(end, 0.))) * (weight * 0.5)
             cost = cost + mask.where(change, 0.).total()
             arena.cx.issue('copy', states.part(start, count).tile, active.tile)
+            arena.trim(row_mark, (cost, slope))
+        if merged is not None:
+            row_mark = len(arena.temps)
+            begin, count, initial, velocity, mask, pieces, negative, loss, half_weight = merged
+            move = alpha * velocity
+            end = initial + move
+            active = end.op('lt', 0.)
+            change = negative.where(active.where(move * (initial + end), loss),
+                                    _square(active.where(end, 0.))) * half_weight
+            masked = mask.where(change, 0.)
+            for offset, length in pieces:
+                cost = cost + masked.part(offset, length).total()
+            arena.cx.issue('copy', states.part(begin, count).tile, active.tile)
             arena.trim(row_mark, (cost, slope))
 
         for cone in cones:
@@ -328,7 +353,9 @@ def emit_linesearch(cx, model, inputs, *, diagnostics=False, running=None, marks
     one = zero.op('fill', 1.)
 
     def probe(alpha, valid, index):
-        return (*evaluate(valid.where(alpha, 0.)), index)
+        # The probe's index only feeds the diagnostics; without them points carry four tiles, not five.
+        point = evaluate(valid.where(alpha, 0.))
+        return (*point, index) if diagnostics else point
 
     def step(point):
         return arena.own(_linesearch_newton_candidate.emit(cx, point[0].tile, point[2].tile, point[3].tile))
