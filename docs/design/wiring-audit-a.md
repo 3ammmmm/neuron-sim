@@ -36,7 +36,7 @@ How the class-a operators are reached (first edge found from the Sim): in the st
 
 ## Still open
 
-- `newton_resident_plan` (c) is wired as `ns.solver.Options(newton_resident=True)` on device "trainium", with host and chip tests. Still open for it: the islands-on case (the plan solves the whole system; the option refuses islands on) and a speed comparison with solve_newton.
+- `newton_resident_plan` (c) is wired as `ns.solver.Options(newton_resident=True)` on device "trainium", with host and chip tests. Measured on one NeuronCore with the two-slide test scene, it is slower than the default solve_newton (128 environments: 7.27 vs 4.41 ms per step; 1024: 29.33 vs 22.42 ms), so the default stays solve_newton. Still open for it: the islands-on case (the plan solves the whole system; the option refuses islands on) and larger scenes.
 - The 20 class-b operators are host tables and leaves of resident programs (CG, Newton, line search, post-constraint, sensors, render) that no step builds. They become reachable only when a resident program that uses them is wired; until then they are by-name utilities, as their option-table rows say.
 - No operator was found dead or duplicate (class d) with evidence strong enough to list.
 - Option-table rows that say `standalone` for an operator the step now reaches as a building block keep their wording: the row is about calling the operator itself, which only `ns.ops` does.
