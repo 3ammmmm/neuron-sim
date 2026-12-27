@@ -230,6 +230,9 @@ simulator or a chip.
 
 ### Changed
 
+- Every public actuation operator with a kernel now has status `"chip"` (127 promoted from `"simulator"`): each one's
+  simulator tests ran again with every kernel launch on a Trainium2 core (`tests/chip/actuation/test_<operator>.py`,
+  built by `tests/support/chip_replay.py`) and passed against the same reference and tolerances.
 - The whole fused step runs models with position and velocity sensors (`sensor_pos_scalar`, `sensor_pos_frame`,
   `sensor_vel_scalar`, `sensor_vel_frame`) inside its program, with one or more environments per partition. Before,
   any such sensor sent the step back to one launch per segment (`fallback_reason` "unsupported plan") and
@@ -546,6 +549,12 @@ simulator or a chip.
 
 ### Fixed
 
+- `drive_dc_bus`, `drive_power_window` and `power_group_batch` on `"trainium"`: their divisions land on the
+  float32 quotient (new `prim_recip.emit_div_rounded`, one residual correction after `emit_div`). Before, the chip
+  gave 8.999999 for an exact 9, and a power budget of exactly 2 came out 1.9999999, so a request of 2 was flagged
+  as limited.
+- `drive_smooth_allocation` on `"trainium"`: a force clipped to a zero bound has the bound's sign, as `np.clip`
+  gives. Before, the chip returned -0 where the bound was +0.
 - TGS (`ns.solver.Options(method="tgs")`) applies the frame's smooth forces on `"simulator"` and `"trainium"`: the
   `tgs_integrated_solve` kernel and the resident plan start their sweeps from the entry velocity plus
   `timestep * qacc_smooth`, as the `"cpu"` solve does. Before, a falling box kept zero velocity there. With
