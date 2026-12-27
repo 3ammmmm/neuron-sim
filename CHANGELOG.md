@@ -227,8 +227,15 @@ simulator or a chip.
   Before, a held row reported 0, the same as a clean row.
 - The `drive_thermal` insert takes an optional `enabled` input, so `scene_drive_thermal` tables plug in directly.
   A disabled slot passes its force through, keeps its temperature and makes no heat.
+- `ns.solver.Options(newton_resident=True)` runs `newton_resident_plan`, the resident plan of the whole Newton solve,
+  in place of `solve_newton` inside the step on device `"trainium"` (Newton models with islands disabled). Verified
+  on the chip against the NumPy step; `newton_resident_plan` is now verified on Trainium.
 
 ### Changed
+
+- The manifest field `wired` (and `ns.ops.names(wired=...)`) also follows the by-name wiring the Sim uses: literal
+  `ns.ops` lookups, binding segments the step plan dispatches, and option-table rows run by name. Public operators
+  that read as unwired: 771 before, 114 now; `docs/design/wiring-audit-a.md` classifies six topics.
 
 - The whole fused step runs models with position and velocity sensors (`sensor_pos_scalar`, `sensor_pos_frame`,
   `sensor_vel_scalar`, `sensor_vel_frame`) inside its program, with one or more environments per partition. Before,

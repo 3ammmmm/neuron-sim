@@ -21,7 +21,7 @@ The manifest (`neuron_sim/ops/_manifest.py`) marked 445 public operators of thes
 
 - Operators in this audit: 445.
 - Class a (now wired): 424. Class b: 20. Class c: 1. Class d: 0.
-- Whole repository: public unwired 771 -> 115, internal unwired 362 -> 327; no operator lost `wired`.
+- Whole repository: public unwired 771 -> 115 with the new rule, 114 after wiring newton_resident_plan; internal unwired 362 -> 327; no operator lost `wired`.
 
 | Topic | a | b | c | d |
 |---|---|---|---|---|
