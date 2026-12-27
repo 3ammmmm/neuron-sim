@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="sensor_digitizer",
-    status="simulator",
+    status="chip",
     internal=False,
 )

@@ -62,6 +62,16 @@ def test_registers_among_allocations(tmp_path):
 
 
 @pytest.mark.simulator
+def test_partial_partition_tile(tmp_path):
+    """A tile on fewer than 128 partitions holds its address range: it counts like a full-height one."""
+    from neuron_sim.runtime import conv as _conv
+    partial = _memory(8, 4)
+    partial['memorylocations'][0]['dims'] = [3, 4]
+    _write_bir(tmp_path, [_memory(0, 8), partial, _memory(10, 4)])
+    assert _conv._allocated_bytes(tmp_path) == 14
+
+
+@pytest.mark.simulator
 def test_broken_allocation(tmp_path):
     from neuron_sim.runtime import conv as _conv
     with pytest.raises(ValueError):
@@ -74,7 +84,10 @@ def test_broken_allocation(tmp_path):
     _write_bir(tmp_path, [_memory(4, 8), broken])
     with pytest.raises(KeyError, match='addr'):
         _conv._allocated_bytes(tmp_path)
-    for item in (_memory(-1, 4), _memory(0, 0)):
+    narrow, tall = _memory(0, 4), _memory(0, 4)
+    narrow['memorylocations'][0]['dims'] = [0, 4]
+    tall['memorylocations'][0]['dims'] = [129, 4]
+    for item in (_memory(-1, 4), _memory(0, 0), narrow, tall):
         _write_bir(tmp_path, [item])
         with pytest.raises(ValueError, match='Unexpected SB allocation'):
             _conv._allocated_bytes(tmp_path)

@@ -338,7 +338,9 @@ def _allocated_bytes(folder):
                 continue
             partitions, width = location['dims']
             start = location['addr']
-            if (location['allocated'] is not True or type(partitions) is not int or partitions != 128
+            # A tile on fewer than 128 partitions (channels on the partition axis, as observation_stats lays them
+            # out) holds the same address range on the partitions it uses: counted as a full-height interval.
+            if (location['allocated'] is not True or type(partitions) is not int or not 0 < partitions <= 128
                     or type(width) is not int or width <= 0
                     or type(start) is not int or start < 0):
                 raise ValueError(f'Unexpected SB allocation: {location}')

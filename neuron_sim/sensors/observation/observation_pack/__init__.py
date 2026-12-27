@@ -10,7 +10,7 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="observation_pack",
-    status="simulator",
+    status="chip",
     internal=False,
     entries=(("observation_unpack", "observation_unpack",
               "Restore valid frame slots into independent copies of the routed fields."),),

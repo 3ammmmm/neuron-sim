@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="sensor_crosstalk_randomization",
-    status="simulator",
+    status="chip",
     internal=False,
 )

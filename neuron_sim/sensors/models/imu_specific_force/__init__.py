@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="imu_specific_force",
-    status="simulator",
+    status="chip",
     internal=False,
 )
