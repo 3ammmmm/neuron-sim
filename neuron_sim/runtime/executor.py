@@ -42,7 +42,8 @@ What the device branch relies on:
    whose byte size or dtype differs from the compiled program's input is refused.
 4. An output tensor read back from the device has the shape the kernel declared for it
    (``output_shapes`` of the compiled build), the one the simulator returns for the same output. The
-   loaded program itself reports the output with contiguous axes merged; the bytes are the same.
+   loaded program itself reports the output with contiguous axes merged; the bytes are the same. A
+   declared shape that does not hold the compiled program's byte size is refused.
 5. The return form. The simulator returns whatever the kernel function returns: one array, or a
    tuple. The compiled program does not record which. This module returns a tuple unless the
    kernel has exactly one output port, and a kernel object may set ``returns_tuple`` to True or
@@ -186,8 +187,11 @@ def _launch_on_device(kernel, args):
         ref = session.allocate_tensor(size=info.size, core_id=adapter._CORE, name=name)
         # The loaded program reports an output with contiguous axes merged; read it with the declared shape,
         # the one the simulator returns (same bytes).
-        shape = declared.get(key, tuple(info.shape))
-        results[name] = runtime.NrtpyTensor(ref, tuple(shape), np.dtype(info.dtype), name)
+        shape = tuple(declared.get(key, tuple(info.shape)))
+        if int(np.prod(shape)) * np.dtype(info.dtype).itemsize != info.size:
+            raise ValueError(f'{kernel.segment}: output {name} is declared {shape} of {np.dtype(info.dtype)}; the '
+                             f'compiled kernel writes {info.size} bytes')
+        results[name] = runtime.NrtpyTensor(ref, shape, np.dtype(info.dtype), name)
         outputs[key] = results[name].tensor_ref
 
     session.execute(model.model_ref, inputs, outputs)

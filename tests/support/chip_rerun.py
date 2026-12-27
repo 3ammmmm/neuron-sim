@@ -19,7 +19,8 @@ keeps its inputs, its reference and its tolerances; only the device of its launc
   witness (the NumPy reference never runs inside it, and ``launch=False`` means nothing launches) with the
   device launch as the witness. :func:`install` puts the switch in place once, at collection, so a fixture
   that imported the witness by name gets it too; outside ``using('trn')`` the witness is unchanged.
-- A module that launched nothing on the core fails. A case may launch nothing itself: its kernel results come
+- A module that launched nothing on the core fails, and so does a module ``test_<operator>`` that never launched
+  a kernel of that operator's package on the core. A case may launch nothing itself: its kernel results come
   from a module fixture (launched on the core all the same), or it checks a refusal made before any launch.
 
 :func:`select` skips the cases that do not launch a kernel in the simulator tier (the reference cases, which
@@ -111,8 +112,26 @@ def install():
     kernel_contract_checks.simulator_only = simulator_only
 
 
+def _kernel_module(kernel):
+    """The module that defines the NKI function of ``kernel`` (unwrapping the decorator objects)."""
+    function = getattr(kernel, 'function', None)
+    for attr in ('func', '__wrapped__', 'fn', 'function', 'kernel'):
+        inner = getattr(function, attr, None)
+        if inner is not None and getattr(inner, '__module__', None):
+            return inner.__module__
+    return getattr(function, '__module__', None)
+
+
+def _operator_package(module_name):
+    """The package of the operator a chip module ``test_<operator>`` re-runs, or None for another module."""
+    from neuron_sim import ops
+
+    name = module_name.rsplit('.', 1)[-1].removeprefix('test_')
+    return ops.get(name).module if name in ops.names(internal=True) else None
+
+
 @pytest.fixture(scope='module', autouse=True)
-def trainium_module():
+def trainium_module(request):
     import nki
     import nki._simulator as backend
 
@@ -121,8 +140,22 @@ def trainium_module():
     def refuse(*args, **kwargs):
         raise AssertionError('NKI simulator called inside a chip case; the kernel must launch on the NeuronCore')
 
+    package = _operator_package(request.module.__name__)
+    launched = set()
+    original = executor.launch
+
+    def launch(kernel, *args):
+        outputs = original(kernel, *args)
+        if executor.current() == 'trn':
+            launched.add(_kernel_module(kernel))
+        return outputs
+
     with pytest.MonkeyPatch.context() as patch, executor.using('trn') as scope:
         patch.setattr(nki, 'simulate', refuse)
         patch.setattr(backend, 'simulate_kernel', refuse)
+        patch.setattr(executor, 'launch', launch)
         yield scope
     assert scope.launches > 0, 'the module launched nothing on the NeuronCore'
+    if package is not None:
+        assert any(name == package or str(name).startswith(package + '.') for name in launched), (
+            f'the module never launched a kernel of {package} on the NeuronCore (launched: {sorted(map(str, launched))})')
