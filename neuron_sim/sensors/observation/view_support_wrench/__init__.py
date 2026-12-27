@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="view_support_wrench",
-    status="simulator",
+    status="chip",
     internal=False,
 )

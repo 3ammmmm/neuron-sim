@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="view_imu_preintegration",
-    status="simulator",
+    status="chip",
     internal=False,
 )

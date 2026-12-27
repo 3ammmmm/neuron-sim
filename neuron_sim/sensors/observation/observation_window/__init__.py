@@ -11,6 +11,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="observation_window",
-    status="simulator",
+    status="chip",
     internal=False,
 )
