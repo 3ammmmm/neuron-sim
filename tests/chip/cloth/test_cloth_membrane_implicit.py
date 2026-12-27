@@ -1,0 +1,20 @@
+"""cloth_membrane_implicit on a NeuronCore: the simulator kernel cases, graded against the reference with their limits."""
+
+import pytest
+
+from tests.cloth.core import test_cloth_membrane_implicit as kernel_cases
+from tests.support.chip_launch import on_chip
+
+pytestmark = pytest.mark.chip
+
+
+@pytest.mark.parametrize('level', ['nki'])
+@pytest.mark.parametrize('name,count,rounds', kernel_cases.CASES)
+def test_step(level, name, count, rounds, tmp_path):
+    with on_chip():
+        kernel_cases.test_step(level, name, count, rounds, tmp_path)
+
+
+def test_nki_single_face():
+    with on_chip():
+        kernel_cases.test_nki_single_face()

@@ -1,0 +1,36 @@
+"""cloth_thermal_metric on a NeuronCore: the simulator kernel cases, graded against the reference with their limits."""
+
+import pytest
+
+from tests.cloth.thermal import test_cloth_thermal_metric as kernel_cases
+from tests.support.chip_launch import on_chip
+
+pytestmark = pytest.mark.chip
+
+
+@pytest.mark.parametrize('kind', kernel_cases.CASES)
+@pytest.mark.parametrize('count', [1, 7, 129])
+def test_simulation(kind, count):
+    with on_chip():
+        kernel_cases.test_simulation(kind, count)
+
+
+def test_cycle():
+    with on_chip():
+        kernel_cases.test_cycle()
+
+
+def test_reordered_faces_and_wide_batch():
+    with on_chip():
+        kernel_cases.test_reordered_faces_and_wide_batch()
+
+
+@pytest.mark.parametrize('delta', [-8, 0, 8, 16])
+def test_one_face(delta):
+    with on_chip():
+        kernel_cases.test_one_face(delta)
+
+
+def test_invalid_inputs():
+    with on_chip():
+        kernel_cases.test_invalid_inputs()

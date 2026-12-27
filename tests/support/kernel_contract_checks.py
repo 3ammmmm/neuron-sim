@@ -49,7 +49,18 @@ def simulator_only(launch=True):
 
     The reference is never allowed to run. ``launch=False`` is for calls with no kernel work (every sampled
     output has zero elements): there the simulator must not launch either.
+
+    Inside ``runtime.executor.using('trn')`` (``tests.support.chip_launch.on_chip``) the witness is the device
+    one instead: the launches reached the NeuronCore, and neither the simulator nor the reference ran.
     """
+    from neuron_sim.runtime import executor
+
+    if executor.current() == 'trn':
+        from tests.support.chip_launch import chip_only
+
+        with chip_only(launch):
+            yield
+        return
     import nki._simulator as backend
 
     root = Path(_conv.__file__).resolve().parents[2]
