@@ -9,6 +9,4 @@ from tests.chip.render.entry import replay
 
 pytestmark = pytest.mark.chip
 
-# Each skipped test swaps a kernel helper in place to show the check detects it; the compiled program is
-# cached by build key, so on the chip it would run the unmodified kernel.
-replay('tests.render.texture.test_render_msaa_resolve', globals(), skip=('test_nki_reject_split_record',))
+replay('tests.render.texture.test_render_msaa_resolve', globals())

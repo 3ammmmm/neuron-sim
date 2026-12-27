@@ -97,16 +97,14 @@ def launches():
     return _STATE['scope'].launches
 
 
-def replay(name, namespace, skip=(), direct=()):
+def replay(name, namespace, direct=()):
     """Copy the tests and fixtures of simulator test module ``name`` into the chip module ``namespace``.
 
     A test or fixture the chip module already defines is kept: a simulator test that counts simulator calls
     is restated there with :func:`launches`.
 
-    ``skip`` names tests that cannot say anything on the chip (a kernel mutated in place, which the
-    compiled-program cache would not see); each one is listed with its reason in the chip module. ``direct`` names
-    the module-level helpers of the simulator module that call ``nki.simulate`` themselves with the signature of
-    ``execute(built, args, compiled, folder)``; inside the chip module they are :func:`launch_built`.
+    ``direct`` names the module-level helpers of the simulator module that call ``nki.simulate`` themselves with the
+    signature of ``execute(built, args, compiled, folder)``; inside the chip module they are :func:`launch_built`.
     """
     module = import_module(name)
     if direct:
@@ -121,8 +119,6 @@ def replay(name, namespace, skip=(), direct=()):
 
         namespace['direct_launches'] = direct_launches
     for key, value in vars(module).items():
-        if key in skip:
-            continue
         if key.startswith('test_') and callable(value) or _is_fixture(value):
             namespace.setdefault(key, value)
     namespace.update(REPLAYED=module, trainium=trainium)
