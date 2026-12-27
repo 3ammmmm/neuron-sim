@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="cloth_heat_diffusion",
-    status="simulator",
+    status="chip",
     internal=False,
 )
