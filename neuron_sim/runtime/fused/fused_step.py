@@ -75,6 +75,10 @@ class _Step(_matvec.Workspace, integrate_euler.EulerContext):
         self.blocks_list, self.views, self.loads = [], [], []
         self.sources = []
         self.pinned = set()
+        # Early stores (``_early_stores``): output name -> last block that touches it, and the stores issued,
+        # as block index -> ((name, slot), ...).
+        self.last_use = {}
+        self.stores = {}
 
     def field(self, name, read=True):
         if name not in self.state:
@@ -123,6 +127,15 @@ class _Step(_matvec.Workspace, integrate_euler.EulerContext):
             if all(tile.shape):
                 self.state[name] = tile
                 self.outputs[name] = tile.slot
+        if self.last_use:
+            # Store each output that no later block touches and give its slot back.
+            current = len(self.blocks_list) - 1
+            for name, last in self.last_use.items():
+                tile = self.state.get(name)
+                if (last <= current and tile is not None and self.outputs.get(name) == tile.slot
+                        and tile.slot not in self.pinned):
+                    self.stores.setdefault(current, []).append((name, tile.slot))
+                    del self.state[name]
         keep = self.pinned | {tile.slot for tile in self.state.values()}
         for slot, (_, _, rows, width) in enumerate(self.shapes):
             if slot not in keep and slot not in self.free and slot not in self.retired:
@@ -362,6 +375,41 @@ def _footprint(cx, count, size, offsets, identity):
                          for slot in order[:_LARGEST]])
 
 
+def _slots_named(item, found):
+    """Add every int in ``item`` (nested tuples, lists, dicts) to ``found``: the slots a block may touch."""
+    if isinstance(item, (bool, float, str)) or item is None:
+        return
+    if isinstance(item, (int, np.integer)):
+        found.add(int(item))
+    elif isinstance(item, dict):
+        for value in item.values():
+            _slots_named(value, found)
+    elif isinstance(item, (tuple, list)):
+        for value in item:
+            _slots_named(value, found)
+
+
+def _early_stores(cx):
+    """``{output name: last block that may touch its slot}`` for the outputs that are not step inputs.
+
+    Every int found in a block counts as a slot it touches, so the last use is never too early. A build
+    given this table (``_Step.last_use``) stores each such output to HBM after its last block and lets later
+    temporaries take its slot; the arithmetic does not change.
+    """
+    touched = []
+    for kind, sources, views, loads, ops, blocks in cx.blocks_list:
+        found = set()
+        _slots_named((sources, views, [slot for slot, _ in loads], ops, blocks), found)
+        touched.append(found)
+    last = {}
+    for name, slot in cx.outputs.items():
+        if name in cx.inputs:
+            continue
+        uses = [index for index, found in enumerate(touched) if slot in found]
+        last[name] = max(uses) if uses else 0
+    return last
+
+
 def _allocation(cx):
     """``(size, offsets, identity)`` of the step's SBUF per partition; see
     ``hessian_matrix_engine.slot_allocation``, which the group kernels share."""
@@ -373,6 +421,11 @@ def _lower(cx, count, unroll):
     shapes, types = tuple(cx.shapes), tuple(cx.dtypes)
     sources, targets = tuple(cx.inputs.values()), tuple(cx.outputs.values())
     blocks = tuple(cx.blocks_list)
+    stored = {name for items in cx.stores.values() for name, _slot in items}
+    if stored and count > 1:
+        raise ValueError('early stores need substeps=1')
+    names = tuple(cx.outputs)
+    early = {index: tuple((names.index(name), slot) for name, slot in items) for index, items in cx.stores.items()}
     carry = tuple((slot, cx.outputs[name]) for name, slot in cx.inputs.items()
                   if count > 1 and name in cx.outputs and slot != cx.outputs[name])
     cx.instructions['Vector'] += len(carry)
@@ -394,9 +447,10 @@ def _lower(cx, count, unroll):
         if count > 1:
             for number, slot in enumerate(sources):
                 nisa.dma_copy(dst=slots[slot], src=args[number])
+        results = [nl.ndarray(shapes[slot], types[slot], buffer=nl.shared_hbm) for slot in targets]
 
         def advance_step(index):
-            for kind, inputs, views, loads, ops, advance in blocks:
+            for position_block, (kind, inputs, views, loads, ops, advance) in enumerate(blocks):
                 for number, slot in inputs:
                     nisa.dma_copy(dst=slots[slot], src=args[number])
                 for slot, value in loads:
@@ -423,6 +477,8 @@ def _lower(cx, count, unroll):
                     _conv.execute_ops(slots, ops)
                 for slot, _shape in views:
                     slots[slot] = slots[slot].reshape(shapes[slot])
+                for position, slot in early.get(position_block, ()):
+                    nisa.dma_copy(dst=results[position], src=slots[slot])
             for destination, source in carry:
                 nisa.tensor_copy(dst=slots[destination], src=slots[source])
 
@@ -430,17 +486,17 @@ def _lower(cx, count, unroll):
             advance_step(0)
         else:
             nl.fori_loop(0, count, advance_step, unroll=unroll)
-        results = []
-        for slot in targets:
-            result = nl.ndarray(shapes[slot], types[slot], buffer=nl.shared_hbm)
-            nisa.dma_copy(dst=result, src=slots[slot])
-            results.append(result)
+        for position, slot in enumerate(targets):
+            if names[position] not in stored:
+                nisa.dma_copy(dst=results[position], src=slots[slot])
         return tuple(results)
 
     kernel = _conv.Kernel(BINDING.segment, tuple(cx.inputs), tuple(cx.outputs), cx.G, cx.instructions, cx.peak,
                           step, tuple(shapes[slot] for slot in sources), tuple(types[slot] for slot in sources),
                           tuple(cx.inputs), tuple(cx.outputs))
     kernel.footprint = _footprint(cx, count, size, offsets, identity)
+    kernel.footprint['early_stores'] = len(stored)
+    kernel.last_use = _early_stores(cx)
     kernel.convergence_exit = cx.exit_emitted
     kernel.dense_inertia = cx.dense_emitted
     kernel.matrix_engine_hessian = cx.matrix_emitted
@@ -455,12 +511,25 @@ def _build(model, group, count, unroll, convergence_exit=False, balance_engines=
         raise plan.UnsupportedPlanError('step contains an unsupported segment or extension')
     batch = next((family.pairs.stop - family.pairs.start for family in make_contact_layout(model).families
                   if family.name == 'box_box'), 1)
-    reserve, packed = 0, None
+    reserve, packed, last_use = 0, None, None
+
+    def early():
+        # When G > 1 does not fit, store outputs early: their last blocks come from the G = 1 build, whose
+        # blocks are the same. Not with substeps or RK4, which carry or copy the state.
+        if group == 1 or count > 1 or groups[-1][-1] == 'integrate_rk4':
+            return {}
+        try:
+            return _cached(model, 1, 1, False, convergence_exit, balance_engines, dense_inertia=dense_inertia,
+                           matrix_engine_hessian=matrix_engine_hessian).last_use
+        except _conv.CapacityError:
+            return {}
+
     while True:
         try:
             context = _Step(model, group, convergence_exit=convergence_exit, balance_engines=balance_engines,
                             dense_inertia=dense_inertia, matrix_engine_hessian=matrix_engine_hessian)
             context.reserve = reserve
+            context.last_use = dict(last_use or {})
             if count > 1:
                 single = _cached(model, group, 1, False, convergence_exit, balance_engines,
                                  dense_inertia=dense_inertia, matrix_engine_hessian=matrix_engine_hessian)
@@ -471,6 +540,10 @@ def _build(model, group, count, unroll, convergence_exit=False, balance_engines=
             if groups[-1][-1] == 'integrate_rk4':
                 context.rk4(model, batch)
         except _conv.CapacityError:
+            if last_use is None:
+                last_use = early()
+                if last_use:
+                    continue
             if batch == 1:
                 raise
             batch = (batch + 1) // 2
@@ -478,6 +551,10 @@ def _build(model, group, count, unroll, convergence_exit=False, balance_engines=
         try:
             return _lower(context, count, unroll)
         except _conv.CapacityError:
+            if last_use is None:
+                last_use = early()
+                if last_use:
+                    continue
             if batch > 1:
                 batch = (batch + 1) // 2
                 continue
