@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="gravity_attitude_fusion",
-    status="simulator",
+    status="chip",
     internal=False,
 )
