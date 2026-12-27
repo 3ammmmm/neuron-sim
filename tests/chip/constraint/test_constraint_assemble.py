@@ -277,9 +277,15 @@ def test_empty():
     probe.view = _testing.resident_view(model, data)
     assert kernel.input_names == kernel.output_names == ('time',)
     assert tuple(probe.executable[1].values()) == tuple(probe.executable[2].values()) == ('time',)
+    # Every field the kernel writes is empty, so the device launches nothing (as ``conv.Kernel.idle`` on the
+    # simulator) and ``time`` keeps what was written.
+    from neuron_sim.runtime import device as _device
+
     for offset in (0., 17.):
         probe.view.write(time=data.time + offset)
-        assert len(probe.launch()) == 2
+        launches = []
+        _device._launch(probe, probe.view._data, kernel, launches)
+        assert launches == []
         assert probe.view._data.written == {'time'}
         np.testing.assert_array_equal(probe.view.read('time')['time'], data.time + offset)
 
