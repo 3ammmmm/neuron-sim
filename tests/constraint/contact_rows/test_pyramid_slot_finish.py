@@ -4,9 +4,13 @@ the fixed slot that owns it (efc_id)."""
 import numpy as np
 import pytest
 
+from neuron_sim.constraint.contact_rows.constraint_contact_pyramidal import reference as pyramidal
+from neuron_sim.constraint.contact_rows.constraint_contact_pyramidal.static import STAGES
 from neuron_sim.constraint.core.constraint_assemble.reference import finish
+from neuron_sim.runtime import loader
 from neuron_sim.runtime.layout_constraint import make_constraint_layout
 from neuron_sim.types import ConstraintType
+from tests.support import fixtures as testing
 
 
 def _reference(model, rows):
@@ -19,10 +23,9 @@ def _reference(model, rows):
 
 
 def _rows(size):
-    from neuron_sim.constraint.contact_rows.constraint_contact_pyramidal import reference as pyramidal
-    from tests.support import kernel_contract_checks as _testing
-
-    model, data = _testing.fixture('constraint_contact_pyramidal', 'boxstack', size, 42)
+    mjm = testing.model('boxstack')
+    model = loader.put_model(mjm)
+    data = loader.put_data(mjm, testing.staged(mjm, testing.states(mjm, size, 42), *STAGES), model, np.float32)
     layout = make_constraint_layout(model)
     data.efc_type[:] = layout.efc_type
     data.efc_id[:] = layout.efc_id
