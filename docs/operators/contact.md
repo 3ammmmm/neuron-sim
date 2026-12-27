@@ -10,23 +10,23 @@ The operators whose units live under `neuron_sim/contact/` (`neuron_sim/contact/
 |---|---|---|---|
 | `broadphase` | Static-pose broadphase pair tests with sphere, plane and world-AABB filters. | verified on Trainium | in the step |
 | `cone_geometry` | Analytic cones attached to box carriers and the cone pair table of a model. | verified on Trainium | in the step when `Options(cones=...)` is set |
-| `contact_adhesion_body_force` | Net contact wrenches per body from contact rows and slot-aligned adhesive pulls. | verified in the NKI simulator | `sim.query("contact_adhesion_body_force")` |
+| `contact_adhesion_body_force` | Net contact wrenches per body from contact rows and slot-aligned adhesive pulls. | verified on Trainium | `sim.query("contact_adhesion_body_force")` |
 | `contact_assemble` | Dispatch the collision families of a model and compact all candidates into contacts. | verified on Trainium | in the step |
 | `contact_candidate_identity` | Encode stage-local contact candidate codes and resolve selected slots back to their source pairs. | host code, no kernel | by name: `ns.ops.locate("contact_candidate_identity", "host")` holds `Source`, `FinalContact`, `FinalMap`, `CandidateTable`, `build`. static candidate codes and slot-to-pair lookup of resident contact plans; no step stage |
 | `contact_candidate_provenance` | Trace each compacted contact slot back to its narrow-phase candidate and check the compaction. | host code, no kernel | by name: `ns.ops.locate("contact_candidate_provenance", "host")` holds `UNAVAILABLE`, `TRUNCATED`, `Source`, `Trace`, `Provenance`, `build`. traces contact slots of a finished assembly back to their candidates; no step stage |
 | `contact_material_dispatch` | Commit the current batch's four material fields without rewriting contact records. | verified on Trainium | in the step when `Options(material=...)` is set |
 | `contact_material_rows` | Apply a normal speed floor once, after the ordinary soft constraint assembly. | verified on Trainium | in the step when `Options(material=...)` is set |
 | `contact_material_step` | Slot-parallel material selection and normal restitution for assembled contacts. | verified on Trainium | in the step when `Options(material=...)` is set |
-| `contact_pair_events` | Start, stay and end events with durations and impulses for each contacting geometry pair. | verified in the NKI simulator | `sim.query("contact_pair_events")` |
+| `contact_pair_events` | Start, stay and end events with durations and impulses for each contacting geometry pair. | verified on Trainium | `sim.query("contact_pair_events")` |
 | `contact_pair_inputs` | Model-only gather rows of geometry, pair and slot indices for each narrowphase family. | host code, no kernel | by name: `ns.ops.locate("contact_pair_inputs", "host")` holds `GeomInput`, `PairInput`, `make_contact_pair_inputs`. model-only gather indices for resident narrowphase inputs; no step stage |
 | `contact_params` | Static contact parameters per candidate slot: margins, friction and solver references. | verified on Trainium | in the step |
 | `contact_record_unpack` | Restore complete dense contact records from fixed-slot fields using the current record-to-slot map. | verified in the NKI simulator | by name: `kernel = ns.ops.build("contact_record_unpack", ...)`, then `ns.ops.launch(kernel, device=..., **ports)`. restores MuJoCo contact record order from slots; Sim never builds that order |
-| `contact_slip_view` | Fixed-slot contact motion and signed pair work, with private history ports. | verified in the NKI simulator | `sim.query("contact_slip_view")` |
-| `contact_without_force_rows` | Read contact-frame wrenches without filtering out detected, rowless slots. | verified in the NKI simulator | `sim.query("contact_without_force_rows")` |
-| `contact_wrench_view` | Directed contact loads from committed slots, without a solver launch. | verified in the NKI simulator | `sim.query("contact_wrench_view", body_pairs=..., reference=...)` |
+| `contact_slip_view` | Fixed-slot contact motion and signed pair work, with private history ports. | verified on Trainium | `sim.query("contact_slip_view")` |
+| `contact_without_force_rows` | Read contact-frame wrenches without filtering out detected, rowless slots. | verified on Trainium | `sim.query("contact_without_force_rows")` |
+| `contact_wrench_view` | Directed contact loads from committed slots, without a solver launch. | verified on Trainium | `sim.query("contact_wrench_view", body_pairs=..., reference=...)` |
 | `convex` | Convex face clipping and four-point contact manifolds for one pair of faces. | verified on Trainium | in the step |
 | `convex_sat` | Separating-axis queries on convex hulls expressed in a common frame. | verified on Trainium | in the step |
-| `double_contact_body_wrench` | Accumulate solved fixed-slot contacts without merging points of a pair. | verified in the NKI simulator | `sim.query("double_contact_body_wrench")` |
+| `double_contact_body_wrench` | Accumulate solved fixed-slot contacts without merging points of a pair. | verified on Trainium | `sim.query("double_contact_body_wrench")` |
 | `hfield_pair_broadphase` | Mask-only broadphase for fused height-field pair consumers. | verified on Trainium | in the step |
 | `material_override_step` | Route committed material records to geometry tables for the current frame. | verified on Trainium | `sim.tool("material_override_step", record=..., env_ids=..., geom_source=..., group=..., geom_material=...)` |
 | `material_response_rows` | Raise contact normal rows to the mixed restitution target after soft assembly. | verified on Trainium | in the step when `Options(material=...)` is set |
@@ -59,9 +59,9 @@ The operators whose units live under `neuron_sim/contact/` (`neuron_sim/contact/
 | `narrowphase_sphere_sphere` | One contact candidate per pair of spheres, compacted into the contact buffer. | verified on Trainium | in the step |
 | `nonconvex_contacts` | Contact assembly for decomposed meshes, with contacts reported on the source geometries. | verified on Trainium | in the step: `Options(nonconvex=True)` |
 | `nonconvex_mesh` | Decompose closed triangle meshes into convex pieces and load the expanded collision model. | verified on Trainium | in the step: `Options(nonconvex=True)` |
-| `resident_contact_origin` | Decode the inverse destination map produced by contact assembly in SBUF. | verified in the NKI simulator | `sim.query("resident_contact_origin")` |
-| `resident_contact_overflow` | Commit one frame of contact counts, without reading or moving contact records. | verified in the NKI simulator | by name: `kernel = ns.ops.build("resident_contact_overflow", ...)`, then `ns.ops.launch(kernel, device=..., **ports)`. the step commits contact counts and overflow in contact_compact; no separate stage |
-| `restitution_mix` | Mix two materials' restitution coefficients by min, max, mean or product. | verified in the NKI simulator | in the step when `Options(material=...)` is set |
+| `resident_contact_origin` | Decode the inverse destination map produced by contact assembly in SBUF. | verified on Trainium | `sim.query("resident_contact_origin")` |
+| `resident_contact_overflow` | Commit one frame of contact counts, without reading or moving contact records. | verified on Trainium | by name: `kernel = ns.ops.build("resident_contact_overflow", ...)`, then `ns.ops.launch(kernel, device=..., **ports)`. the step commits contact counts and overflow in contact_compact; no separate stage |
+| `restitution_mix` | Mix two materials' restitution coefficients by min, max, mean or product. | verified on Trainium | in the step when `Options(material=...)` is set |
 | `restitution_target` | Extra separation speed for valid, enabled, closing contact slots. | verified on Trainium | in the step when `Options(material=...)` is set |
 | `shape_query` | Sweep one convex shape through the scene and report the first hit and the initial overlaps. | verified on Trainium | `sim.query("shape_query", shape=..., start=..., rotation=...)` |
 | `sphere_ellipsoid_candidates` | Sphere-ellipsoid contact candidates written uncompacted for the native or legacy query. | verified on Trainium | in the step |

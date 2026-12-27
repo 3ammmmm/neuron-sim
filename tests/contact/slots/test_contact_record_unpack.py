@@ -11,6 +11,16 @@ from tests.contact.slots.test_contact_import_frame import FIELDS, _model, _sourc
 NAMES = (*('contact_' + field for field in FIELDS[:-1]), 'efc_address')
 
 
+def _launch(kernel, args, compiled, directory):
+    """One batch of ``kernel``: the trn2 compiled program, or ``Kernel.simulate_batch`` (the NKI simulator)."""
+    if compiled:
+        return _run(kernel.function, args, compiled, directory)
+    from tests.support import kernel_contract_checks as _testing
+
+    with _testing.simulator_only():
+        return kernel.simulate_batch(*args)
+
+
 def _frame(mjm, nenv, step):
     inverse = np.full((nenv, 5), -1, np.int32)
     forward = np.full((nenv, 3), -1, np.int32)
@@ -63,7 +73,7 @@ def test_current_frame(nenv, compiled, tmp_path, monkeypatch):
         args = [field[lanes].reshape(shape) for field, shape in zip(inputs, kernel.shapes, strict=True)]
         folder = tmp_path / str(step)
         folder.mkdir()
-        count, *fields = _run(kernel.function, args, compiled, folder)
+        count, *fields = _launch(kernel, args, compiled, folder)
         counts = np.asarray([len(row['efc_address']) for row in originals], np.int32)
         np.testing.assert_array_equal(count.ravel(), counts[lanes], strict=True)
         got, want = {}, {}
@@ -111,7 +121,7 @@ def test_exact_integers(compiled, tmp_path):
             mapping[0] = [0, 3]
         directory = tmp_path / str(step)
         directory.mkdir()
-        count, *outputs = _run(kernel.function, args, compiled, directory)
+        count, *outputs = _launch(kernel, args, compiled, directory)
         np.testing.assert_array_equal(count, 2)
         for actual, field in zip(outputs, args[1:], strict=True):
             fixed = field.reshape(128, 4, -1)
@@ -129,6 +139,6 @@ def test_zero_capacity(slots, records, compiled, tmp_path):
 
     kernel = unpack._build(slots, records, 1)
     args = [np.full(shape, 71, dtype) for shape, dtype in zip(kernel.shapes, kernel.dtypes, strict=True)]
-    outputs = _run(kernel.function, args, compiled, tmp_path)
+    outputs = _launch(kernel, args, compiled, tmp_path)
     for name, output in zip(kernel.writes, outputs, strict=True):
         np.testing.assert_array_equal(output, -1 if name in ('dense_dim', 'dense_efc_address') else 0)

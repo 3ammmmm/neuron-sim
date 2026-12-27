@@ -131,8 +131,6 @@ def test_double_reference(cone):
 @pytest.mark.parametrize('cone', ['elliptic', 'pyramidal'])
 @pytest.mark.parametrize('count', [1, 17, 129])
 def test_contact_adhesion(count, cone, compiled, tmp_path):
-    import nki
-
     from neuron_sim.runtime import conv as _conv
     from tests.support import kernel_contract_checks as _testing
     from neuron_sim.contact.material import contact_adhesion_body_force
@@ -150,7 +148,7 @@ def test_contact_adhesion(count, cone, compiled, tmp_path):
         output, _, _ = compile_program(kernel, args, tmp_path)
     else:
         with _testing.simulator_only():
-            output = nki.simulate(kernel.function)(*args)
+            output = kernel.simulate_batch(*args)
     assert output.shape == (128, group, model.nbody, 6)
     actual = output.reshape(-1, model.nbody, 6)[:count]
     got = {'cfrc_ext': actual}

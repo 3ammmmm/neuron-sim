@@ -82,6 +82,52 @@ def simulator_only(launch=True):
         assert not called, "NKI simulator launched for a call with no work"
 
 
+@contextmanager
+def trainium_only(launch=True):
+    """The chip counterpart of :func:`simulator_only`: every standalone launch of the block runs on a NeuronCore.
+
+    The block runs inside ``runtime.executor.using('trn')``; neither the NumPy reference nor the NKI simulator may
+    run in it, and at least one launch must reach the device (none with ``launch=False``).
+    """
+    import nki._simulator as backend
+
+    from neuron_sim.runtime import executor
+
+    root = Path(_conv.__file__).resolve().parents[2]
+    units = [ops.get(name) for name in ops.names(internal=True)]
+    numpy_ref = {str(root.joinpath(*unit.module.split("."), "reference.py")) for unit in units
+                 if unit.shape == "package" and unit.reference}
+    numpy_ref |= {str(root.joinpath(*unit.module.split("."))) + ".py" for unit in units
+                  if unit.shape == "module" and unit.reference and not unit.kernel}
+    witness = backend.simulate_kernel.__code__
+    old = sys.getprofile()
+
+    def observe(frame, event, arg):
+        if event == "call":
+            if frame.f_code.co_filename in numpy_ref:
+                raise AssertionError("trainium launch called the reference")
+            if frame.f_code is witness:
+                raise AssertionError("trainium launch ran the NKI simulator")
+        if old is not None:
+            old(frame, event, arg)
+
+    with executor.using("trn") as scope:
+        sys.setprofile(observe)
+        try:
+            yield scope
+        finally:
+            sys.setprofile(old)
+    if launch:
+        assert scope.launches, "no launch reached the NeuronCore"
+    else:
+        assert not scope.launches, "a NeuronCore launch for a call with no work"
+
+
+def on_trainium(monkeypatch):
+    """Run a simulator test body on the chip: its ``simulator_only`` witnesses become :func:`trainium_only`."""
+    monkeypatch.setattr(sys.modules[__name__], "simulator_only", trainium_only)
+
+
 def resident_view(model, data):
     """Attach a Sim reader to an already staged state, without resetting it."""
     from neuron_sim.runtime.accounting import Recorder

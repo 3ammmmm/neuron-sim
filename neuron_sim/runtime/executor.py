@@ -39,8 +39,10 @@ What the device branch relies on:
 3. The arguments are the physical input tiles in the order of the kernel's input ports, with the
    shapes and dtypes the kernel was built for, as ``Kernel.batches`` produces them. An argument
    whose byte size or dtype differs from the compiled program's input is refused.
-4. An output tensor read back from the device has the shape the compiled program reports for it,
-   and that shape is the one the simulator returns for the same output.
+4. An output read back from the device takes the shape the kernel declared for it
+   (``_Executable.output_shapes``), the shape the simulator returns for the same output; the loaded
+   program itself reports the tensor with contiguous axes merged. Without a declared shape the
+   program's shape is kept.
 5. The return form. The simulator returns whatever the kernel function returns: one array, or a
    tuple. The compiled program does not record which. This module returns a tuple unless the
    kernel has exactly one output port, and a kernel object may set ``returns_tuple`` to True or
@@ -158,7 +160,9 @@ def _launch_on_device(kernel, args):
 
     runtime, session = adapter._runtime()
     buffers = Sim._buffers(_TRANSFERS)
-    model, sources, targets = _compiled(kernel)
+    executable = _compiled(kernel)
+    model, sources, targets = executable
+    declared = getattr(executable, 'output_shapes', {})
     reads = kernel.reads if kernel.input_names is None else kernel.input_names
     writes = kernel.writes if kernel.output_names is None else kernel.output_names
     arrays = dict(zip(reads, args, strict=True))
@@ -176,16 +180,17 @@ def _launch_on_device(kernel, args):
             uploaded[name] = buffers.write(array=physical, name=name, core=adapter._CORE)
         inputs[key] = uploaded[name].tensor_ref
 
-    results, outputs = {}, {}
+    results, outputs, shapes = {}, {}, {}
     for key, name in targets.items():
         info = model.output_tensors_info[key]
         ref = session.allocate_tensor(size=info.size, core_id=adapter._CORE, name=name)
         results[name] = runtime.NrtpyTensor(ref, tuple(info.shape), np.dtype(info.dtype), name)
         outputs[key] = results[name].tensor_ref
+        shapes[name] = declared.get(key, tuple(info.shape))
 
     session.execute(model.model_ref, inputs, outputs)
 
-    values = tuple(buffers.read(results[name]) for name in writes)
+    values = tuple(buffers.read(results[name]).reshape(shapes[name]) for name in writes)
     as_tuple = getattr(kernel, 'returns_tuple', None)
     if as_tuple is None:
         as_tuple = len(values) != 1
