@@ -5,6 +5,7 @@ The simulator tests replay each level in a fresh interpreter (``run_replay``) an
 compiler levels; here ``replay`` runs at the simulator level in this process, where its launches reach the core.
 """
 
+import hashlib
 import json
 
 import numpy as np
@@ -25,7 +26,7 @@ def _replay(path, level):
     records = path.parent / level
     simulator.replay(path, level, records)
     record = json.loads((records / 'record.json').read_text())
-    assert record['level'] == level
+    assert record['level'] == level and record['input_sha256'] == hashlib.sha256(path.read_bytes()).hexdigest()
     return np.load(records / 'direction.npy', allow_pickle=False).reshape(-1, 2)[:record['nenv']]
 
 
