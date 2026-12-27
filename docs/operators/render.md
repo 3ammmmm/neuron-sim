@@ -127,4 +127,4 @@ Building blocks are found and called by name like any operator; `ns.ops.list(int
 | `raster_ellipsoid_pixel` | Arbitrate one world-space pixel ray against a posed ellipsoid and keep the nearer hit. | verified on Trainium |
 | `raster_planar_tile_depth` | Pixel-parallel nearest-depth reduction over one retained planar raster tile. | verified in the NKI simulator |
 | `raster_plane_sphere_pixel` | Resolve one retained camera-space primitive against one sphere for a single pixel. | verified on Trainium |
-| `raster_sphere_cylinder_select` | Select the nearest sphere or cylinder hit on one world-space pixel ray per lane. | verified in the NKI simulator |
+| `raster_sphere_cylinder_select` | Select the nearest sphere or cylinder hit on one world-space pixel ray per lane. | verified on Trainium |
