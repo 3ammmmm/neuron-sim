@@ -9,7 +9,7 @@ import nki.language as nl
 import numpy as np
 
 from neuron_sim.runtime import conv as _conv
-from neuron_sim.primitives.prim_recip import emit_div
+from neuron_sim.primitives.prim_recip import emit_div_rounded
 from neuron_sim.types import Binding
 
 WindowState = namedtuple('WindowState', 'duration drive regen cursor')
@@ -68,7 +68,7 @@ def _clip(cx, capacity):
     cx.issue('copy_if', past, credit, positive)
     cx.release(credit)
     cx.release(positive)
-    budget = emit_div(cx, past, span)
+    budget = emit_div_rounded(cx, past, span)
     cx.issue('copy', fields['drive_budget'], budget)
     cx.release(budget)
     cx.release(zero)
@@ -114,7 +114,7 @@ def _allocate(cx, slots, nv):
             excess = cx.binary('greater', total, budget)
             cx.issue('copy', fields[direction + '_limited'].rows(group, 1), excess)
             safe = cx.select(excess, total, 1.)
-            scale = emit_div(cx, budget, safe)
+            scale = emit_div_rounded(cx, budget, safe)
             cx.release(safe)
             cx.release(total)
             used = fields[direction + '_used'].rows(group, 1)

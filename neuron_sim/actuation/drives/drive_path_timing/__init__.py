@@ -11,6 +11,6 @@ OPERATOR = Operator(
     host=(),
     device_entry=None,
     reference_entry="step",
-    status="simulator",
+    status="chip",
     internal=False,
 )

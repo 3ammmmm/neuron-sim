@@ -10,7 +10,7 @@ OPERATOR = Operator(
     name="prim_recip",
     summary="Inline reciprocal and guarded division on resident float32 tiles.",
     reference=(),
-    kernel=("build", "BINDING", "emit_recip", "emit_recip_or", "emit_div"),
+    kernel=("build", "BINDING", "emit_recip", "emit_recip_or", "emit_div", "emit_div_rounded"),
     static=(),
     host=(),
     device_entry=None,
@@ -86,3 +86,32 @@ def emit_div(cx, a, b, **options):
     cx.release(numerator)
     cx.release(inverse)
     return result
+
+
+def emit_div_rounded(cx, a, b, **options):
+    """``emit_div`` followed by one residual correction, ``q + (a - q * b) / b``.
+
+    On the chip the reciprocal table and its refinement leave ``a * (1 / b)`` an ulp from ``a / b`` even where
+    the quotient is exact (27 / 3 comes out 8.999999); the correction brings such quotients to the value float32
+    division gives. It is applied where ``q`` is finite and ``b`` is a normal number; elsewhere (``b`` zero,
+    subnormal, infinite or NaN) the result is ``emit_div``'s.
+    """
+    quotient = emit_div(cx, a, b, **options)
+    product = cx.binary("mul", quotient, b)
+    residual = cx.binary("sub", a, product)
+    cx.release(product)
+    step = emit_div(cx, residual, b, **options)
+    cx.release(residual)
+    corrected = cx.binary("add", quotient, step)
+    cx.release(step)
+    magnitude = cx.binary("abs", quotient)
+    finite = cx.binary("lt", magnitude, 3.4028234663852886e38)
+    cx.issue("abs", magnitude, b)
+    normal = cx.binary("ge", magnitude, 2.**-126)
+    cx.release(magnitude)
+    cx.issue("mul", finite, finite, normal)
+    cx.release(normal)
+    cx.issue("copy_if", quotient, corrected, finite)
+    cx.release(corrected)
+    cx.release(finite)
+    return quotient
