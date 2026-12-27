@@ -122,7 +122,7 @@ Building blocks are found and called by name like any operator; `ns.ops.list(int
 | `pathtrace_triangle_hit` | Nearest triangle hit of candidate (ray, mesh tile) rows: distance, global face index and barycentric weights, the tile faces tested together on the tensor engine; a constant-table form for fused kernels. | reference only |
 | `pathtrace_wavefront` | Camera rays, a fused primitive and mesh intersection, hit setup, shadow-ray tests and alpha cutout re-traces of the path tracer, one ray per lane in the resident lane layout. | reference only |
 | `raster_capsule_pixel` | Arbitrate one world-space pixel ray against a posed capsule and keep the nearer hit. | verified on Trainium |
-| `raster_cylinder_depth` | Arbitrate one camera ray between a posed cylinder and a retained camera-space primitive. | verified in the NKI simulator |
+| `raster_cylinder_depth` | Arbitrate one camera ray between a posed cylinder and a retained camera-space primitive. | verified on Trainium |
 | `raster_device` | Adapter from resident 128-environment batches to the pixel-parallel raster leaf. | verified on Trainium |
 | `raster_ellipsoid_pixel` | Arbitrate one world-space pixel ray against a posed ellipsoid and keep the nearer hit. | verified on Trainium |
 | `raster_planar_tile_depth` | Pixel-parallel nearest-depth reduction over one retained planar raster tile. | verified in the NKI simulator |
