@@ -80,7 +80,8 @@ def _marks(marks):
 
 
 def _fixtures(module):
-    """Return ``(fixtures, simulator)``: the module's fixtures for the chip and the names that select a case."""
+    """Return ``(fixtures, simulator, other)``: the module's fixtures for the chip, the fixture names that make a
+    requesting test a simulator case, and the names whose every parameter is another level."""
     defined = {name: value for name, value in vars(module).items() if _is_fixture(value)}
     fixtures, simulator, other = {}, set(), set()
     requests = {}
