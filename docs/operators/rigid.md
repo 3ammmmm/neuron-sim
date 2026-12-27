@@ -81,8 +81,8 @@ Building blocks are found and called by name like any operator; `ns.ops.list(int
 | `rk4_plane_sphere` | Plane and sphere contact candidates at the position of one RK4 stage. | verified on Trainium |
 | `rk4_smooth_stage` | Unconstrained acceleration of one intermediate RK4 stage from the step-start state and rates. | verified on Trainium |
 | `rk4_smooth_stages` | Evaluate the four smooth forward stages of an RK4 step and their derivative triples. | reference only |
-| `rk4_stage3_position` | Emit the two RK4 midpoint positions from step-start state and position rates. | verified in the NKI simulator |
-| `rk4_stage_actdot` | Activation rates at one resident RK4 stage from the step-start activation. | verified in the NKI simulator |
+| `rk4_stage3_position` | Emit the two RK4 midpoint positions from step-start state and position rates. | verified on Trainium |
+| `rk4_stage_actdot` | Activation rates at one resident RK4 stage from the step-start activation. | verified on Trainium |
 | `rk4_stage_calls` | Emit the four RK4 derivative calls and collect their rate rows in one resident context. | verified on Trainium |
 | `rk4_stage_sphere_rows` | Active flags and pyramid Jacobian rows of a free sphere on a plane at one RK4 stage. | verified on Trainium |
 | `rk4_stage_state` | Position, velocity, activation and time of one intermediate RK4 stage from the step-start state. | verified on Trainium |
