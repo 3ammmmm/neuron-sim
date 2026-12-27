@@ -45,7 +45,7 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://github.com/neuron-sim/neuron-sim"
-Documentation = "https://neuron-sim.readthedocs.io"
+Documentation = "https://neuron-sim.github.io/neuron-sim/"
 Source = "https://github.com/neuron-sim/neuron-sim"
 Issues = "https://github.com/neuron-sim/neuron-sim/issues"
 Changelog = "https://github.com/neuron-sim/neuron-sim/blob/main/CHANGELOG.md"
