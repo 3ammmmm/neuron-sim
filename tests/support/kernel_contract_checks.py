@@ -11,7 +11,7 @@ import numpy as np
 from neuron_sim import ops
 from neuron_sim.runtime import conv as _conv
 from neuron_sim.runtime import launcher, layout, loader
-from tests.support import chip_replay
+from tests.support import chip_replay_constraint as chip_replay
 from tests.support import fixtures as testing
 
 STAGES = {"subtree_vel": ("mj_fwdPosition", "mj_comVel"), "check_state": (), "velocity": ("mj_fwdPosition",),
@@ -59,7 +59,7 @@ def simulator_only(launch=True):
                  if unit.shape == "package" and unit.reference}
     numpy_ref |= {str(root.joinpath(*unit.module.split("."))) + ".py" for unit in units
                   if unit.shape == "module" and unit.reference and not unit.kernel}
-    # Inside tests.support.chip_replay.on_device() the launches go to a NeuronCore, and the device launch is the witness.
+    # Inside tests.support.chip_replay_constraint.on_device() the launches go to a NeuronCore, and the device launch is the witness.
     witness = chip_replay.witness() or backend.simulate_kernel.__code__
     called = False
     old = sys.getprofile()

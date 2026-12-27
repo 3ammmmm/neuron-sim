@@ -3,7 +3,7 @@ with every kernel launch on the chip, against the same reference and the same to
 
 import pytest
 
-from tests.support.chip_replay import replay
+from tests.support.chip_replay_constraint import replay
 
 pytestmark = pytest.mark.chip
 

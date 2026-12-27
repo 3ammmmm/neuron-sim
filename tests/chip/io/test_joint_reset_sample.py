@@ -5,7 +5,7 @@ import pytest
 
 from tests.io.reset import test_joint_reset_sample as cases
 from tests.io.reset.test_joint_reset_sample import run  # noqa: F401  (the module's kernel fixture)
-from tests.support.chip_replay import on_device
+from tests.support.chip_replay_constraint import on_device
 
 pytestmark = pytest.mark.chip
 

@@ -4,7 +4,7 @@ reference and the same tolerances."""
 
 import pytest
 
-from tests.support.chip_replay import replay
+from tests.support.chip_replay_constraint import replay
 
 pytestmark = pytest.mark.chip
 
