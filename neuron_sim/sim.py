@@ -1315,6 +1315,9 @@ class Sim:
         split into convex pieces, ``contact_geom`` and ``raster_geomid`` hold MJCF geom ids: every piece is
         reported as the geom it was split from.
         """
+        if self._data is None:
+            tensor, = fields
+            return self._adapter._transfer_tensor(self._recorder, tensor=tensor)
         return self._read(*fields, env_ids=env_ids, source_ids=True)
 
     def _read(self, *fields: str, env_ids: EnvIds = None, source_ids: bool = False) -> dict[str, np.ndarray]:
@@ -1324,9 +1327,6 @@ class Sim:
         with decomposed meshes, as model tables and the stored state need them. Internal callers that copy or
         restore state, and the topic terms and queries (``attach.call``), read through this.
         """
-        if self._data is None:
-            tensor, = fields
-            return self._adapter._transfer_tensor(self._recorder, tensor=tensor)
         for name in fields:
             if not isinstance(name, str):
                 from neuron_sim.errors import InvalidTypeError

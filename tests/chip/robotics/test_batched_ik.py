@@ -14,6 +14,19 @@ ITERS = 200
 MATCH = 1e-3
 
 
+def _reached(answer):
+    """Environments whose host answer reaches its target.
+
+    The damped least-squares loop from the zero pose stops in a local minimum for some reachable targets (with
+    seed 40, 10 of the 128 environments: a joint pinned at its limit or a stationary point; an independent
+    float64 loop on MuJoCo Jacobians stops at the same errors, and more iterations do not help). Those
+    environments still have to match the host answer; only the reached ones can be checked against the target.
+    """
+    reached = answer.error < MATCH
+    assert reached.mean() > 0.5
+    return reached
+
+
 @pytest.fixture(scope="module")
 def targets():
     pos, quat = fk(ARM_XML, random_q(NENV, seed=40))
@@ -36,12 +49,12 @@ def test_trainium_matches_cpu_and_leaves_the_state(targets, cpu_answer):
     np.testing.assert_array_equal(after["qpos"], before["qpos"])
     np.testing.assert_array_equal(after["qvel"], before["qvel"])
 
-    assert cpu_answer.converged.all()
     assert result.qpos.shape == (NENV, arm.n_qpos)
-    assert np.all(result.error < MATCH)
     np.testing.assert_allclose(result.qpos, cpu_answer.qpos, atol=MATCH)
     np.testing.assert_allclose(result.error, cpu_answer.error, atol=MATCH)
-    np.testing.assert_allclose(fk(ARM_XML, result.qpos)[0], pos, atol=MATCH)
+    reached = _reached(cpu_answer)
+    assert np.all(result.error[reached] < MATCH)
+    np.testing.assert_allclose(fk(ARM_XML, result.qpos[reached])[0], pos[reached], atol=MATCH)
 
 
 def test_trainium_two_links_on_a_subset(targets):
@@ -55,16 +68,19 @@ def test_trainium_two_links_on_a_subset(targets):
     result = arm.inverse_kinematics(["link4", "hand"], pos=pos, quat=quat, env_ids=ids, iters=ITERS)
     np.testing.assert_array_equal(sim.read("qpos")["qpos"], before)
     np.testing.assert_allclose(result.qpos, expected.qpos, atol=MATCH)
-    np.testing.assert_allclose(fk(ARM_XML, result.qpos, ("link4", "hand"))[0], pos, atol=MATCH)
+    reached = _reached(expected)
+    np.testing.assert_allclose(fk(ARM_XML, result.qpos[reached], ("link4", "hand"))[0], pos[reached], atol=MATCH)
 
 
-def test_trainium_apply_writes_the_answer(targets):
+def test_trainium_apply_writes_the_answer(targets, cpu_answer):
     pos, quat = targets
     _, arm, sim = arm_scene(nenv=NENV, device="trainium")
     result = arm.inverse_kinematics("hand", pos=pos, quat=quat, iters=ITERS, apply=True)
     np.testing.assert_allclose(arm.get_qpos(), result.qpos, atol=1e-6)
     np.testing.assert_array_equal(arm.get_qvel(), 0.0)
-    np.testing.assert_allclose(arm.get_links_pos("hand"), pos, atol=MATCH)
+    np.testing.assert_allclose(arm.get_links_pos("hand"), fk(ARM_XML, result.qpos)[0], atol=MATCH)
+    reached = _reached(cpu_answer)
+    np.testing.assert_allclose(arm.get_links_pos("hand")[reached], pos[reached], atol=MATCH)
 
 
 def test_trainium_recomputes_derived_fields_from_the_restored_state(targets):

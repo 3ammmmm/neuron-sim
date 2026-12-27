@@ -515,6 +515,14 @@ def _kernel_placement(kernel, port):
     return kernel.placement(port) if getattr(kernel, 'partitions', 1) != 1 else layout.DEFAULT_PLACEMENT
 
 
+def _idle(data, kernel):
+    """True when every field the kernel writes is empty, as factor_m's of a model with nv = 0 (a soft-body scene):
+    there is nothing to compute, so nothing is launched (NKI refuses a zero-sized port), as ``conv.Kernel.idle``
+    on the simulator."""
+    fields = [data.fields.get(name) for name in getattr(kernel, 'writes', ())]
+    return bool(fields) and all(field is not None and not prod(field[0]) for field in fields)
+
+
 def _check_placements(data, kernel):
     """Every port of ``kernel`` must be stored as the kernel lays it out (P and tile)."""
     reads = kernel.reads if kernel.input_names is None else kernel.input_names
@@ -534,6 +542,8 @@ def _launch(model, data, kernel, launches, transfers=None):
     if kernel.G != group:
         raise ValueError(f'{kernel.segment}: kernel packs {kernel.G} environments per partition, '
                          f'the batch holds {group}')
+    if _idle(data, kernel):
+        return
     size = _ROWS * group
     partitions = getattr(kernel, 'partitions', 1)
     if partitions != 1 or getattr(data, 'placements', None):

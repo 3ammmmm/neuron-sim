@@ -7,9 +7,11 @@ from neuron_sim.types import Binding, JointType
 
 # ``cinert`` and ``xpos`` carry per-environment body records (``ns.rigid.Options(body_override=...)``,
 # ``ns.randomize``): the solve reads them only when the model declares them. ``qacc_smooth`` gives the free
-# velocity the sweeps of a step start from (timestep * qacc_smooth, the smooth forces of the frame).
+# velocity the sweeps of a step start from (timestep * qacc_smooth, the smooth forces of the frame). The factored
+# mass matrix (``qLD``, ``qLDiagInv``) is read by the resident plan with load steps (``step_tgs.tgs(load_steps=...)``),
+# which leaves the xfrc_applied part (timestep * M^-1 J^T xfrc_applied) out of that kick.
 BINDING = Binding('tgs_integrated_solve', (*ENTRY.reads, 'qpos', 'time', 'act', 'act_dot', 'cdof', 'xfrc_applied',
-                                           'cinert', 'xpos', 'qacc_smooth'),
+                                           'cinert', 'xpos', 'qacc_smooth', 'qLD', 'qLDiagInv'),
                   ('qpos', 'qvel', 'time', 'act', 'qacc_warmstart', 'qacc', 'qfrc_constraint',
                    'efc_force', 'solver_niter'))
 

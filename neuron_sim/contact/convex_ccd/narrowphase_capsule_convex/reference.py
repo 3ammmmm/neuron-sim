@@ -9,7 +9,7 @@
 
 import numpy as np
 
-from neuron_sim.contact.convex_ccd.narrowphase_capsule_convex.static import BINDING, tables
+from neuron_sim.contact.convex_ccd.narrowphase_capsule_convex.static import BINDING, EDGE_TOL, tables
 from neuron_sim.contact.core.contact_compact import reference as _contact_compact
 from neuron_sim.contact.convex_ccd.convex import reference as _convex
 from neuron_sim.primitives.vector_math import reference as _math
@@ -156,7 +156,10 @@ def _capsule_box(cap_pos, cap_mat, size, box_pos, box_mat, box, margin):
 
 
 def _capsule_convex(cap_pos, cap_mat, size, convex_pos, convex_mat, hull, includemargin=0):
-    """Batched world poses and one static Convex -> two distances, world points and normals."""
+    """Batched world poses and one static Convex -> two distances, world points and normals.
+
+    The face contact clips the capsule axis to the face; both clipped points are contacts only when the axis lies
+    along the face (``EDGE_TOL``), else the deeper one is the only contact, in the first slot."""
     center = np.vecmat(cap_pos - convex_pos, convex_mat)
     half_axis = np.vecmat(cap_mat[..., 2], convex_mat) * size[1]
     start, end = center - half_axis, center + half_axis
@@ -188,6 +191,13 @@ def _capsule_convex(cap_pos, cap_mat, size, convex_pos, convex_mat, hull, includ
     use_edge = (length > 0) & front & (~valid | prefer_edge)
 
     empty = np.maximum(1, np.asarray(includemargin, dtype=face_dist.dtype))
+    along = _dot(half_axis, normal)
+    parallel = along * along < EDGE_TOL * EDGE_TOL * _dot(half_axis, half_axis)
+    second = ~parallel & (face_dist[..., 1] < face_dist[..., 0])
+    unused = np.broadcast_to(empty, face_dist.shape)[..., 1]
+    face_dist = np.stack((np.where(second, face_dist[..., 1], face_dist[..., 0]),
+                          np.where(parallel, face_dist[..., 1], unused)), axis=-1)
+    pos[..., 0, :] = np.where(second[..., None], pos[..., 1, :], pos[..., 0, :])
     dist = np.where(valid[..., None], face_dist, empty)
     dist[..., 0] = np.where(use_edge, edge_dist, dist[..., 0])
     dist[..., 1] = np.where(use_edge, np.broadcast_to(empty, dist.shape)[..., 1], dist[..., 1])

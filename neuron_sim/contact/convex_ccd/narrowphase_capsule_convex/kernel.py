@@ -16,7 +16,7 @@ from neuron_sim.contact.narrowphase.narrowphase_plane_ellipsoid.kernel import _f
 from neuron_sim.primitives.prim_recip import emit_recip
 from neuron_sim.primitives.prim_rsqrt import emit_normalize3
 from neuron_sim.contact.core.contact_params import make_contact_params
-from neuron_sim.contact.convex_ccd.narrowphase_capsule_convex.static import BINDING, tables
+from neuron_sim.contact.convex_ccd.narrowphase_capsule_convex.static import BINDING, EDGE_TOL, tables
 
 
 class _Work(_VectorWork):
@@ -332,7 +332,13 @@ def emit_capsule_convex(cx, center, half, radius, hull, empty):
     outside = work.add(work.op('ge', far, 0.), work.gt(edge_dist, far))
     prefer = work.add(work.gt(near, edge_dist), work.mul(oblique, outside))
     use = work.mul(work.mul(front, work.gt(length, work.fill(length, 0.))), work.add(work.op('lt', valid, 1.), prefer))
-    dist = [work.choose(valid, depth, empty.cols(index)) for index, depth in enumerate(face_dist)]
+    # both clipped points only for an axis along the face (static.EDGE_TOL), else the deeper one in slot 0
+    along = work.dot(half, normal)
+    parallel = work.gt(work.op('scale', work.dot(half, half), EDGE_TOL * EDGE_TOL), work.mul(along, along))
+    second = work.mul(work.op('lt', parallel, 1.), work.gt(face_dist[0], face_dist[1]))
+    positions[0] = work.choose(second, positions[1], positions[0])
+    dist = [work.choose(valid, work.choose(second, face_dist[1], face_dist[0]), empty.cols(0)),
+            work.choose(work.mul(valid, parallel), face_dist[1], empty.cols(1))]
     edge_pos = work.sub(edge_point, work.mul(direction, work.op('scale', edge_dist, .5)))
     negative = work.neg(normal)
     result = ((work.choose(use, edge_dist, dist[0]), work.choose(use, edge_pos, positions[0]),

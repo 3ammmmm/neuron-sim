@@ -11,7 +11,7 @@ import pytest
 import neuron_sim as ns
 from neuron_sim.sim import Sim
 from tests.solver.test_solver_records_rows import (GRAVITY, MASS, RECORDS, RESTING, TOUCH, TUMBLING, _contact_force,
-                                                   _options)
+                                                   _options, _rows_read_by_sensors_and_reports)
 
 pytestmark = pytest.mark.chip
 
@@ -41,8 +41,23 @@ def test_resident_solves_match_the_host_solve_with_records(method):
 
 @pytest.mark.parametrize('method', ['pgs', 'tgs'])
 def test_resident_rows_reach_sensors_and_reports(method):
-    sim = Sim(TOUCH, 1, 'trainium', options=(_options(method),))
-    sim.step(50)
-    np.testing.assert_allclose(sim.read('sensordata')['sensordata'][:, 0], MASS * GRAVITY, rtol=0.05)
-    report = sim.query('contact_report', geom_ids=(1,))
-    np.testing.assert_allclose(np.abs(report.net_force[:, 0, 2]), MASS * GRAVITY, rtol=0.05)
+    """The touch reading and the report's normal force are the normal force of the contact rows: the weight.
+
+    The PGS contact persists (soft rows), so the step after 50 carries the weight. For TGS every step of a window
+    is checked against the rows and the weight on the mean over the window: in float32 the TGS frame lifts the box
+    back to zero distance, where the next contact drops out, so its rows carry 3, 0, 1 and 0 times the weight in
+    turn, as the "cpu" solve does in float32 (tests/solver/test_solver_records_rows.py). By momentum balance the
+    mean over 40 steps is the weight within m * |dv| / (40 dt) <= 2.5% (|dv| <= g dt).
+    """
+    if method == 'pgs':
+        sim = Sim(TOUCH, 1, 'trainium', options=(_options(method),))
+        sim.step(50)
+        np.testing.assert_allclose(sim.read('sensordata')['sensordata'][:, 0], MASS * GRAVITY, rtol=0.05)
+        report = sim.query('contact_report', geom_ids=(1,))
+        np.testing.assert_allclose(np.abs(report.net_force[:, 0, 2]), MASS * GRAVITY, rtol=0.05)
+        return
+    touch, report, rows = _rows_read_by_sensors_and_reports('trainium', method).transpose(1, 0, 2)
+    np.testing.assert_allclose(touch, rows, rtol=1e-3, atol=1e-3)
+    np.testing.assert_allclose(report, rows, rtol=1e-3, atol=1e-3)
+    assert rows.min() >= 0
+    np.testing.assert_allclose(rows.mean(axis=0), MASS * GRAVITY, rtol=0.05)

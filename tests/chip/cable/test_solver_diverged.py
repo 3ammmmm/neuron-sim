@@ -40,8 +40,10 @@ def test_write_of_a_grid_read_from_a_diverged_row_keeps_that_row():
     sim.step()
     field = solver._cable._field('restored')
     restored = np.array(sim.read(field)[field], copy=True)
-    ids = solver.committed('node_id')['node_id'][BAD]
-    cable, slot = np.argwhere(ids >= 0)[0]
+    commit = solver.committed('node_id', 'fixed')
+    # the first live free node: the step takes a fixed node's position from its support, not from the commit, so
+    # a NaN there would be gone after the next step and the row would no longer be diverged
+    cable, slot = np.argwhere((commit['node_id'][BAD] >= 0) & ~commit['fixed'][BAD])[0]
     restored[BAD, cable, slot, 1] = np.nan               # the commit of that row diverged
     attach.write_state(sim, **{field: restored})         # the commit is step-written state, not a sim.write input
     assert solver.diverged()[BAD]

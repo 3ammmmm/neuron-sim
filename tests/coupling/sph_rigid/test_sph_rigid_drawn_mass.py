@@ -92,7 +92,10 @@ def test_trainium_refuses_body_records():
 @pytest.mark.chip
 @pytest.mark.parametrize('first', ['randomize', 'coupling'])
 def test_trainium_attach_refuses_randomize(first):
-    randomize = ns.randomize.Options(friction=(-.1, .1))
+    # A body range: a material range (friction) commits the step's contact material, which needs contacts, and the
+    # link needs unconstrained dynamics, so the two are refused together on every device before the link checks
+    # the centre-of-mass pass.
+    randomize = ns.randomize.Options(mass=(.5, 2.))
     sim = ns.Sim(XML.format(mass=2, inertia=1), NENV, 'trainium')
     coupling = ns.coupling.Options(_link())
     # Options attach once, so the two go in one call, in either argument order
