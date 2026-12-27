@@ -87,7 +87,9 @@ def test_resident_newton_plan_is_called_as_a_resident_composition():
     from neuron_sim import ops
     operator = ops.get('newton_resident_plan')
     assert operator.invocation == 'resident' and operator.devices == ('trn',)
-    assert 'test executor' in OPERATORS['newton_resident_plan'].reason
+    stage = OPERATORS['newton_resident_plan']
+    assert 'test executor' in stage.reason
+    assert (stage.mode, stage.option, stage.value) == ('step', 'newton_resident', True)
 
 
 def test_cholesky_resident_is_not_called_as_a_resident_composition():

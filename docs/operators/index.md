@@ -65,9 +65,9 @@ A topic with an option table (`OPERATORS` in `neuron_sim/<topic>/solver.py`) say
 | render | 41 | 14 | 4 | 23 | 8 |
 | rigid | 21 | 8 | 4 | 0 | 7 |
 | sensors | 23 | 0 | 50 | 7 | 9 |
-| solver | 86 | 10 | 0 | 12 | 15 |
+| solver | 87 | 10 | 0 | 12 | 14 |
 | sph | 29 | 31 | 6 | 11 | 5 |
-| **Total** | **647** | **290** | **84** | **106** | **78** |
+| **Total** | **648** | **290** | **84** | **106** | **77** |
 
 The kinds of row:
 
