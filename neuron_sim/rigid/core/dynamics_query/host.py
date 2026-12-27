@@ -207,7 +207,7 @@ def inverse_dynamics(sim, qacc):
     Raises
     ------
     NotImplementedError
-        The Sim is not on trainium, or the model has tendons, constraints or ``INVDISCRETE``.
+        The Sim is not on trainium, or the model has tendon armature, constraints or ``INVDISCRETE``.
     UnsupportedSettingError
         The state is split across cores (``ns.shards``) or packed several environments per partition
         (``ns.envs_per_partition``); also a NotImplementedError.
@@ -230,9 +230,9 @@ def inverse_dynamics(sim, qacc):
         raise NotImplementedError('inverse_dynamics requires Trainium')
     _single_partition(data)
     model = sim._model
-    if model.ntendon or model.opt.enableflags & EnableBit.INVDISCRETE or plan._constraint_slots(
-            model, missing_solve=False)[1]:
-        raise NotImplementedError('expected continuous unconstrained dynamics without tendons')
+    if (np.any(model.tendon_armature) or model.opt.enableflags & EnableBit.INVDISCRETE
+            or plan._constraint_slots(model, missing_solve=False)[1]):
+        raise NotImplementedError('expected continuous unconstrained dynamics without tendon armature')
     if not isinstance(qacc, np.ndarray) or qacc.dtype != data.dtype:
         raise TypeError('qacc must be a float32 array')
     if qacc.shape != (data.nenv, model.nv):
@@ -257,6 +257,10 @@ def inverse_dynamics(sim, qacc):
     launcher.set_recorder(data.recorder)
     zero = plan.Step('zero', 'qfrc_constraint', 'acceleration', 'constraints')
     centre = 'com_pos' if records is None else records[0]
-    for stage in ('kinematics', centre, 'crb', 'com_vel', 'rne', 'passive', zero, 'inverse'):
+    # Tendon springs and dampers enter qfrc_passive from the tendon lengths and velocities, as in the step:
+    # the tendon pass after the centre of mass, and the velocity pass (with the actuator moments it reads).
+    tendons = ('tendon',) if model.ntendon else ()
+    velocity = (*(('transmission',) if model.nu else ()), 'velocity') if model.ntendon else ()
+    for stage in ('kinematics', centre, *tendons, 'crb', *velocity, 'com_vel', 'rne', 'passive', zero, 'inverse'):
         launcher.run_segment(model, view, stage, device='trn')
     return _device.read(view, 'qfrc_inverse', np.arange(data.nenv), data.recorder)

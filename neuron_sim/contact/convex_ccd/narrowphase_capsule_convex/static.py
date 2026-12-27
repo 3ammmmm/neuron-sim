@@ -6,6 +6,10 @@ from neuron_sim.contact.core.mesh import make_convex
 from neuron_sim.types import Binding, EnableBit, GeomType
 
 STAGES = ('mj_kinematics',)
+# MuJoCo C's multi-contact (engine_collision_gjk.c, mjEDGE_TOL): a capsule edge against a face gives a second contact
+# only when the capsule axis is that close to perpendicular to the face normal, |cos| < 0.0888 (about 5.1 degrees
+# from parallel to the face); otherwise the deeper clipped point is the one contact.
+EDGE_TOL = 0.0888
 _CAND = ('cand_dist', 'cand_pos', 'cand_frame')
 BINDING = Binding(
     'narrowphase_capsule_convex',

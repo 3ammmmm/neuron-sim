@@ -1363,13 +1363,32 @@ def _brick_loop(slots, operand, sources, results):
             if 'r' in mode:
                 nisa.tensor_copy(dst=slots[slot], src=slots[parent][:, :, nl.ds(brick * step, rows), :],
                                  engine=nisa.vector_engine)
-        _execute(slots, body, sources, results, brick)
+        _ordered(slots, body, sources, results, brick)
         for slot, parent, step, rows, mode in views:
             if 'w' in mode:
                 nisa.tensor_copy(dst=slots[parent][:, :, nl.ds(brick * step, rows), :], src=slots[slot],
                                  engine=nisa.vector_engine)
 
     nl.fori_loop(0, count, iteration, unroll=False)
+
+
+def _ordered(slots, ops, sources, results, brick=None):
+    """Run ``ops`` in program order. The trn2 compiler refuses a runtime loop (``brick_loop``) inside
+    ``nl.no_reorder()``, so each straight run between loops is its own ordered region and each loop runs between
+    them, in order with both by the data it reads and writes (as ``mpm_step_entry.kernel._segments``)."""
+    run = []
+    for instruction in ops:
+        if instruction[0] != 'brick_loop':
+            run.append(instruction)
+            continue
+        if run:
+            with nl.no_reorder():
+                _execute(slots, tuple(run), sources, results, brick)
+            run = []
+        _execute(slots, (instruction,), sources, results, brick)
+    if run:
+        with nl.no_reorder():
+            _execute(slots, tuple(run), sources, results, brick)
 
 
 def _execute(slots, ops, sources, results, brick=None):
@@ -1463,8 +1482,7 @@ def _build(model, bricks):
         for port, source in passes:
             nisa.dma_copy(dst=results[port], src=sources[source])
         slots = [None] * len(shapes)
-        with nl.no_reorder():
-            _execute(slots, ops, sources, results)
+        _ordered(slots, ops, sources, results)
         return tuple(results)
 
     dtypes = tuple(np.float32 if host[name][1] == np.float32 else np.int32 for name in inputs)

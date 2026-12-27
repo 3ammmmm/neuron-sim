@@ -131,7 +131,9 @@ def _check(inputs, before, actual, previous):
             equal(actual['qacc'], actual['qacc_smooth'])
             equal(actual['qvel'], before['qvel'] + DT * actual['qacc_smooth'])
         else:
-            equal(actual['qvel'][:, :3], before['qvel'][:, :3])
+            # the TGS sweeps start from the free velocity, entry + DT * qacc_smooth: with no contact that is the
+            # velocity it commits (qacc_smooth is zero here but for float32 rounding of the bias terms)
+            equal(actual['qvel'][:, :3], before['qvel'][:, :3] + DT * actual['qacc_smooth'][:, :3])
     return float(peak)
 
 

@@ -23,9 +23,9 @@ def run(sim, qacc=None):
     stage runs on it. The constraint force is the one of that forward pass, as the operator takes
     prepared forces: the result is exact for an acceleration the forward pass produced or when no
     constraint is active.
-    trainium: the device path computes the same terms from the resident state; it needs one core
-    and continuous dynamics without constraints or tendons, and raises ``NotImplementedError``
-    otherwise.
+    trainium: the device path computes the same terms from the resident state (tendon springs and
+    dampers included); it needs one core and continuous dynamics without constraints or tendon
+    armature, and raises ``NotImplementedError`` otherwise.
 
     On every device each environment is its own row: a row of ``qacc`` that is not finite (also the
     stored acceleration of an environment that diverged) gives a result row that is not finite, and

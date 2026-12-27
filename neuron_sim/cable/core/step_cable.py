@@ -350,11 +350,13 @@ class Cable:
                 if bad.any():
                     schema.refuse_nonfinite_target(bad & ~schema.nonfinite_rows(self._snapshot(strict=False)))
                     target = schema.with_rows(target, self._last_target(), bad)
-            # Not held until the write is done: a bind or a write that stops leaves the frames' host target ahead
-            # of the device rows, so the next frame is read back from the device.
+            # A bind that refuses its frame (``endpoint mismatch``, a bad control) changes neither the frames nor
+            # the device rows, so the hold stays. Once the bind succeeded the frames' host target is ahead of the
+            # device rows until the write is done: a write that stops leaves it so, and the next frame is read
+            # back from the device.
+            fields = self._frames.prepare(target, **controls)
             self._held = None
-            self._sim.write(**{self._field(name): value
-                               for name, value in self._frames.prepare(target, **controls).items()})
+            self._sim.write(**{self._field(name): value for name, value in fields.items()})
             self._hold()
             self._pending = self._commit()
             return
