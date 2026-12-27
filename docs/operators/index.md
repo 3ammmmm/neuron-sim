@@ -41,11 +41,11 @@ An operator with status `reference` that has a kernel but no NumPy reference rea
 | runtime | 16 | 6 | 3 | 7 | 1 |
 | sensors | 89 | 16 | 67 | 6 | 24 |
 | solver | 123 | 49 | 55 | 19 | 144 |
-| sph | 82 | 75 | 2 | 5 | 2 |
+| sph | 82 | 77 | 0 | 5 | 2 |
 | terrain | 3 | 0 | 0 | 3 | 0 |
-| **Total** | **1,319** | **407** | **731** | **181** | **445** |
+| **Total** | **1,319** | **409** | **729** | **181** | **445** |
 
-The engine has 1,764 operators: 1,319 public (407 verified on Trainium, 731 verified in the NKI simulator, 181 reference only) and 445 building blocks.
+The engine has 1,764 operators: 1,319 public (409 verified on Trainium, 729 verified in the NKI simulator, 181 reference only) and 445 building blocks.
 
 ## How operators are reached
 
