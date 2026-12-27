@@ -39,8 +39,10 @@ What the device branch relies on:
 3. The arguments are the physical input tiles in the order of the kernel's input ports, with the
    shapes and dtypes the kernel was built for, as ``Kernel.batches`` produces them. An argument
    whose byte size or dtype differs from the compiled program's input is refused.
-4. An output tensor read back from the device has the shape the compiled program reports for it,
-   and that shape is the one the simulator returns for the same output.
+4. The compiled program reports an output tensor with its contiguous axes merged (a ``(128, 1, 6, 2)``
+   output as ``(128, 12)``). The array read back is given the shape the kernel declared for that
+   output (``output_shapes`` of what ``runtime.device._compile`` returns), which is the shape the
+   simulator returns for it; an output whose declared shape is unknown keeps the reported one.
 5. The return form. The simulator returns whatever the kernel function returns: one array, or a
    tuple. The compiled program does not record which. This module returns a tuple unless the
    kernel has exactly one output port, and a kernel object may set ``returns_tuple`` to True or
@@ -158,7 +160,9 @@ def _launch_on_device(kernel, args):
 
     runtime, session = adapter._runtime()
     buffers = Sim._buffers(_TRANSFERS)
-    model, sources, targets = _compiled(kernel)
+    executable = _compiled(kernel)
+    model, sources, targets = executable
+    declared = getattr(executable, 'output_shapes', {})
     reads = kernel.reads if kernel.input_names is None else kernel.input_names
     writes = kernel.writes if kernel.output_names is None else kernel.output_names
     arrays = dict(zip(reads, args, strict=True))
@@ -185,8 +189,18 @@ def _launch_on_device(kernel, args):
 
     session.execute(model.model_ref, inputs, outputs)
 
-    values = tuple(buffers.read(results[name]) for name in writes)
+    # The loaded program reports its outputs with contiguous axes merged; give each one back with the shape
+    # the kernel declared, which is the shape the simulator returns (point 4 above).
+    shapes = {name: declared[key] for key, name in targets.items() if key in declared}
+    values = tuple(_declared(buffers.read(results[name]), shapes.get(name)) for name in writes)
     as_tuple = getattr(kernel, 'returns_tuple', None)
     if as_tuple is None:
         as_tuple = len(values) != 1
     return values if as_tuple else values[0]
+
+
+def _declared(array, shape):
+    """``array`` with the shape the kernel declared for it, when that shape holds the same elements."""
+    if shape is None or tuple(array.shape) == tuple(shape) or array.size != int(np.prod(shape, dtype=np.int64)):
+        return array
+    return array.reshape(shape)
