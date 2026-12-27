@@ -350,6 +350,17 @@ def emit_linesearch(cx, model, inputs, *, diagnostics=False, running=None, marks
     searching = zero
     tried_l = tried_r = tier = streak = zero
     weight_l = weight_r = one
+    homes = None
+    if marks:
+        # Fixed tiles for the state carried between slots: with the same free slots at the start of every
+        # slot, the slots from index 4 on emit the same ops and roll into one loop.
+        state = (*first, *second, count, stopped, chasing, searching, tried_l, tried_r, weight_l, weight_r,
+                 tier, streak)
+        homes = tuple(arena.temp(*item.tile.shape) for item in state)
+        for home, item in zip(homes, state, strict=True):
+            cx.issue('copy', home.tile, item.tile)
+        first, second = homes[:len(first)], homes[len(first):len(first) + len(second)]
+        count, stopped, chasing, searching, tried_l, tried_r, weight_l, weight_r, tier, streak = homes[len(first) * 2:]
     mark = len(arena.temps)
     budget = max(2, model.opt.ls_iterations)
     for index in range(2, budget):
@@ -423,8 +434,17 @@ def emit_linesearch(cx, model, inputs, *, diagnostics=False, running=None, marks
         tier = (bracket * monotone).where(_not(reset) * next_tier, 2.)
         tier = chasing.where(zero, tier)
         streak = bracket * streak
-        arena.trim(mark, (*first, *second, count, stopped, chasing, searching, tried_l, tried_r,
-                          weight_l, weight_r, tier, streak))
+        state = (*first, *second, count, stopped, chasing, searching, tried_l, tried_r, weight_l, weight_r,
+                 tier, streak)
+        if homes is not None:
+            for home, item in zip(homes, state, strict=True):
+                if item is not home:
+                    cx.issue('copy', home.tile, item.tile)
+            state = homes
+            first, second = homes[:len(first)], homes[len(first):len(first) + len(second)]
+            (count, stopped, chasing, searching, tried_l, tried_r, weight_l, weight_r, tier,
+             streak) = homes[len(first) * 2:]
+        arena.trim(mark, state)
         if marks:
             # Once chasing and searching are 0 they stay 0, and every later slot leaves the outputs as they are.
             cx.ops.append(('ls_live', chasing.tile.ref(), searching.tile.ref(), None))
