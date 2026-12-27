@@ -140,7 +140,7 @@ Building blocks are found and called by name like any operator; `ns.ops.list(int
 |---|---|---|
 | `accepted_trace_record` | Accepted line-search step, constraint force and cost change selected from resident evaluation records. | verified on Trainium |
 | `body_own_acceleration` | Sum of cdof times qacc over one body's own dofs, as one angular:linear row. | verified on Trainium |
-| `budget_batch_exit` | Exit a batch of finite-budget line searches without evaluating new trials. | verified in the NKI simulator |
+| `budget_batch_exit` | Exit a batch of finite-budget line searches without evaluating new trials. | verified on Trainium |
 | `budget_trace_ports` | Route recorded line-search evaluations into the fixed-width replay ports. | verified in the NKI simulator |
 | `cg_accept_stop` | Commit the accepted CG endpoint and decide per lane whether another round runs. | verified in the NKI simulator |
 | `cg_accepted_residual` | Advance the accepted CG point and return its acceleration and row residual. | verified in the NKI simulator |
@@ -157,7 +157,7 @@ Building blocks are found and called by name like any operator; `ns.ops.list(int
 | `cg_first_direction` | First CG search column from the selected start gradient. | verified on Trainium |
 | `cg_first_search_entry` | First CG search direction, row residual and row rate from unselected solver inputs. | verified on Trainium |
 | `cg_first_search_input` | First CG search direction and its constraint-row slopes from the evaluated starts. | verified on Trainium |
-| `cg_fixed_exit` | Commit the last CG round from its entry state and an evaluated trial endpoint. | verified in the NKI simulator |
+| `cg_fixed_exit` | Commit the last CG round from its entry state and an evaluated trial endpoint. | verified on Trainium |
 | `cg_gradient_stop` | Per-environment CG stop bit from the scaled gradient norm. | reference only |
 | `cg_history_direction` | Compute the second-round CG direction from two gradient pairs and the previous search. | verified in the NKI simulator |
 | `cg_initial_row_residual` | Initial CG residual on resident rows at the selected start. | verified on Trainium |
@@ -181,35 +181,35 @@ Building blocks are found and called by name like any operator; `ns.ops.list(int
 | `frictionloss_trial_derivatives` | Directional friction-loss slope and curvature at the line-search trial residual. | verified in the NKI simulator |
 | `hessian_matrix_engine` | Per-environment Newton Hessian J^T D J on the matrix engine, with constraint rows on partitions. | kernel not verified, no reference |
 | `leaf_tendon_user_internal` | Internal body wrenches with tendon and user-applied loads as the external sources. | verified in the NKI simulator |
-| `limit_trial_derivatives` | Slope and curvature of one unilateral constraint row at a trial step. | verified in the NKI simulator |
+| `limit_trial_derivatives` | Slope and curvature of one unilateral constraint row at a trial step. | verified on Trainium |
 | `linesearch_bisection_candidate` | Midpoint of the current line-search endpoints as the next trial step. | reference only |
 | `linesearch_delta_sum` | Per-environment cost change of one candidate step, mass part plus active constraint rows. | verified on Trainium |
-| `linesearch_derivative_sum` | Sum mass and active-row derivatives of one line-search candidate per environment. | verified in the NKI simulator |
+| `linesearch_derivative_sum` | Sum mass and active-row derivatives of one line-search candidate per environment. | verified on Trainium |
 | `linesearch_endpoint_commit` | Commit the next line-search endpoints where the environment takes part in the round. | verified in the NKI simulator |
 | `linesearch_eval_mask` | Packed bits saying which line-search evaluations run within each environment's budget. | verified in the NKI simulator |
 | `linesearch_mass_derivatives` | Slope and curvature of the mass cost at a supplied line-search step. | verified in the NKI simulator |
 | `linesearch_newton_candidate` | Newton trial step of the line search from the current point's slope and curvature. | verified on Trainium |
 | `linesearch_round_budget` | Reset the evaluation cursor and remaining allowance at Newton line-search entry. | verified in the NKI simulator |
 | `linesearch_row_rate` | Row-space rate of the constraint residual along the search direction, zero in inactive rows. | verified on Trainium |
-| `linesearch_selected_result` | Select the accepted line search step and cost change from resident endpoint tiles. | verified in the NKI simulator |
+| `linesearch_selected_result` | Select the accepted line search step and cost change from resident endpoint tiles. | verified on Trainium |
 | `linesearch_trial_choice` | Choice of the next trial step inside an ordered line-search bracket. | verified on Trainium |
 | `ls_bisect_candidate` | Midpoint of two resident line-search endpoints as the next trial step. | verified in the NKI simulator |
-| `ls_budget_exit_index` | Record index a line search adopts when its evaluation budget runs out. | verified in the NKI simulator |
-| `ls_choose_trial` | Choice of the next trial step inside an active, ordered line-search bracket. | verified in the NKI simulator |
+| `ls_budget_exit_index` | Record index a line search adopts when its evaluation budget runs out. | verified on Trainium |
+| `ls_choose_trial` | Choice of the next trial step inside an active, ordered line-search bracket. | verified on Trainium |
 | `ls_elliptic_derivatives` | Slope and curvature of one elliptic contact's cost along a fixed trial step. | reference only |
 | `ls_equality_delta` | Emitted tile operations for the cost change of one equality row along a trial step. | verified on Trainium |
 | `ls_equality_derivatives` | Slope and curvature of one equality row's cost at a trial step. | reference only |
 | `ls_limit_delta` | Relative cost of one assembled unilateral row at a trial step. | verified on Trainium |
 | `ls_loss_delta` | Emitted tile operations for the friction-loss cost change along a trial step. | verified in the NKI simulator |
 | `ls_mass_delta` | Mass part of the line-search cost change for one supplied step per environment. | verified on Trainium |
-| `ls_replace_endpoint` | Replacement of one endpoint of an ordered line-search bracket after a trial evaluation. | verified in the NKI simulator |
+| `ls_replace_endpoint` | Replacement of one endpoint of an ordered line-search bracket after a trial evaluation. | verified on Trainium |
 | `matvec_te` | Experimental Jacobian-vector product contracted on the Tensor engine in packed partitions. | verified on Trainium |
 | `newton_accepted_cone_curvature` | Curvature of one elliptic contact at the step adopted by a line-search budget exit. | verified in the NKI simulator |
 | `newton_accepted_curvature` | Limit, friction and total Newton curvature at one adopted line-search record. | verified in the NKI simulator |
 | `newton_accepted_friction` | Curvature of one friction-loss row at the record selected by a budget exit. | verified in the NKI simulator |
 | `newton_accepted_limit` | Residual, activity and curvature of one unilateral row at the record adopted at budget exit. | verified in the NKI simulator |
-| `newton_accepted_limit_direction` | Newton direction recomputed from one accepted point record for a single limit row. | verified in the NKI simulator |
-| `newton_budget_stop` | Budget exit of one line search followed by the decision whether Newton runs another round. | verified in the NKI simulator |
+| `newton_accepted_limit_direction` | Newton direction recomputed from one accepted point record for a single limit row. | verified on Trainium |
+| `newton_budget_stop` | Budget exit of one line search followed by the decision whether Newton runs another round. | verified on Trainium |
 | `newton_commit_point` | Commit the selected Newton step endpoint and rebuild its row forces. | verified on Trainium |
 | `newton_committed_gradient` | Gradient of the Newton cost at the committed point of the record stream. | verified on Trainium |
 | `newton_cone_curvature` | Contribution of one elliptic contact to the Newton matrix, without the mass matrix. | verified on Trainium |
@@ -231,7 +231,7 @@ Building blocks are found and called by name like any operator; `ns.ops.list(int
 | `newton_initial_gradient` | Evaluate both Newton starts and the gradient at the selected starting point. | verified in the NKI simulator |
 | `newton_initial_limit_direction` | First Newton direction for unilateral limit rows from the lower-cost of the warm and smooth starts. | verified in the NKI simulator |
 | `newton_limit_curvature` | Newton matrix contribution of a single unilateral limit row, excluding M. | verified on Trainium |
-| `newton_limit_trial` | Fuses a trial context refresh with the curvature of one static limit row. | verified in the NKI simulator |
+| `newton_limit_trial` | Fuses a trial context refresh with the curvature of one static limit row. | verified on Trainium |
 | `newton_mass_base` | Expand the raw lower-CSR inertia into the dense Newton mass term. | verified on Trainium |
 | `newton_mass_cone` | Newton matrix of the mass term plus one selected elliptic contact. | verified on Trainium |
 | `newton_mass_elliptic` | Raw mass matrix plus the current Newton curvature of one elliptic contact. | reference only |
@@ -260,7 +260,7 @@ Building blocks are found and called by name like any operator; `ns.ops.list(int
 | `postconstraint_contact_wrench` | Decode solved contact rows and add the net contact wrench of each contact to its two bodies. | verified on Trainium |
 | `postconstraint_current_force` | Current external and internal body wrenches at fixed motion. | verified in the NKI simulator |
 | `postconstraint_equality_force` | Body wrenches of solved connect and weld equality constraints, as torque:force rows. | verified on Trainium |
-| `postconstraint_ext_sum` | Sum the contact, equality, tendon and user external wrenches of each body. | verified in the NKI simulator |
+| `postconstraint_ext_sum` | Sum the contact, equality, tendon and user external wrenches of each body. | verified on Trainium |
 | `postconstraint_fixed_child_acc` | Copy the parent acceleration into each fixed body of the COM-frame acceleration. | reference only |
 | `postconstraint_force_scan` | Sum net body wrenches from the leaves to the roots into the internal wrench of each body. | verified on Trainium |
 | `postconstraint_internal_tree` | Internal wrench of each body from resident inertia, velocity, acceleration and external wrench. | verified on Trainium |
@@ -280,5 +280,5 @@ Building blocks are found and called by name like any operator; `ns.ops.list(int
 | `solver_empty_exit` | Discard the stale generalized constraint force in environments without active rows. | verified on Trainium |
 | `solver_final_constraint_force` | Generalized constraint force at solver exit from the masked final row forces. | verified on Trainium |
 | `solver_final_generalized_force` | Generalized constraint force from the final multipliers of the active rows. | verified on Trainium |
-| `tendon_user_body_wrench` | External body wrench from tendon path forces and user-applied loads about each root centre of mass. | verified in the NKI simulator |
+| `tendon_user_body_wrench` | External body wrench from tendon path forces and user-applied loads about each root centre of mass. | verified on Trainium |
 | `trial_row_residual` | Constraint row residuals at one line-search step per environment. | verified on Trainium |
