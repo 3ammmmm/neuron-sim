@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="sph_dual_support",
-    status="simulator",
+    status="chip",
     internal=False,
 )

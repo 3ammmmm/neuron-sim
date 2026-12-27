@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=("STAGES", "FRAME", "HISTORY", "BINDING", "FIELDS"),
     host=(),
     device_entry="sph_periodic_section",
-    status="simulator",
+    status="chip",
     internal=False,
 )
