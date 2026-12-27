@@ -128,9 +128,15 @@ def emit(cx):
     distance, nonzero = _normalize(cx, tangent, 0.)
     prefix = cx.temp(count + 1, 1)
     cx.issue('fill', prefix, prefix, 0.)
+    # The running sum lives in a tile of its own and is copied into each prefix row. Adding row i of prefix into
+    # row i + 1 of the same tile read a stale row on the chip (prefix rows 3 and 4 of the 'cross' case came out
+    # 1 and 2 instead of 3 and 4) while the simulator gave the right sums.
+    running = cx.temp(1, 1)
+    cx.issue('fill', running, running, 0.)
     starts, exposed = [], []
     for index in range(count):
-        cx.issue('add', prefix.rows(index + 1, 1), prefix.rows(index, 1), distance.rows(index, 1))
+        cx.issue('add', running, running, distance.rows(index, 1))
+        cx.issue('copy', prefix.rows(index + 1, 1), running)
         exposed.append(expand(valid.rows(index, 1)))
         reached = complement(op('greater', expand(grid[index]), arc))
         starts.append(op('mul', active, op('mul', exposed[-1], reached)))
