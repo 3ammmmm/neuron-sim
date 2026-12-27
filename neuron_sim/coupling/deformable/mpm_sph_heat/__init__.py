@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=("STAGES", "BINDING"),
     host=(),
     device_entry="mpm_sph_heat",
-    status="simulator",
+    status="chip",
     internal=False,
 )

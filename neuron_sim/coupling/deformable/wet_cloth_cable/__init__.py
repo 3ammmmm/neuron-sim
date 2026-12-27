@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=("STAGES", "BINDING"),
     host=(),
     device_entry="wet_cloth_cable",
-    status="simulator",
+    status="chip",
     internal=False,
 )

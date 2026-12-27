@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=("STAGES", "BINDING"),
     host=(),
     device_entry="pbd_fem_interface",
-    status="simulator",
+    status="chip",
     internal=False,
 )

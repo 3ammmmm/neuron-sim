@@ -27,7 +27,7 @@ An operator with status `reference` that has a kernel but no NumPy reference rea
 | cloth | 61 | 13 | 45 | 3 | 0 |
 | constraint | 62 | 23 | 8 | 31 | 24 |
 | contact | 59 | 36 | 20 | 3 | 151 |
-| coupling | 112 | 42 | 51 | 19 | 0 |
+| coupling | 112 | 83 | 10 | 19 | 0 |
 | deformables | 14 | 0 | 0 | 14 | 0 |
 | envs | 25 | 15 | 0 | 10 | 0 |
 | fem | 68 | 15 | 51 | 2 | 2 |
@@ -43,9 +43,9 @@ An operator with status `reference` that has a kernel but no NumPy reference rea
 | solver | 123 | 49 | 55 | 19 | 144 |
 | sph | 82 | 10 | 67 | 5 | 2 |
 | terrain | 3 | 0 | 0 | 3 | 0 |
-| **Total** | **1,319** | **351** | **787** | **181** | **445** |
+| **Total** | **1,319** | **392** | **746** | **181** | **445** |
 
-The engine has 1,764 operators: 1,319 public (351 verified on Trainium, 787 verified in the NKI simulator, 181 reference only) and 445 building blocks.
+The engine has 1,764 operators: 1,319 public (392 verified on Trainium, 746 verified in the NKI simulator, 181 reference only) and 445 building blocks.
 
 ## How operators are reached
 

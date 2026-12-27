@@ -12,6 +12,7 @@ import functools
 import inspect
 import sys
 from contextlib import ExitStack, contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 from unittest.mock import patch
 
@@ -60,17 +61,52 @@ def device_only(launch=True):
         assert scope.launches == before, 'a call with no work launched on the NeuronCore'
 
 
+_LAUNCHING = ContextVar('chip_launch_kernel', default=None)
+
+
+def _device_simulate(function):
+    """``nki.simulate`` inside :func:`on_trainium`: the device launch of the kernel ``_launch`` is launching."""
+    kernel = _LAUNCHING.get()
+    if kernel is None:
+        raise AssertionError('nki.simulate was called outside a kernel launch inside on_trainium')
+    return lambda *args: executor._launch_on_device(kernel, args)
+
+
+def _launch(kernel, *args):
+    """``executor.launch`` inside :func:`on_trainium`: the device launch, entered through ``nki.simulate``.
+
+    A simulator test that counts its launches by wrapping ``nki.simulate`` then counts device launches.
+    """
+    import nki
+
+    scope = executor._SCOPE.get()
+    assert scope is not None and scope.device == 'trn'
+    token = _LAUNCHING.set(kernel)
+    try:
+        outputs = nki.simulate(kernel.function)(*args)
+    finally:
+        _LAUNCHING.reset(token)
+    scope.launches += 1
+    return outputs
+
+
 @contextmanager
 def on_trainium(*modules, witness=device_only):
     """Send every standalone launch of the block to the NeuronCore; ``simulator_only`` becomes ``witness``.
 
     ``modules`` are test modules that bound ``simulator_only`` by name when they were imported; their name is
-    replaced too. Yields the executor scope, whose ``launches`` counts the device launches of the whole block.
+    replaced too. Inside the block ``nki.simulate`` is the device launch of the kernel being launched, so a
+    test that counts launches through it counts device launches; called any other way it fails. Yields the
+    executor scope, whose ``launches`` counts the device launches of the whole block.
     """
+    import nki
+
     with ExitStack() as stack:
         scope = executor._SCOPE.get()
         if scope is None or scope.device != 'trn':          # nested blocks count into the outer scope
             scope = stack.enter_context(executor.using('trn'))
+            stack.enter_context(patch.object(executor, 'launch', _launch))
+            stack.enter_context(patch.object(nki, 'simulate', _device_simulate))
         for module in (kernel_contract_checks, *modules):
             if hasattr(module, 'simulator_only'):
                 stack.enter_context(patch.object(module, 'simulator_only', witness))
