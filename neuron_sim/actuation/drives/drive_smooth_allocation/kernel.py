@@ -56,7 +56,15 @@ class _Scratch:
         return self.own(self.cx.select(mask, yes, no))
 
     def clip(self, value, low, high):
-        return self.op('min', self.op('max', value, low), high)
+        """np.clip, signed zeros included: a value equal to a bound takes the bound's bits, the upper one last.
+
+        A tie of +0 and -0 is left to the engine by maximum and minimum: the chip returns -0 where the reference
+        (np.clip) returns the bound, so the bounds are copied over every tie.
+        """
+        result = self.op('min', self.op('max', value, low), high)
+        for bound in (low, high):
+            self.cx.issue('copy_if', result, bound, self.op('eq', result, bound))
+        return result
 
     def product(self, matrix, column, *, transpose=False):
         rows, cols = matrix.shape

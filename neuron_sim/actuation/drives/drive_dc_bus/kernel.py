@@ -8,7 +8,7 @@ import nki.language as nl
 import numpy as np
 
 from neuron_sim.runtime import conv as _conv
-from neuron_sim.primitives.prim_recip import emit_div
+from neuron_sim.primitives.prim_recip import emit_div_rounded
 from neuron_sim.primitives.prim_rsqrt import emit_rsqrt
 from neuron_sim.types import Binding, make_data_class
 
@@ -94,7 +94,7 @@ def _positive(cx, value):
 
 
 def _divide(cx, value, divisor):
-    result = emit_div(cx, value, divisor)
+    result = emit_div_rounded(cx, value, divisor)
     unit = cx.binary('le', cx.binary('abs', cx.binary('offset', divisor, -1.)), 0.)
     cx.issue('copy_if', result, value, unit)
     return result
@@ -124,7 +124,7 @@ def _circuit(cx, net):
     voltage = cx.select(at_upper, endpoint, op('scale', op('add', source, root), .5))
     cx.issue('copy_if', voltage, source, op('le', op('abs', power), 0.))
     cx.issue('copy_if', voltage, source, op('le', ohms, 0.))
-    current = emit_div(cx, power, voltage)
+    current = emit_div_rounded(cx, power, voltage)
     storage = op('mul', source, current)
     updated = _minimum(cx, capacity, _positive(cx, op('sub', energy, op('mul', dt, storage))))
     exhausted = op('mul', at_upper, op('le', past_peak, 0.))
