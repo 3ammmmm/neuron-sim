@@ -22,6 +22,21 @@ BINDING = Binding('sph_compression_loss',
                    'internal_energy_rate'))
 
 
+def _reciprocal(cx, value):
+    return cx.binary('recip_exact', value)
+
+
+def _divide(cx, numerator, denominator):
+    """Guarded division with the correctly rounded reciprocal.
+
+    On the chip the table seed plus one float32 Newton step of ``emit_recip`` is up to two ulp from 1/d and one
+    ulp low for powers of two (measured on trn2); through u, Pi and 1 - r**2/h**2 that put one pair power of a
+    2,048-environment batch at 1.38 times the test bound. The vector engine's reciprocal is the correctly rounded
+    float32 1/d on the chip (0 ulp on 2,048 values), and in the simulator both give the same reciprocal.
+    """
+    return emit_div(cx, numerator, denominator, seed=_reciprocal, steps=0)
+
+
 def _transfer(cx, dst, src, ids, target, mask):
     cx.ops.append(('sph_match', mask.ref(), ids.ref(), target.ref()))
     cx.ops.append(('sph_select', dst.ref(), src.ref(), mask.ref()))
@@ -78,7 +93,7 @@ def _pairs(cx, left, right):
     numerator = cx.binary('mul_rows', masked_closing, radius)
     denominator = cx.binary('scale', limit, .01)
     cx.issue('add', denominator, denominator, squared)
-    compression = emit_div(cx, numerator, denominator)
+    compression = _divide(cx, numerator, denominator)
     _release(cx, numerator, denominator)
     linear = cx.binary('add', left.cols(8), right.cols(8))
     cx.issue('scale', linear, linear, .5)
@@ -90,21 +105,21 @@ def _pairs(cx, left, right):
     density = cx.binary('add', left.cols(7), right.cols(7))
     cx.issue('scale', density, density, .5)
     safe = cx.select(active, density, 1.)
-    stress = emit_div(cx, linear, safe)
+    stress = _divide(cx, linear, safe)
     _release(cx, density, safe, linear)
     viscosity = fields['viscosity']
     cx.issue('fill', viscosity, viscosity, 0.)
     cx.issue('copy_if', viscosity, stress, active)
     cx.release(stress)
 
-    radial = emit_div(cx, squared, limit)
+    radial = _divide(cx, squared, limit)
     cx.issue('sub', radial, ones, radial)
     cx.issue('mul', radial, radial)
     _release(cx, squared, limit, ones)
     radius5 = cx.binary('mul', radius2)
     cx.issue('mul', radius5, radius5, radius)
     coefficient = cx.binary('fill', radius, 945 / (32 * pi))
-    slope = emit_div(cx, coefficient, radius5)
+    slope = _divide(cx, coefficient, radius5)
     cx.issue('mul_rows', radial, radial, slope)
     _release(cx, radius2, radius5, coefficient, slope)
     scale = cx.binary('mul', left.cols(6), right.cols(6))

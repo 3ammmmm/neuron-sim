@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="sph_particle_shift",
-    status="simulator",
+    status="chip",
     internal=False,
 )

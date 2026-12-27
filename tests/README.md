@@ -29,6 +29,7 @@ tests/
   chip/<topic>/test_<unit>.py        tests that run on a Trainium device
   support/                           importable helpers; no test functions
     compiled.py                      compile a kernel for trn2 and run the compiled program without a device
+    chip_cases.py                    a unit's simulator kernel cases rerun on a NeuronCore (tests/chip/sph)
     mujoco_reference/                the comparison with MuJoCo: reference states, segment table, checks
     contact/ sensors/ solver/        host forms and slot maps that only tests call (not operators of the package)
   assets/                            the measured tolerance tables (see assets/README.md)

@@ -50,6 +50,10 @@ def _active_pair(cx, squared):
     return active
 
 
+def _reciprocal(cx, value):
+    return cx.binary("recip_exact", value)
+
+
 def emit(cx, model, constants):
     fields = cx.fields
     squared = cx.temp(2, 1)
@@ -60,7 +64,11 @@ def emit(cx, model, constants):
     denominator = cx.select(mask, squared, 1.)
     cx.release(squared)
     pressure = cx.select(mask, fields["pressure"], 0.)
-    terms = emit_div(cx, pressure, denominator)
+    # The correctly rounded reciprocal: on the chip the table seed plus one float32 Newton step lands one ulp
+    # below 1/d for every power of two (measured on trn2; 2 - (1 - 2**-24) rounds back to 1, so further steps
+    # do not move it), while the vector engine's reciprocal is the correctly rounded float32 1/d (0 ulp on all
+    # of 2,048 values, powers of two and uniform on [0.01, 100]). In the simulator both give the same reciprocal.
+    terms = emit_div(cx, pressure, denominator, seed=_reciprocal, steps=0)
     cx.release(pressure)
     cx.release(denominator)
     total = cx.binary("add", terms.rows(0, 1), terms.rows(1, 1))

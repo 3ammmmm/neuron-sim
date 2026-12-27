@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=("STAGES", "BINDING", "float32_inputs"),
     host=(),
     device_entry="sph_periodic_multires",
-    status="simulator",
+    status="chip",
     internal=False,
 )
