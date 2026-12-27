@@ -43,7 +43,7 @@ The operators whose units live under `neuron_sim/contact/` (`neuron_sim/contact/
 | `narrowphase_cylinder_cylinder` | Candidate-only cylinder-cylinder pairs for standalone and fused contact assembly. | verified on Trainium | in the step |
 | `narrowphase_ellipsoid_cylinder` | Candidate contacts of zero-margin ellipsoid and cylinder pairs, one slot per pair. | verified on Trainium | in the step |
 | `narrowphase_ellipsoid_ellipsoid` | Ellipsoid pair contact candidates, one slot per pair, for standalone queries and contact assembly. | verified on Trainium | in the step |
-| `narrowphase_hfield_capsule` | Window-local prism contacts between a height field and capsules, compacted into the contact buffer. | verified in the NKI simulator | in the step |
+| `narrowphase_hfield_capsule` | Window-local prism contacts between a height field and capsules, compacted into the contact buffer. | verified on Trainium | in the step |
 | `narrowphase_hfield_convex` | Height-field/convex prism contacts, whole small fields or a moving window, compacted into the contact buffer. | verified on Trainium | in the step |
 | `narrowphase_hfield_sphere` | Window-local prism contacts between a height field and spheres, compacted into the contact buffer. | verified on Trainium | in the step |
 | `narrowphase_plane_capsule` | Two signed-distance contact candidates per plane and capsule pair, compacted into the contact buffer. | verified on Trainium | in the step |
