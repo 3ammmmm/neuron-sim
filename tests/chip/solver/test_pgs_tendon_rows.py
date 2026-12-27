@@ -1,0 +1,10 @@
+"""pgs_tendon_rows on the NeuronCore: the simulator tests' inputs, reference and checks, every launch on the core."""
+
+import pytest
+
+from tests.solver.pgs import test_pgs_tendon_rows as simulator
+from tests.support import chip_replay
+
+pytestmark = pytest.mark.chip
+
+chip_replay.replay_module(simulator, globals())

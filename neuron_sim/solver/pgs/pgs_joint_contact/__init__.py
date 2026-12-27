@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="pgs_joint_contact",
-    status="simulator",
+    status="chip",
     internal=False,
 )

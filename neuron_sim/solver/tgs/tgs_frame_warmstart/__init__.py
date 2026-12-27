@@ -11,7 +11,7 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="tgs_frame_warmstart",
-    status="simulator",
+    status="chip",
     internal=False,
     entries=(("save_frame_history", "save_frame_history", "Replace the frame cache with filtered full-frame totals."),),
 )
