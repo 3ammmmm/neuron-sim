@@ -16,6 +16,7 @@ pytestmark = pytest.mark.chip
 test_diagonal_response = on_trainium(simulator.test_diagonal_response)
 test_axial_relaxed_and_stretched = on_trainium(simulator.test_axial_relaxed_and_stretched)
 test_kernel_rotations = on_trainium(simulator.test_kernel_rotations)
+test_adjacent_edges_and_tail = on_trainium(simulator.test_adjacent_edges_and_tail)
 
 
 @on_trainium
@@ -28,7 +29,7 @@ def test_masked_nonfinite_and_multiple_edge_axes():
     result = cable.run(*inputs)
     numpy_ref = simulator.reference(*inputs)
     for actual, closed, ref, rule in zip(result[:3], (force, -force, np.array([[[0, 2], [-3, 2]]], np.float32)),
-                                         numpy_ref[:3], (simulator.FORCE, simulator.FORCE, simulator.LENGTH)):
+                                         numpy_ref[:3], (simulator.FORCE, simulator.FORCE, simulator.LENGTH), strict=True):
         simulator.kernel_check_scaled(actual, closed, rule)
         simulator.kernel_check_scaled(actual, ref, rule)
     np.testing.assert_array_equal(result.edge_valid, [[[False, True], [False, True]]], strict=True)
