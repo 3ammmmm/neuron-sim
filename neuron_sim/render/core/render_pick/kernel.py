@@ -83,8 +83,8 @@ def _execute(slots, ops):
         elif kind == 'difference':
             nisa.tensor_tensor(dst=dst, data1=src, data2=_conv._view(slots, right), op=nl.subtract,
                                engine=nisa.gpsimd_engine)
-        elif kind in ('bits', 'equal', 'lte'):
-            func = nl.bitwise_and if kind == 'bits' else (nl.equal if kind == 'equal' else nl.less_equal)
+        elif kind in ('bits', 'equal', 'differs', 'lte'):
+            func = {'bits': nl.bitwise_and, 'equal': nl.equal, 'differs': nl.not_equal, 'lte': nl.less_equal}[kind]
             nisa.tensor_tensor(dst=dst, data1=src, data2=_conv._view(slots, right), op=func, engine=nisa.vector_engine)
         else:
             _conv.execute_ops(slots, (instruction,))
@@ -127,8 +127,12 @@ def _pick_layer(cx, pixels, camera, inside, best, ids, faces):
         cx.issue('mul', eligible, eligible, flag)
     common = _custom(cx, 'bits', cx.temp(*shape, nl.int32), layers, mask)
     zero = cx.binary('fill', depth, 0.)
-    require(cx.select(common, inside, 0.))
+    # The shared layer bits become a 0/1 value before they gate anything: as a copy predicate the bit pattern of a
+    # mask that keeps only bit 31 is -0.0, which Trainium reads as false.
+    shared = _custom(cx, 'differs', cx.temp(*shape), common, zero)
     cx.release(common)
+    cx.issue('mul', shared, shared, inside)
+    require(shared)
     for identity in (instance, primitive):
         require(cx.binary('ge', identity, 0.))
     require(cx.binary('greater', depth, zero))
