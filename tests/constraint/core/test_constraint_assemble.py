@@ -386,7 +386,9 @@ def test_elliptic_and_empty(name):
 
     model, data = _testing.fixture(SEGMENT, name, 7, 42)
     expected = numpy_ref.run(model, data)
-    with _testing.simulator_only():
+    empty = name == 'tendon'            # the tendon scene has no constraint rows: every efc field is empty
+    assert (data.efc_J.shape[1] == 0) == empty
+    with _testing.simulator_only(launch=not empty):
         actual = kernel.build(model).simulate(data)
     got = {key: getattr(actual, key) for key in BINDING.writes}
     want = {key: getattr(expected, key) for key in BINDING.writes}

@@ -355,11 +355,12 @@ def _fields(data):
     return {name: getattr(data, name) for name in contract.BINDING.writes}
 
 
-def _compare(mjm, sources, name="*"):
+def _compare(mjm, sources, name="*", launch=True):
+    """``launch=False``: every written field is empty (no actuators and no dofs), so nothing launches."""
     from tests.support import kernel_contract_checks as _testing
 
     model, data = _data(mjm, sources)
-    with _testing.simulator_only():
+    with _testing.simulator_only(launch):
         actual = launcher.run_segment(model, data, "actuation", device="sim")
     _testing.assert_kernel_fields("actuation", name, _fields(actual), _fields(numpy_ref.run(model, data)))
     references = testing.staged(mjm, sources, "mj_fwdActuation")
@@ -468,7 +469,7 @@ def test_clampctrl(disable):
 def test_empty_axes(empty):
     xml = '<mujoco><worldbody><body><joint/><geom size=".1"/></body></worldbody></mujoco>'
     mjm = mujoco.MjModel.from_xml_string("<mujoco/>" if empty else xml)
-    actual = _compare(mjm, _stage(mjm, 2))
+    actual = _compare(mjm, _stage(mjm, 2), launch=not empty)  # <mujoco/>: nu = nv = 0, no work
     assert actual.actuator_force.shape == actual.act_dot.shape == (2, 0)
     assert actual.qfrc_actuator.shape == (2, mjm.nv)
 

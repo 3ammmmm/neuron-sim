@@ -963,7 +963,8 @@ def test_binding():
 def test_simulator(name, nenv, group):
     from tests.support import kernel_contract_checks as _testing
 
-    _testing.check_against_reference('tendon', name, nenv, group, 79)
+    # no_tendon.xml: every tendon output is empty, so nothing launches
+    _testing.check_against_reference('tendon', name, nenv, group, 79, launch=name != 'tendon/no_tendon.xml')
 
 
 @pytest.mark.simulator
@@ -1010,7 +1011,7 @@ def test_compiled_values(name, tmp_path):
     want = {key: getattr(expected, key) for key in kernel.writes}
     compiled = {key: physical[key].reshape((128, *array.shape[1:]))[:7] if array.size else np.empty_like(array)
                 for key, array in want.items()}
-    with _testing.simulator_only():
+    with _testing.simulator_only(launch=name != 'tendon/no_tendon.xml'):  # no tendons: empty outputs, no work
         result = kernel.simulate(data)
     for _level, actual in [('L1', {key: getattr(result, key) for key in want}), ('L2', compiled)]:
         _testing.assert_kernel_fields('tendon', name, actual, want)

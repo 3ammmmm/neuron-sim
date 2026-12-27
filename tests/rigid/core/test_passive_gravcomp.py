@@ -234,7 +234,7 @@ def test_zero_only(case):
     model = loader.put_model(mjm)
     data = loader.make_data(model, 7, dtype=np.float32)
     data = data.replace(qfrc_gravcomp=np.full_like(data.qfrc_gravcomp, np.nan))
-    with _testing.simulator_only():
+    with _testing.simulator_only(launch=case != "no_dofs"):  # nv = 0: qfrc_gravcomp is empty, no work
         kernel = passive_gravcomp.build(model)
         assert kernel.instructions["DMA"] == kernel.instructions["Vector"] == 1
         actual = kernel.simulate(data).qfrc_gravcomp

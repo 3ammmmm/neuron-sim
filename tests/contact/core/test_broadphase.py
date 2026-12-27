@@ -155,10 +155,12 @@ def _scene(fixed, moving, positions, extra=''):
     return model, loader.put_data(mjm, sources, model, np.float32)
 
 
-def _check(kernel, data, mask, pairs):
+def _check(kernel, data, mask, pairs, launch=True):
+    """``launch=False``: the scene has no candidate pair (pair_hit and broadphase_geom are empty), so nothing
+    launches."""
     from tests.support import kernel_contract_checks as _testing
 
-    with _testing.simulator_only():
+    with _testing.simulator_only(launch):
         result = kernel.simulate(data)
     assert result.pair_hit.dtype == np.bool_
     assert result.broadphase_geom.dtype == np.int32
@@ -250,7 +252,7 @@ def test_empty():
     from neuron_sim.contact.core.broadphase import kernel as broadphase
 
     model, data = _scene('<geom size=".5" contype="0" conaffinity="0"/>', '<geom size=".5"/>', [(0, 0, 0)])
-    _check(broadphase.build(model), data, np.empty((1, 0), bool), np.empty((0, 2), np.int32))
+    _check(broadphase.build(model), data, np.empty((1, 0), bool), np.empty((0, 2), np.int32), launch=False)
 
 
 @pytest.mark.simulator

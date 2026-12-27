@@ -203,7 +203,7 @@ def test_family_selection(mode, nenv):
     _populate(data)
     original = {name: getattr(data, name).copy() for name in static.BINDING.reads}
     expected = numpy_ref.run(model, data)
-    with _testing.simulator_only():
+    with _testing.simulator_only(launch=mode != 'empty'):  # <mujoco/>: no rows and no dofs, no work
         actual = constraint_friction.build(model).simulate(data)
     for name in original:
         np.testing.assert_array_equal(getattr(data, name), original[name])

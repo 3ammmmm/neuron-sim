@@ -133,13 +133,14 @@ def test_reference_binding():
 MODELS = ("pendula", "humanoid", "actuator")
 
 
-def _compare(model, data, group, name="*"):
+def _compare(model, data, group, name="*", launch=True):
+    """``launch=False``: no tendons and no actuators, so both written fields are empty and nothing launches."""
     from neuron_sim.rigid.core.velocity import kernel as velocity
     from tests.support import kernel_contract_checks as _testing
 
     expected = numpy_ref.run(model, data)
     kernel = velocity.build(model, group)
-    with _testing.simulator_only():
+    with _testing.simulator_only(launch):
         actual = kernel.simulate(data)
     _testing.assert_kernel_fields("velocity", name, {key: getattr(actual, key) for key in kernel.writes},
                                   {key: getattr(expected, key) for key in kernel.writes})
@@ -213,7 +214,7 @@ def test_empty_fields(case):
     kernel = velocity.build(model)
     assert kernel.instructions["Vector"] == (0 if case == "both_empty" else 2)
     assert kernel.instructions["DMA"] == (0 if case == "both_empty" else 3)
-    actual = _compare(model, data, 1)
+    actual = _compare(model, data, 1, launch=case != "both_empty")
     assert actual.ten_velocity.shape == (129, model.ntendon)
     assert actual.actuator_velocity.shape == (129, model.nout)
     if case != "both_empty":

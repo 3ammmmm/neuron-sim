@@ -270,7 +270,7 @@ def test_no_dofs():
     data = loader.make_data(model, 1, dtype=np.float32)
     kernel = tendon_bias.build(model)
     assert not any(kernel.instructions.values())
-    with _testing.simulator_only():
+    with _testing.simulator_only(launch=False):  # nv = 0: qfrc_bias is empty, no work
         result = kernel.simulate(data)
     np.testing.assert_array_equal(result.qfrc_bias, data.qfrc_bias)
 
