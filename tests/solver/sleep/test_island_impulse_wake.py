@@ -1,5 +1,6 @@
 """Exercise the same frame transitions in NKI and trn2 instruction simulation."""
 
+from contextlib import ExitStack
 from pathlib import Path
 
 import numpy as np
@@ -15,47 +16,44 @@ from neuron_sim.solver.sleep.island_impulse_wake.reference import run
 def launch(request, monkeypatch, tmp_path):
     from neuron_sim.runtime import conv as _conv
     from neuron_sim.solver.sleep.island_impulse_wake import kernel
+    from tests.support import kernel_contract_checks as _testing
 
-    calls = []
-    if request.param == 'nki':
-        simulate = _conv.nki.simulate
+    with ExitStack() as stack:
+        if request.param == 'nki':
+            calls = stack.enter_context(_testing.launches())
+        else:
+            from tests.support import compiled as compiled_support
 
-        def observe(function):
-            calls.append(function)
-            return simulate(function)
+            calls = []
 
-        monkeypatch.setattr(_conv.nki, 'simulate', observe)
-    else:
-        from tests.support import compiled as compiled_support
+            def compiled(leaf, *args):
+                folder = tmp_path / str(len(calls))
+                folder.mkdir()
+                neff, outputs = compiled_support.compile_trn2(leaf.function, *args, artifacts_dir=str(folder),
+                                                              simulate_compiled=True)
+                assert Path(neff).stat().st_size > 0
+                calls.append(neff)
+                return outputs
 
-        def compiled(leaf, *args):
-            folder = tmp_path / str(len(calls))
-            folder.mkdir()
-            neff, outputs = compiled_support.compile_trn2(leaf.function, *args, artifacts_dir=str(folder),
-                                                          simulate_compiled=True)
-            assert Path(neff).stat().st_size > 0
-            calls.append(neff)
-            return outputs
+            monkeypatch.setattr(_conv.Kernel, 'simulate_batch', compiled)
 
-        monkeypatch.setattr(_conv.Kernel, 'simulate_batch', compiled)
+        def check(data):
+            expected = reference(**data)
+            before = len(calls)
+            result = kernel.run(**data)
+            assert len(calls) - before == (len(data['valid']) + 127) // 128
+            for name, got, want in zip(expected._fields, result, expected, strict=True):
+                assert got.shape == want.shape and got.dtype == want.dtype
+                if name.endswith('cvel'):
+                    error = np.abs(got.astype(float) - want)
+                    ratio = error / (16 * np.finfo(np.float32).eps * (np.abs(want) + 1))
+                    assert np.all(ratio <= 1)
+                    assert_array_equal(got[want == 0], 0)
+                else:
+                    assert_array_equal(got, want, err_msg=name)
+            return result
 
-    def check(data):
-        expected = reference(**data)
-        before = len(calls)
-        result = kernel.run(**data)
-        assert len(calls) - before == (len(data['valid']) + 127) // 128
-        for name, got, want in zip(expected._fields, result, expected, strict=True):
-            assert got.shape == want.shape and got.dtype == want.dtype
-            if name.endswith('cvel'):
-                error = np.abs(got.astype(float) - want)
-                ratio = error / (16 * np.finfo(np.float32).eps * (np.abs(want) + 1))
-                assert np.all(ratio <= 1)
-                assert_array_equal(got[want == 0], 0)
-            else:
-                assert_array_equal(got, want, err_msg=name)
-        return result
-
-    return check
+        yield check
 
 
 def _scene(count=1, slots=3):

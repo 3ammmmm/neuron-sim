@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="noslip_anchor_history",
-    status="simulator",
+    status="chip",
     internal=False,
 )

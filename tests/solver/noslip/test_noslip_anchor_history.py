@@ -1,7 +1,6 @@
 """Device claim, fixed-sweep projection and history replacement on both CPU levels."""
 
 from pathlib import Path
-from unittest.mock import patch
 
 import numpy as np
 import pytest
@@ -340,8 +339,6 @@ def _compare(actual, expected, data, history):
 @pytest.fixture(params=[pytest.param('nki', marks=pytest.mark.simulator),
                         pytest.param('trn2', marks=pytest.mark.compiled)])
 def check(request, tmp_path, monkeypatch):
-    import nki
-
     from neuron_sim.runtime import conv as _conv
     from neuron_sim.solver.noslip.noslip_anchor_history import kernel as device
     from tests.support import kernel_contract_checks as _testing
@@ -371,9 +368,9 @@ def check(request, tmp_path, monkeypatch):
         expected = reference(**data, history=history)
         batches = (len(data['valid']) + 128 * group - 1) // (128 * group)
         if request.param == 'nki':
-            with _testing.simulator_only(), patch.object(nki, 'simulate', wraps=nki.simulate) as calls:
+            with _testing.simulator_only(), _testing.launches() as calls:
                 actual = device.noslip_anchor_history(**data, history=history, G=group)
-            assert calls.call_count == batches
+            assert len(calls) == batches
         else:
             before = len(launches)
             actual = device.noslip_anchor_history(**data, history=history, G=group)

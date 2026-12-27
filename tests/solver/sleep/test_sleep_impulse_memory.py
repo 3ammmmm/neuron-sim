@@ -62,15 +62,15 @@ def _compiled(folder):
 @pytest.fixture(scope='module', params=[pytest.param('nki', marks=pytest.mark.simulator),
                                         pytest.param('trn2', marks=pytest.mark.compiled)])
 def backend(request, tmp_path_factory):
-    import nki
+    from tests.support import kernel_contract_checks as _testing
 
     if request.param == 'trn2':
         return _compiled(tmp_path_factory.mktemp('sleep'))
 
     def simulate(kernel, *inputs):
-        with patch.object(nki, 'simulate', wraps=nki.simulate) as simulator:
+        with _testing.launches() as calls:
             result = kernel.simulate_batch(*inputs)
-            simulator.assert_called_once_with(kernel.function)
+        assert calls == [kernel.function]
         return result
 
     return simulate

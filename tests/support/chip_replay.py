@@ -17,7 +17,9 @@ test module, unchanged, and moves only the launches::
 - execution-level parametrizations keep only their ``simulator`` values (``'nki'``, ``'level1'``...): the values
   marked ``compiled`` are dropped, as is the ``simulator`` mark itself; every other parametrization and fixture is
   the simulator module's own;
-- the body is the simulator test's body, run inside :func:`on_chip`.
+- the body is the simulator test's body, run inside :func:`on_chip`; the fixtures that carry the level, and those
+  that use them, set up (and tear down) with their launches on the core too, since a module fixture may compute
+  every frame once for the tests that read it.
 
 :func:`on_chip` routes the launches and keeps the execution witness:
 
@@ -25,12 +27,15 @@ test module, unchanged, and moves only the launches::
   and every array-level entry that launches through them run on the core;
 - ``kernel_contract_checks.simulator_only``, the simulator tests' witness, is replaced by :func:`chip_only`,
   which keeps its rule that the NumPy reference is never called and asserts that the block launched on the core
-  (and launched nothing for a call with no work);
-- after the body, the test must have launched at least once on the core, so a test whose launches bypass
-  ``Kernel.simulate_batch`` fails instead of passing in the simulator.
+  (and launched nothing for a call with no work), and ``kernel_contract_checks.launches``, which records the
+  simulator calls of a block, by :func:`chip_launches`, which records its launches on the core;
+- a test passes only when the core did its work: its body launched on the core, a :func:`chip_only` witness
+  checked the launches, or the fixtures it reads launched on the core when they were set up. A test whose
+  launches bypass ``Kernel.simulate_batch`` fails instead of passing in the simulator.
 
-Tolerances are the simulator tests' own: nothing in the checks changes. ``exclude`` names simulator tests that
-do not launch a kernel (input validation that raises before any launch), with the reason.
+Tolerances are the simulator tests' own: nothing in the checks changes. ``exclude`` names simulator tests, or
+cases of one, that launch no kernel (input validation that raises before any launch, plan construction, an empty
+batch), with the reason.
 """
 
 import functools
@@ -44,7 +49,7 @@ from _pytest.fixtures import FixtureFunctionDefinition
 from _pytest.mark.structures import ParameterSet
 
 KEEP, DROP = 'simulator', ('compiled', 'chip')
-SIMULATOR_NAMES, COMPILED_NAMES = ('nki', 'level1'), ('trn2', 'level2')
+SIMULATOR_NAMES, COMPILED_NAMES = ('nki', 'level1'), ('trn2', 'level2', 'compiler')
 
 
 def _reference_files():
@@ -86,25 +91,66 @@ def chip_only(launch=True):
         assert scope.launches > before, 'no launch reached the NeuronCore'
     else:
         assert scope.launches == before, 'the NeuronCore launched for a call with no work'
+    scope.witnessed = True
 
 
 @contextmanager
-def on_chip(monkeypatch):
-    """Run the block with standalone launches on the core and the simulator witness replaced by :func:`chip_only`."""
+def chip_launches():
+    """Chip counterpart of ``kernel_contract_checks.launches``: records the function of each kernel the block
+    launches on the core."""
+    from neuron_sim.runtime import executor
+
+    device = executor._launch_on_device
+    calls = []
+
+    def observe(kernel, args):
+        calls.append(kernel.function)
+        return device(kernel, args)
+
+    executor._launch_on_device = observe
+    try:
+        yield calls
+    finally:
+        executor._launch_on_device = device
+
+
+@contextmanager
+def _routed():
+    """Standalone launches on the core, the simulator witnesses replaced by their chip counterparts (:func:`chip_only`,
+    :func:`chip_launches`); yields the scope."""
     from neuron_sim.runtime import executor
     from tests.support import kernel_contract_checks
 
-    monkeypatch.setattr(kernel_contract_checks, 'simulator_only', chip_only)
-    with executor.using('trainium') as scope:
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(kernel_contract_checks, 'simulator_only', chip_only)
+        patch.setattr(kernel_contract_checks, 'launches', chip_launches)
+        with executor.using('trainium') as scope:
+            scope.witnessed = False
+            yield scope
+
+
+@contextmanager
+def on_chip(setup_launches=0):
+    """Run the block on the core (:func:`_routed`) and require that the core did the work.
+
+    The block passes when it launched on the core, when a :func:`chip_only` witness in it checked the launches
+    (an empty batch launches nothing), or when the fixtures it uses launched on the core when they were set up
+    (``setup_launches``), as a module fixture that computes every frame once does.
+    """
+    with _routed() as scope:
         yield scope
-    assert scope.launches > 0, 'no launch reached the NeuronCore'
+    assert scope.launches > 0 or scope.witnessed or setup_launches > 0, 'no launch reached the NeuronCore'
+
+
+# (fixture name, fixture parameter) -> launches its setup sent to the core
+_SETUP = {}
 
 
 def _level(value):
     """'keep' for a simulator value, 'drop' for a compiled or chip one, None for an ordinary value.
 
     A value is a level by its mark, or, unmarked, by its name: ``'nki'`` / ``'level1'`` run in the simulator and
-    ``'trn2'`` / ``'level2'`` compile for trn2 in the simulator tests that name their levels so.
+    ``'trn2'`` / ``'level2'`` / ``'compiler'`` compile for trn2 in the simulator tests that name their levels so.
     """
     names = {mark.name for mark in getattr(value, 'marks', ())} if isinstance(value, ParameterSet) else set()
     if KEEP in names:
@@ -152,31 +198,75 @@ def _parametrize(mark):
     return pytest.mark.parametrize(mark.args[0], new, **kwargs).mark, True
 
 
-def _level_fixture(definition):
-    """A copy of fixture ``definition`` with its compiled parameters dropped, or None when it has no level."""
+def _fixture_level(definition):
+    """(params, ids) of fixture ``definition`` with its compiled parameters dropped, or None when it has no level."""
     marker = definition._fixture_function_marker
     if not marker.params:
         return None
     params, ids, level = _filtered(marker.params, marker.ids)
-    if not level:
-        return None
+    return (params, ids) if level else None
+
+
+def _param(request):
+    return getattr(request, 'param', None)
+
+
+def _routed_fixture(definition, name, params, ids):
+    """A copy of fixture ``definition`` whose setup and teardown launch on the core; records the setup launches."""
+    marker = definition._fixture_function_marker
+    original = definition._get_wrapped_function()
+    parameters = inspect.signature(original).parameters
+
+    def arguments_of(request, arguments):
+        if 'request' in parameters:
+            arguments['request'] = request
+        return arguments
+
+    if inspect.isgeneratorfunction(original):
+        def fixture(request, **arguments):
+            with _routed() as scope:
+                steps = original(**arguments_of(request, arguments))
+                value = next(steps)
+            _SETUP[name, _param(request)] = scope.launches
+            yield value
+            with _routed():
+                next(steps, None)
+    else:
+        def fixture(request, **arguments):
+            with _routed() as scope:
+                value = original(**arguments_of(request, arguments))
+            _SETUP[name, _param(request)] = scope.launches
+            return value
+
+    own = [inspect.Parameter('request', inspect.Parameter.POSITIONAL_OR_KEYWORD)]
+    fixture.__signature__ = inspect.Signature(own + [parameter for key, parameter in parameters.items()
+                                                     if key != 'request'])
+    fixture.__name__ = fixture.__qualname__ = original.__name__
+    if params is None:
+        params, ids = marker.params, marker.ids
     return pytest.fixture(scope=marker.scope, params=params, ids=ids, autouse=marker.autouse,
-                          name=marker.name)(definition._get_wrapped_function())
+                          name=marker.name)(fixture)
 
 
-def _replay(function, marks):
+def _replay(function, marks, level_fixtures, skips):
     parameters = inspect.signature(function).parameters
 
     @functools.wraps(function)
-    def test(monkeypatch, **arguments):
-        if 'monkeypatch' in parameters:
-            arguments['monkeypatch'] = monkeypatch
-        with on_chip(monkeypatch):
+    def test(request, **arguments):
+        if request.node.name in skips:
+            pytest.skip(skips[request.node.name])
+        if 'request' in parameters:
+            arguments['request'] = request
+        callspec = getattr(request.node, 'callspec', None)
+        values = callspec.params if callspec is not None else {}
+        setup = sum(_SETUP.get((name, values.get(name)), 0)
+                    for name in level_fixtures & set(request.fixturenames))
+        with on_chip(setup):
             function(**arguments)
 
-    own = [inspect.Parameter('monkeypatch', inspect.Parameter.POSITIONAL_OR_KEYWORD)]
+    own = [inspect.Parameter('request', inspect.Parameter.POSITIONAL_OR_KEYWORD)]
     test.__signature__ = inspect.Signature(own + [parameter for name, parameter in parameters.items()
-                                                  if name != 'monkeypatch'])
+                                                  if name != 'request'])
     del test.__wrapped__
     test.pytestmark = marks
     return test
@@ -185,18 +275,23 @@ def _replay(function, marks):
 def replay_module(simulator, namespace, exclude=None):
     """Put into ``namespace`` the fixtures of ``simulator`` and a chip replay of each simulator-level test.
 
-    Returns the names of the replayed tests. ``exclude`` maps simulator tests that launch no kernel to the reason.
+    Returns the names of the replayed tests. ``exclude`` maps simulator tests that launch no kernel to the reason:
+    a test name leaves the test out, a test id with its parameters (``'test_empty[0-2-1]'``) skips that case.
     """
     exclude = dict(exclude or {})
-    fixtures, level_names = {}, set()
-    for name, value in vars(simulator).items():
+    skips = {key: exclude.pop(key) for key in list(exclude) if '[' in key}
+    unused = {key.partition('[')[0] for key in skips}
+    definitions, levels = {}, {}
+    for key, value in vars(simulator).items():
         if isinstance(value, FixtureFunctionDefinition):
-            copy = _level_fixture(value)
-            fixtures[name] = copy or value
-            if copy is not None:
-                level_names.add(value._fixture_function_marker.name or name)
-    requires = {(value._fixture_function_marker.name or name): set(
-        inspect.signature(value._get_wrapped_function()).parameters) for name, value in fixtures.items()}
+            name = value._fixture_function_marker.name or key
+            definitions[name] = (key, value)
+            level = _fixture_level(value)
+            if level is not None:
+                levels[name] = level
+    level_names = set(levels)
+    requires = {name: set(inspect.signature(value._get_wrapped_function()).parameters)
+                for name, (_, value) in definitions.items()}
     changed = True
     while changed:
         changed = False
@@ -204,6 +299,11 @@ def replay_module(simulator, namespace, exclude=None):
             if name not in level_names and needs & level_names:
                 level_names.add(name)
                 changed = True
+    fixtures = {}
+    for name, (key, value) in definitions.items():
+        if name in level_names:
+            value = _routed_fixture(value, name, *levels.get(name, (None, None)))
+        fixtures[key] = value
     replayed = []
     for name, function in vars(simulator).items():
         if not name.startswith('test') or not inspect.isfunction(function) or function.__module__ != simulator.__name__:
@@ -225,14 +325,15 @@ def replay_module(simulator, namespace, exclude=None):
         if name in exclude:
             exclude.pop(name)
             continue
-        namespace[name] = _replay(function, marks)
+        unused.discard(name)
+        namespace[name] = _replay(function, marks, level_names, skips)
         replayed.append(name)
-    if exclude:
-        raise ValueError(f'{simulator.__name__} has no simulator-level tests {sorted(exclude)}')
+    if exclude or unused:
+        raise ValueError(f'{simulator.__name__} has no simulator-level tests {sorted({*exclude, *unused})}')
     if not replayed:
         raise ValueError(f'{simulator.__name__} has no simulator-level test to replay')
     namespace.update(fixtures)
     return replayed
 
 
-__all__ = ['chip_only', 'on_chip', 'replay_module']
+__all__ = ['chip_launches', 'chip_only', 'on_chip', 'replay_module']
