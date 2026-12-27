@@ -276,9 +276,10 @@ def build(reference, tets, G=1):
             results.append(result)
         return tuple(results)
 
+    # The kernel returns the eleven fields and a last tile with the face, surface-node and nonmanifold counts.
     return BoundaryKernel(BINDING.segment, BINDING.reads, BINDING.writes, G, cx.instructions, cx.slot_bytes,
                           kernel, shapes[:3], (np.float32, np.int32, np.float32),
-                          reference=reference.copy(), tets=tets.copy())
+                          output_names=(*BINDING.writes, 'lengths'), reference=reference.copy(), tets=tets.copy())
 
 
 def run(reference, tets, current, *, G=1):

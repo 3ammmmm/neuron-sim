@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="fem_mixed_pressure",
-    status="simulator",
+    status="chip",
     internal=False,
 )

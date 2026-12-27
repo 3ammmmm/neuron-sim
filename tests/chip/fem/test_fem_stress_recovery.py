@@ -1,0 +1,25 @@
+"""fem_stress_recovery on the NeuronCore: the simulator cases against the reference, with the simulator tolerances."""
+
+import pytest
+
+from tests.fem.core import test_fem_stress_recovery as simulator
+from tests.support.chip_mirror import device_only, on_chip
+
+pytestmark = pytest.mark.chip
+
+
+@pytest.mark.parametrize('case,nenv', simulator.CASES)
+def test_nki(case, nenv):
+    """The checks of ``simulator.test_trn2``, the compiled trn2 program: ``simulator.test_nki`` also pins the interface
+    stress to exactly [5, -3], a property of the simulator's host arithmetic that the compiled program does not have
+    either; the field tolerances are the same at every level."""
+    from neuron_sim.fem.core.fem_stress_recovery import kernel as recovery
+
+    data = simulator._frame(case, nenv)
+    expected = simulator.numpy_ref(**data)
+    with device_only() as launches:
+        actual = recovery.fem_stress_recovery(**data)
+    assert len(launches) == (nenv + 127) // 128
+    simulator._check(actual, expected)
+
+test_nki_rebind_last_environment = on_chip(simulator.test_nki_rebind_last_environment)

@@ -370,5 +370,9 @@ def build(saved, initial=None, G=1, *, capacity=None):
             results.append(result)
         return tuple(results)
 
+    # The ports are packed tables, not the binding's fields: name them for a launch on the device.
     return BatchKernel(BINDING.segment, BINDING.reads, BINDING.writes, G, cx.instructions, cx.slot_bytes,
-                       kernel, shapes[:6], (np.int32, np.float32) * 3, saved_shape=saved_shape, shape=shape)
+                       kernel, shapes[:6], (np.int32, np.float32) * 3,
+                       input_names=('bank', 'values', 'ids', 'fields', 'reset', 'dt'),
+                       output_names=('motion', 'prior', 'tets', 'final', 'history', 'stress', 'forces', 'nodal'),
+                       saved_shape=saved_shape, shape=shape)

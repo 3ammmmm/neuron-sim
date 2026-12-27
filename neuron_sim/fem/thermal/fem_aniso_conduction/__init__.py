@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="fem_aniso_conduction",
-    status="simulator",
+    status="chip",
     internal=False,
 )

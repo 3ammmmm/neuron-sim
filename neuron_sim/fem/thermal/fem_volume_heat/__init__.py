@@ -11,7 +11,7 @@ OPERATOR = Operator(
     static=("STAGES", "BINDING"),
     host=(),
     device_entry="fem_volume_heat",
-    status="simulator",
+    status="chip",
     internal=False,
     entries=(("fem_volume_conduction", "fem_volume_conduction",
               "Integrate material Fourier flux on reference tets and convection on current faces."),),
