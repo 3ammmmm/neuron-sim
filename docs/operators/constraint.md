@@ -15,13 +15,13 @@ The operators whose units live under `neuron_sim/constraint/` (`neuron_sim/const
 | `constraint_contact_frictionless` | One masked normal constraint per frictionless contact slot. | verified on Trainium | in the step |
 | `constraint_contact_pyramidal` | Opposing edge rows of each active pyramidal contact. | verified on Trainium | in the step |
 | `constraint_equality_connect` | Three translational constraint rows for each connect equality. | verified on Trainium | in the step |
-| `constraint_equality_joint` | One scalar equality constraint row per constrained joint or joint pair. | verified in the NKI simulator | in the step |
-| `constraint_equality_tendon` | Fixed-layout equality constraint rows coupling one or two tendon lengths. | verified in the NKI simulator | in the step |
+| `constraint_equality_joint` | One scalar equality constraint row per constrained joint or joint pair. | verified on Trainium | in the step |
+| `constraint_equality_tendon` | Fixed-layout equality constraint rows coupling one or two tendon lengths. | verified on Trainium | in the step |
 | `constraint_equality_weld` | Six constraint rows for each weld equality. | verified on Trainium | in the step |
 | `constraint_friction` | Friction-loss constraint rows for degrees of freedom and tendons. | verified on Trainium | in the step |
 | `constraint_limit_joint` | Joint-limit constraint rows for hinge, slide and ball joints. | verified on Trainium | in the step |
 | `constraint_limit_tendon` | Lower and upper tendon-limit constraint rows. | verified on Trainium | in the step |
-| `constraint_row_view` | Stable source-wise constraint records and untruncated J-transpose forces. | verified in the NKI simulator | `sim.query("constraint_row_view", sources=..., capacity=...)` |
+| `constraint_row_view` | Stable source-wise constraint records and untruncated J-transpose forces. | verified on Trainium | `sim.query("constraint_row_view", sources=..., capacity=...)` |
 | `equality_violation` | Position and rotation error of every equality constraint, read from the solved constraint rows. | reference only | `sim.query("equality_violation")` |
 | `loop_constraint_history` | Plan supported-loop history transfers without touching state or projection traces. | host code, no kernel | `sim.tool("loop_constraint_history")` |
 | `loop_edge_restart` | Host checkpoints for the maximal_loop_step exchange, not solver warm starts. | host code, no kernel | `sim.tool("loop_edge_restart", action=...)` |
@@ -29,8 +29,8 @@ The operators whose units live under `neuron_sim/constraint/` (`neuron_sim/const
 | `max_point_plane` | One bilateral point-on-plane row per maximal-coordinate pair. | reference only | in the step: `ns.rigid.Options(maximal=ns.rigid.MaximalBodies(..., joints=(ns.constraint.Joint('point_plane', ...),)))` (device "cpu" only); kernel by name: `ns.ops.run("max_point_plane", ...)` on cpu; on a device `kernel = ns.ops.build("max_point_plane", ...)`, then `ns.ops.launch(kernel, device=..., **ports)` |
 | `max_universal_limits` | Universal joint step with two bounded material angles. | reference only | in the step: `ns.rigid.Options(maximal=ns.rigid.MaximalBodies(..., joints=(ns.constraint.Joint('universal', params={'limits': ...}),)))` (device "cpu" only); kernel by name: `ns.ops.run("max_universal_limits", ...)` on cpu; on a device `kernel = ns.ops.build("max_universal_limits", ...)`, then `ns.ops.launch(kernel, device=..., **ports)` |
 | `maxcoord_latch` | Switchable fixed-frame projection, without pose integration or warm starting. | reference only | in the step: `ns.rigid.Options(maximal=ns.rigid.MaximalBodies(..., joints=(ns.constraint.Joint('latch', ...),)))` (device "cpu" only); kernel by name: `ns.ops.run("maxcoord_latch", ...)` on cpu; on a device `kernel = ns.ops.build("maxcoord_latch", ...)`, then `ns.ops.launch(kernel, device=..., **ports)` |
-| `maxcoord_loop_wake` | Wake dynamic islands and solve their point joints simultaneously. | verified in the NKI simulator | in the step: `Options(loop='wake', graph=..., inputs=..., wake=...)` |
-| `maxcoord_moving_loop` | Simultaneous mass-weighted recovery of point loops with prescribed supports. | verified in the NKI simulator | in the step: `Options(loop='moving', graph=..., inputs=...)` |
+| `maxcoord_loop_wake` | Wake dynamic islands and solve their point joints simultaneously. | verified on Trainium | in the step: `Options(loop='wake', graph=..., inputs=..., wake=...)` |
+| `maxcoord_moving_loop` | Simultaneous mass-weighted recovery of point loops with prescribed supports. | verified on Trainium | in the step: `Options(loop='moving', graph=..., inputs=...)` |
 | `maximal_axis_alignment` | Two-row compliant alignment of directed body axes. | reference only | in the step: `ns.rigid.Options(maximal=ns.rigid.MaximalBodies(..., joints=(ns.constraint.Joint('axis', ...),)))` (device "cpu" only); kernel by name: `ns.ops.run("maximal_axis_alignment", ...)` on cpu; on a device `kernel = ns.ops.build("maximal_axis_alignment", ...)`, then `ns.ops.launch(kernel, device=..., **ports)` |
 | `maximal_ball_joint` | One batched maximal-coordinate ball-joint velocity projection. | verified on Trainium | in the step when `Options(graph=...)` is set |
 | `maximal_breakable_joint` | Fixed-frame block sweeps with irreversible, per-joint load failure. | reference only | in the step: `ns.rigid.Options(maximal=ns.rigid.MaximalBodies(..., joints=ns.constraint.Sweep(joints, method='breakable')))` (device "cpu" only); kernel by name: `ns.ops.run("maximal_breakable_joint", ..., device="simulator")` |
@@ -50,8 +50,8 @@ The operators whose units live under `neuron_sim/constraint/` (`neuron_sim/const
 | `maximal_joint_step` | One ordered mixed joint sweep and a single maximal COM state commit. | verified on Trainium | by name: `ns.ops.run("maximal_joint_step", ...)`. selected through ns.rigid.Options(maximal=...), not through these options |
 | `maximal_joint_warmstart` | Transfer and replay maximal-coordinate joint impulses between frames. | reference only | in the step: `ns.rigid.Options(maximal=ns.rigid.MaximalBodies(..., joints=ns.constraint.Sweep(joints, warmstart=True)))` (device "cpu" only); kernel by name: `ns.ops.run("maximal_joint_warmstart", ..., device="simulator")` |
 | `maximal_loop_extension` | Opt-in recovery of an independent maximal-coordinate graph after integration. | verified on Trainium | in the step when `Options(graph=...)` is set |
-| `maximal_loop_step` | Runtime cycle selection and ordered point-joint recovery in one device launch. | verified in the NKI simulator | by name: `ns.ops.run("maximal_loop_step", ...)` on cpu; on a device `kernel = ns.ops.build("maximal_loop_step", ...)`, then `ns.ops.launch(kernel, device=..., **ports)`. loop recovery reuses its helpers; the operator itself never runs inside a step. On cpu it takes a LoopModel and its LoopData; on a device build it with ns.ops.build and launch it with ns.ops.launch |
-| `maximal_loop_sweep` | Static endpoint ownership and sequential maximal-coordinate equality sweeps. | verified in the NKI simulator | in the step when `Options(graph=...)` is set |
+| `maximal_loop_step` | Runtime cycle selection and ordered point-joint recovery in one device launch. | verified on Trainium | by name: `ns.ops.run("maximal_loop_step", ...)` on cpu; on a device `kernel = ns.ops.build("maximal_loop_step", ...)`, then `ns.ops.launch(kernel, device=..., **ports)`. loop recovery reuses its helpers; the operator itself never runs inside a step. On cpu it takes a LoopModel and its LoopData; on a device build it with ns.ops.build and launch it with ns.ops.launch |
+| `maximal_loop_sweep` | Static endpoint ownership and sequential maximal-coordinate equality sweeps. | verified on Trainium | in the step when `Options(graph=...)` is set |
 | `maximal_loop_velocity` | Frozen-pose point constraints with sequential shared-body velocity commits. | verified on Trainium | in the step when `Options(graph=...)` is set |
 | `maximal_mixed_joint_step` | Free motion, ordered maximal-coordinate joint sweeps and a single pose update. | reference only | in the step: `ns.rigid.Options(maximal=ns.rigid.MaximalBodies(..., joints=ns.constraint.Sweep(joints, method='iterated')))` (device "cpu" only); kernel by name: `ns.ops.run("maximal_mixed_joint_step", ..., device="simulator")` |
 | `maximal_motor` | One projected velocity-motor update per maximal-coordinate pair. | reference only | by name: `ns.ops.run("maximal_motor", ...)` on cpu; on a device `kernel = ns.ops.build("maximal_motor", ...)`, then `ns.ops.launch(kernel, device=..., **ports)`. run by the iterated and wake maximal sweeps (Sweep(method=...)); not selected on its own |
@@ -65,7 +65,7 @@ The operators whose units live under `neuron_sim/constraint/` (`neuron_sim/const
 | `maximal_swing_twist_limits` | Swing cone and twist interval sweeps for independent maximal-coordinate pairs. | reference only | in the step: `ns.rigid.Options(maximal=ns.rigid.MaximalBodies(..., joints=(ns.constraint.Joint('ball', params={'cone': ...}),)))` (device "cpu" only); kernel by name: `ns.ops.run("maximal_swing_twist_limits", ..., device="simulator")` |
 | `maximal_universal_joint` | Four-row maximal-coordinate universal joint projection. | reference only | in the step: `ns.rigid.Options(maximal=ns.rigid.MaximalBodies(..., joints=(ns.constraint.Joint('universal', ...),)))` (device "cpu" only); kernel by name: `ns.ops.run("maximal_universal_joint", ...)` on cpu; on a device `kernel = ns.ops.build("maximal_universal_joint", ...)`, then `ns.ops.launch(kernel, device=..., **ports)` |
 | `maximal_wake_solve` | Device wake decision, history ownership and ordered maximal-coordinate projection. | reference only | in the step: `ns.rigid.Options(maximal=ns.rigid.MaximalBodies(..., joints=ns.constraint.Sweep(joints, method='wake')))` (device "cpu" only); kernel by name: `ns.ops.run("maximal_wake_solve", ..., device="simulator")` |
-| `mixed_contact_dim_force` | Contact-only generalized constraint force from slot dimensions and compact assembled rows. | verified in the NKI simulator | `sim.query("mixed_contact_dim_force")` |
+| `mixed_contact_dim_force` | Contact-only generalized constraint force from slot dimensions and compact assembled rows. | verified on Trainium | `sim.query("mixed_contact_dim_force")` |
 | `partition_closed_loop` | Describe supported-loop transfers between independent shard snapshots. | host code, no kernel | `sim.tool("partition_closed_loop", before=..., after=...)` |
 | `step_maximal_joint` | Opt-in advance for a separate population of maximal-coordinate bodies. | verified on Trainium | by name: `ns.ops.locate("step_maximal_joint", "host")` holds `BINDING`, `MaximalJointAdvance`, `resident_extension`, `extension`, `enable`, `set_inputs`, `read_state`, `run`, `build`. selected through ns.rigid.Options(maximal=...), not through these options |
 | `supported_loop_step` | Resident and cyclic point joints share ordered device sweeps and independent loop state. | verified on Trainium | in the step when `Options(graph=...)` is set |
@@ -80,24 +80,24 @@ Building blocks are found and called by name like any operator; `ns.ops.list(int
 | `constraint_finish` | Constraint row weights and reference accelerations from assembled rows. | verified on Trainium |
 | `contact_force_row_ranges` | Per-slot constraint row indices and validity masks of contact forces in fixed-slot order. | verified on Trainium |
 | `efc_jac` | Point Jacobians of bodies and body pairs for constraint rows. | verified on Trainium |
-| `elliptic_contact_j_rows` | Single-contact elliptic frame projection on the caller's resident tiles. | verified in the NKI simulator |
-| `elliptic_slot_columns` | Project the two sliding directions of the contact frame at one physical contact slot. | verified in the NKI simulator |
-| `elliptic_slot_finish` | Finish preassembled rows using this frame's elliptic contact slot parameters. | verified in the NKI simulator |
-| `elliptic_slot_row_ranges` | Write elliptic rows directly into a caller's initialized constraint tile. | verified in the NKI simulator |
+| `elliptic_contact_j_rows` | Single-contact elliptic frame projection on the caller's resident tiles. | verified on Trainium |
+| `elliptic_slot_columns` | Project the two sliding directions of the contact frame at one physical contact slot. | verified on Trainium |
+| `elliptic_slot_finish` | Finish preassembled rows using this frame's elliptic contact slot parameters. | verified on Trainium |
+| `elliptic_slot_row_ranges` | Write elliptic rows directly into a caller's initialized constraint tile. | verified on Trainium |
 | `elliptic_slot_rows` | Write elliptic contact constraint Jacobian rows at fixed contact slots. | reference only |
 | `friction_finish` | Friction-only constraint rows assembled and finished in one resident kernel. | verified in the NKI simulator |
 | `frictionless_normal_row` | Frictionless contact projection for an already identified contact. | verified on Trainium |
 | `frictionless_position` | Position fields for one supplied active frictionless contact per environment. | reference only |
-| `frictionless_row_position` | Position and margin fields of one supplied frictionless contact row per environment. | verified in the NKI simulator |
-| `frictionless_slot_finish` | Finish active frictionless contact rows with the solver parameters of their fixed slots. | verified in the NKI simulator |
-| `frictionless_slot_jac_pos` | Normal Jacobian row and position of one supplied frictionless contact slot per environment. | verified in the NKI simulator |
+| `frictionless_row_position` | Position and margin fields of one supplied frictionless contact row per environment. | verified on Trainium |
+| `frictionless_slot_finish` | Finish active frictionless contact rows with the solver parameters of their fixed slots. | verified on Trainium |
+| `frictionless_slot_jac_pos` | Normal Jacobian row and position of one supplied frictionless contact slot per environment. | verified on Trainium |
 | `frictionless_slot_row` | Frictionless row fields from already populated fixed contact slots. | reference only |
 | `jdotv` | Jacobian time derivative times velocity for connect and weld reference accelerations. | verified on Trainium |
-| `normal_contact_row` | Emit one frictionless contact Jacobian row on the caller's SBUF tiles. | verified in the NKI simulator |
-| `normal_row_from_slot` | One frictionless contact row from a per-environment physical contact slot. | verified in the NKI simulator |
+| `normal_contact_row` | Emit one frictionless contact Jacobian row on the caller's SBUF tiles. | verified on Trainium |
+| `normal_row_from_slot` | One frictionless contact row from a per-environment physical contact slot. | verified on Trainium |
 | `pyramid_row_pair` | Opposing constraint Jacobian rows for one selected pyramidal friction direction. | verified on Trainium |
 | `pyramid_slot_finish` | Finish paired pyramid contact rows using the solver parameters of their physical slots. | verified in the NKI simulator |
 | `pyramid_slot_friction` | Assemble addressed pyramidal contact rows using this frame's compact friction records. | verified in the NKI simulator |
-| `pyramid_slot_jac` | Update only the pyramidal part of the constraint Jacobian from the physical contact records. | verified in the NKI simulator |
-| `pyramid_slot_row_ranges` | Write fixed-slot pyramidal pairs at their same-frame constraint addresses. | verified in the NKI simulator |
+| `pyramid_slot_jac` | Update only the pyramidal part of the constraint Jacobian from the physical contact records. | verified on Trainium |
+| `pyramid_slot_row_ranges` | Write fixed-slot pyramidal pairs at their same-frame constraint addresses. | verified on Trainium |
 | `pyramid_slot_rows` | Expand fixed pyramidal contact slots at their supplied row addresses. | reference only |

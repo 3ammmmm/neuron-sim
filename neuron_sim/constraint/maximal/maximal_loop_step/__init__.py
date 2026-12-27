@@ -11,6 +11,6 @@ OPERATOR = Operator(
             "make_data"),
     host=(),
     device_entry=None,
-    status="simulator",
+    status="chip",
     internal=False,
 )

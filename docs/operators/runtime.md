@@ -9,14 +9,14 @@ The operators whose units live under `neuron_sim/runtime/` (no option table): 16
 | Operator | Summary | Status | How it is reached |
 |---|---|---|---|
 | `check_state` | Per-environment bad-state check on position, velocity and acceleration magnitudes. | verified on Trainium | used by the engine or a public function |
-| `cone_step_resident` | Resident contact and constraint assembly, cone solve and Euler handoff. | verified in the NKI simulator | by name: `ns.ops.run("cone_step_resident", model, data, ..., device="trainium")` |
+| `cone_step_resident` | Resident contact and constraint assembly, cone solve and Euler handoff. | verified on Trainium | by name: `ns.ops.run("cone_step_resident", model, data, ..., device="trainium")` |
 | `environment_shards` | Place environments on shards and map field rows and records to global and shard-local addresses. | host code, no kernel | by name: `ns.ops.locate("environment_shards", "host")` holds `Shard`, `Address`, `EnvironmentShards`, `build` |
 | `fused_collision` | Collision group in one launch per 128*G environments on the five benchmark layouts. | verified on Trainium | used by the engine or a public function |
 | `fused_constraint_solve` | One constraint assembly and device-loop solve per batch, with rows exported after the solve. | verified on Trainium | used by the engine or a public function |
 | `fused_smooth` | One smooth forward launch per physical batch, with no inter-stage HBM traffic. | verified on Trainium | used by the engine or a public function |
 | `fused_step` | One or more forward/advance pairs sharing one SBUF lifetime graph. | verified on Trainium | used by the engine or a public function |
-| `integrate_finish_fused` | Post-solve stages through the advance, or through the immutable RK4 entry snapshot. | verified in the NKI simulator | used by the engine or a public function |
-| `render_delta_exchange` | Lossless device exchange of fixed-layout, external-slot-ordered snapshots. | verified in the NKI simulator | by name: `ns.ops.run("render_delta_exchange", ...)` on cpu; on a device `kernel = ns.ops.build("render_delta_exchange", ...)`, then `ns.ops.launch(kernel, device=..., **ports)` |
+| `integrate_finish_fused` | Post-solve stages through the advance, or through the immutable RK4 entry snapshot. | verified on Trainium | used by the engine or a public function |
+| `render_delta_exchange` | Lossless device exchange of fixed-layout, external-slot-ordered snapshots. | verified on Trainium | by name: `ns.ops.run("render_delta_exchange", ...)` on cpu; on a device `kernel = ns.ops.build("render_delta_exchange", ...)`, then `ns.ops.launch(kernel, device=..., **ports)` |
 | `resident_linesearch_args` | Bind one solver snapshot to the resident line-search leaf as a plan stage. | host code, no kernel | by name: `ns.ops.locate("resident_linesearch_args", "host")` holds `build` |
 | `resident_rk4_effects` | Describe the field permissions of the four forward evaluations of a resident RK4 step. | host code, no kernel | by name: `ns.ops.locate("resident_rk4_effects", "host")` holds `Names`, `Stage`, `Effects`, `build`, `validate` |
 | `shard_assignment` | Assign the rows of a logical environment batch to launches on ascending cores. | host code, no kernel | by name: `ns.ops.locate("shard_assignment", "host")` holds `Shard`, `assign_shards` |
