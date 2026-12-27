@@ -406,7 +406,7 @@ def _early_stores(cx):
     temporaries take its slot; the arithmetic does not change.
     """
     touched = []
-    for kind, sources, views, loads, ops, blocks in cx.blocks_list:
+    for _kind, sources, views, loads, ops, blocks in cx.blocks_list:
         found = set()
         _slots_named((sources, views, [slot for slot, _ in loads], ops, blocks), found)
         touched.append(found)

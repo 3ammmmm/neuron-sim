@@ -237,8 +237,8 @@ simulator or a chip.
   block alone and in the same order as before. Results are bit-for-bit the same. When `envs_per_partition` above 1
   does not fit, the fused step now stores each output to HBM right after the last block that touches it and reuses
   its SBUF, before it falls back to smaller box-box batches; G = 1 builds are unchanged. The boxstack scene on one
-  trn2 chip (8192 environments, `--fused --matrix-engine-hessian --steps-per-call 50`) goes from 7.6k to 53k
-  env-steps/s, 80k with `--envs-per-partition 2` (refused before: 234,864 bytes per partition, now 201,472) and 271k
+  trn2 chip (8192 environments, `--fused --matrix-engine-hessian --steps-per-call 50`) goes from 7.6k to 57k
+  env-steps/s, 87k with `--envs-per-partition 2` (refused before: 234,864 bytes per partition, now 201,472) and 344k
   with two environments per partition and `--convergence-exit`; the 50-step check against MuJoCo is unchanged.
 - The whole fused step runs models with position and velocity sensors (`sensor_pos_scalar`, `sensor_pos_frame`,
   `sensor_vel_scalar`, `sensor_vel_frame`) inside its program, with one or more environments per partition. Before,
