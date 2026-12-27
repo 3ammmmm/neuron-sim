@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="environment_clone",
-    status="simulator",
+    status="chip",
     internal=False,
 )

@@ -125,3 +125,63 @@ def test_stationary(dtype, slots):
     model = loader.put_model(mjm).cast(dtype)
     sources = _solve(mjm, (slots,), dtype, stationary=True)
     _check(mjm, model, elliptic_slot_finish(model, _freeze(mjm, model, sources, dtype)), sources, dtype)
+
+
+def _kernel_check(kernel, mjm, model, rows, sources):
+    from tests.support import kernel_contract_checks as _testing
+
+    with _testing.simulator_only():
+        actual = kernel.simulate(rows)
+    numpy_ref = elliptic_slot_finish(model, rows)
+    _testing.assert_kernel_fields('constraint_assemble', '*', {key: getattr(actual, key) for key in kernel.writes},
+                                  {key: getattr(numpy_ref, key) for key in kernel.writes})
+    _check(mjm, model, actual, sources, np.float32)
+    return actual
+
+
+@pytest.mark.simulator
+@pytest.mark.parametrize(('size', 'change'), [(1, 'solref'), (2, 'solimp'), (129, 'solreffriction')])
+def test_kernel_slot_finish(size, change):
+    """The kernel against the reference finish and MuJoCo, before and after the second slot's parameters change."""
+    from neuron_sim.constraint.contact_rows.elliptic_slot_finish import kernel as kernel_module
+
+    dtype = np.float32
+    layouts = tuple(((0, 2), (1, 3))[env % 2] for env in range(size))
+    mjm = _model(dtype)
+    model = loader.put_model(mjm).cast(dtype)
+    sources = _solve(mjm, layouts, dtype)
+    rows = _freeze(mjm, model, sources, dtype)
+    kernel = kernel_module.build(model, G=2 if size > 128 else 1)
+    before = _kernel_check(kernel, mjm, model, rows, sources)
+
+    slots = np.array([second for _, second in layouts])
+    value = {'solref': [.081, 1.35], 'solimp': [.32, .78, .064, .56, 3], 'solreffriction': [.093, .61]}[change]
+    value = np.array(value, dtype=dtype)
+    getattr(mjm, 'pair_' + change)[slots] = value
+    field = 'contact_' + change
+    params = getattr(rows, field).copy()
+    params[np.arange(rows.nenv), slots] = value
+    after = _kernel_check(kernel, mjm, model, rows.replace(**{field: params}), _solve(mjm, layouts, dtype))
+    target = rows.efc_active & (rows.efc_id == slots[:, None])
+    if change == 'solreffriction':
+        layout = layout_constraint.make_constraint_layout(model)
+        target &= np.arange(rows.efc_active.shape[1]) != layout.contact_efc_address[slots][:, None]
+    for key in OUTPUTS:
+        old, new = getattr(before, key), getattr(after, key)
+        np.testing.assert_array_equal(old[~target], new[~target])
+        if change != 'solimp' and key == 'efc_D':
+            np.testing.assert_array_equal(old[target], new[target])
+        else:
+            assert np.all(old[target] != new[target]), key
+
+
+@pytest.mark.simulator
+@pytest.mark.parametrize('slots', [(), (0, 1, 2, 3)], ids=['empty', 'full'])
+def test_kernel_stationary(slots):
+    from neuron_sim.constraint.contact_rows.elliptic_slot_finish import kernel as kernel_module
+
+    mjm = _model(np.float32)
+    model = loader.put_model(mjm).cast(np.float32)
+    sources = _solve(mjm, (slots,), np.float32, stationary=True)
+    rows = _freeze(mjm, model, sources, np.float32)
+    _kernel_check(kernel_module.build(model), mjm, model, rows, sources)

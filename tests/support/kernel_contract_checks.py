@@ -11,7 +11,7 @@ import numpy as np
 from neuron_sim import ops
 from neuron_sim.runtime import conv as _conv
 from neuron_sim.runtime import launcher, layout, loader
-from tests.support import chip_replay
+from tests.support import chip_replay, chip_replay_constraint
 from tests.support import fixtures as testing
 
 STAGES = {"subtree_vel": ("mj_fwdPosition", "mj_comVel"), "check_state": (), "velocity": ("mj_fwdPosition",),
@@ -63,10 +63,11 @@ def simulator_only(launch=True):
                  if unit.shape == "package" and unit.reference}
     numpy_ref |= {str(root.joinpath(*unit.module.split("."))) + ".py" for unit in units
                   if unit.shape == "module" and unit.reference and not unit.kernel}
-    # Inside tests.support.chip_replay.on_device(), or with the executor on 'trn', launches go to a NeuronCore and
-    # the device launch is the witness.
-    device = chip_replay.witness() is not None or executor.current() == 'trn'
-    witness = chip_replay.witness() or (executor._launch_on_device if device else backend.simulate_kernel).__code__
+    # Inside a chip replay (tests.support.chip_replay or chip_replay_constraint), or with the executor on 'trn',
+    # launches go to a NeuronCore and the device launch is the witness.
+    replay = chip_replay.witness() or chip_replay_constraint.witness()
+    device = replay is not None or executor.current() == 'trn'
+    witness = replay or (executor._launch_on_device if device else backend.simulate_kernel).__code__
     where = 'the Trainium core' if device else 'NKI simulator'
     called = False
     old = sys.getprofile()
