@@ -109,6 +109,7 @@ def test_select(results, case):
                                           {'raster_depth': np.full(depth[lanes].shape, distance, np.float32)})
 
 
+@pytest.mark.simulator
 def test_build_checks_the_geoms(scene):
     from neuron_sim.render.core import raster_sphere_cylinder_select as kernel
 
