@@ -24,7 +24,9 @@ test module, unchanged, and moves only the launches::
 :func:`on_chip` routes the launches and keeps the execution witness:
 
 - ``neuron_sim.runtime.executor.using('trainium')`` is entered, so ``Kernel.simulate_batch``, ``Kernel.simulate``
-  and every array-level entry that launches through them run on the core;
+  and every array-level entry that launches through them run on the core; a test that calls
+  ``nki.simulate(function)(*arrays)`` on a bare kernel function gets :func:`chip_simulate`, which compiles the
+  function for those inputs, runs it on the core and returns what ``nki.simulate`` would;
 - ``kernel_contract_checks.simulator_only``, the simulator tests' witness, is replaced by :func:`chip_only`,
   which keeps its rule that the NumPy reference is never called and asserts that the block launched on the core
   (and launched nothing for a call with no work), and ``kernel_contract_checks.launches``, which records the
@@ -49,7 +51,7 @@ from _pytest.fixtures import FixtureFunctionDefinition
 from _pytest.mark.structures import ParameterSet
 
 KEEP, DROP = 'simulator', ('compiled', 'chip')
-SIMULATOR_NAMES, COMPILED_NAMES = ('nki', 'level1'), ('trn2', 'level2', 'compiler')
+SIMULATOR_NAMES, COMPILED_NAMES = ('nki', 'level1'), ('trn2', 'level2', 'compiler', 'compiled')
 
 
 def _reference_files():
@@ -114,16 +116,90 @@ def chip_launches():
         executor._launch_on_device = device
 
 
+# (kernel function, input shapes and dtypes) -> (compiled kernel, loaded program, input keys by argument index)
+_PROGRAMS = {}
+
+
+def _program(function, args):
+    """Compile a bare ``nki.jit`` function for these inputs once per process and load it on the core."""
+    from tempfile import TemporaryDirectory
+
+    from neuron_sim.runtime import conv as _conv
+    from neuron_sim.runtime import device
+
+    key = (function, tuple((array.shape, array.dtype.str) for array in args))
+    if key not in _PROGRAMS:
+        runtime, _ = device._runtime()
+        names = tuple(f'arg{index}' for index in range(len(args)))
+        kernel = _conv.Kernel(f'chip_replay_{getattr(function, "__name__", "kernel")}', names, (), 1, {}, None,
+                              function, tuple(array.shape for array in args),
+                              tuple(array.dtype.type for array in args))
+        with TemporaryDirectory(prefix='chip_replay_') as folder:
+            compiled, tensors = device._compile_neff(kernel, folder)
+            model = runtime.NrtpyModel.load_from_neff(compiled.neff_path, core_id=device._CORE)
+        index = dict(zip(tensors, range(len(args)), strict=True))
+        if any(key.endswith('.must_alias_input') for key in model.input_tensors_info):
+            raise NotImplementedError(f'{kernel.segment}: an in-place output needs resident execution')
+        _PROGRAMS[key] = compiled, model, {key: index[key] for key in model.input_tensors_info}
+    return _PROGRAMS[key]
+
+
+def chip_simulate(function):
+    """Chip counterpart of ``nki.simulate`` for a bare kernel function: runs it on the core and returns its outputs
+    in the form ``nki.simulate`` returns them (one array or a tuple, as the function returns)."""
+    import numpy as np
+    from nki.compiler.driver import _build_nki_return_value
+    from nki.compiler.ncc_driver import copy_to_outputs
+
+    from neuron_sim.runtime import device, executor
+    from neuron_sim.sim import Sim
+
+    def run(*args, **kwargs):
+        if kwargs or not all(isinstance(array, np.ndarray) for array in args):
+            raise TypeError('chip_simulate launches a kernel function on arrays passed by position only')
+        compiled, model, sources = _program(function, args)
+        runtime, session = device._runtime()
+        buffers = Sim._buffers(executor._TRANSFERS)
+        uploaded, inputs = [], {}
+        for key, position in sources.items():
+            array = np.ascontiguousarray(args[position])
+            info = model.input_tensors_info[key]
+            if array.nbytes != info.size or array.dtype != np.dtype(info.dtype):
+                raise ValueError(f'input {position} is {array.nbytes} bytes of {array.dtype}; the compiled kernel '
+                                 f'expects {info.size} bytes of {np.dtype(info.dtype)}')
+            uploaded.append(buffers.write(array=array, name=f'arg{position}', core=device._CORE))
+            inputs[key] = uploaded[-1].tensor_ref
+        specs = [spec for spec in compiled.output_specs if spec is not None]
+        results, outputs = [], {}
+        for spec in specs:
+            info = model.output_tensors_info[spec.name]
+            ref = session.allocate_tensor(size=info.size, core_id=device._CORE, name=spec.name)
+            results.append(runtime.NrtpyTensor(ref, tuple(info.shape), np.dtype(info.dtype), spec.name))
+            outputs[spec.name] = results[-1].tensor_ref
+        session.execute(model.model_ref, inputs, outputs)
+        scope = executor._SCOPE.get()
+        if scope is not None:
+            scope.launches += 1
+        arrays = compiled.prepare_outputs()
+        copy_to_outputs([buffers.read(tensor) for tensor in results], specs, arrays)
+        return _build_nki_return_value(compiled, arrays)
+
+    return run
+
+
 @contextmanager
 def _routed():
     """Standalone launches on the core, the simulator witnesses replaced by their chip counterparts (:func:`chip_only`,
-    :func:`chip_launches`); yields the scope."""
+    :func:`chip_launches`) and ``nki.simulate`` by :func:`chip_simulate`; yields the scope."""
+    import nki
+
     from neuron_sim.runtime import executor
     from tests.support import kernel_contract_checks
 
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(kernel_contract_checks, 'simulator_only', chip_only)
         patch.setattr(kernel_contract_checks, 'launches', chip_launches)
+        patch.setattr(nki, 'simulate', chip_simulate)
         with executor.using('trainium') as scope:
             scope.witnessed = False
             yield scope
@@ -150,7 +226,7 @@ def _level(value):
     """'keep' for a simulator value, 'drop' for a compiled or chip one, None for an ordinary value.
 
     A value is a level by its mark, or, unmarked, by its name: ``'nki'`` / ``'level1'`` run in the simulator and
-    ``'trn2'`` / ``'level2'`` / ``'compiler'`` compile for trn2 in the simulator tests that name their levels so.
+    ``'trn2'`` / ``'level2'`` / ``'compiler'`` / ``'compiled'`` compile for trn2 in the simulator tests that name their levels so.
     """
     names = {mark.name for mark in getattr(value, 'marks', ())} if isinstance(value, ParameterSet) else set()
     if KEEP in names:
@@ -174,9 +250,14 @@ def _strip(value):
 
 
 def _filtered(values, ids=None):
-    """(values, ids, is_level) with the compiled values dropped and the simulator marks stripped."""
+    """(values, ids, is_level) with the compiled values dropped and the simulator marks stripped.
+
+    Unmarked values are classified by their ids when the ids name the levels (``ids=['nki', 'trn2']``).
+    """
     values = list(values)
     levels = [_level(value) for value in values]
+    if not any(levels) and isinstance(ids, (list, tuple)) and len(ids) == len(values):
+        levels = [_level(name) for name in ids]
     if not any(levels):
         return values, ids, False
     kept = [index for index, level in enumerate(levels) if level != 'drop']
@@ -336,4 +417,4 @@ def replay_module(simulator, namespace, exclude=None):
     return replayed
 
 
-__all__ = ['chip_launches', 'chip_only', 'on_chip', 'replay_module']
+__all__ = ['chip_launches', 'chip_only', 'chip_simulate', 'on_chip', 'replay_module']

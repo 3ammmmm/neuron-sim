@@ -1,0 +1,10 @@
+"""post_leaf_force_balance on the NeuronCore: the simulator tests' inputs, reference and checks, every launch on the core."""
+
+import pytest
+
+from tests.solver.postconstraint import test_post_leaf_force_balance as simulator
+from tests.support import chip_replay
+
+pytestmark = pytest.mark.chip
+
+chip_replay.replay_module(simulator, globals())
