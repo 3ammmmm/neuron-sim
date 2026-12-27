@@ -11,6 +11,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="pbd_compliance_switch",
-    status="simulator",
+    status="chip",
     internal=False,
 )

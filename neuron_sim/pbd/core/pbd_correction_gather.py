@@ -19,7 +19,7 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="pbd_correction_gather",
-    status="simulator",
+    status="chip",
     internal=False,
 )
 

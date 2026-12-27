@@ -318,16 +318,16 @@ def _kernel_check(inputs, got):
 @pytest.mark.simulator
 @pytest.mark.parametrize('case,env,rounds,budget', CASES)
 def test_nki(case, env, rounds, budget):
-    import nki
+    from neuron_sim.runtime import executor
 
     from neuron_sim.runtime import conv as _conv
     from neuron_sim.pbd.scheduling.pbd_dynamic_coloring import kernel
 
     inputs = _inputs(case, env, rounds, budget)
     model, frame = kernel.bind(*inputs)
-    with patch.object(nki, 'simulate', wraps=nki.simulate) as simulate:
+    with patch.object(executor, 'launch', wraps=executor.launch) as launched:
         got, info = _conv.run_segment(model, frame, kernel.BINDING.segment)
-    assert simulate.call_count == (env + 127) // 128
+    assert launched.call_count == (env + 127) // 128
     assert info['executed'] == 'simulator' and info['kernel_module'] == ops.label('pbd_dynamic_coloring', 'kernel')
     assert info['instructions']['DMA'] > 0
     _kernel_check(inputs, got)

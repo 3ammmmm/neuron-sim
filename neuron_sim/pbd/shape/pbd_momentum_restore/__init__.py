@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="pbd_momentum_restore",
-    status="simulator",
+    status="chip",
     internal=False,
 )

@@ -16,16 +16,16 @@ STAR = np.array([[3, 0], [1, 3], [3, 2], [4, 3]])
 
 
 def _check(pairs, mass, first, second, solvable):
-    import nki
+    from neuron_sim.runtime import executor
 
     from neuron_sim.pbd.core import pbd_correction_gather as kernel
 
     inputs = pairs, mass, first, second, solvable
     snapshots = [value.copy() for value in inputs]
     expected, counts = pbd_gather_corrections(*inputs)
-    with patch.object(nki, 'simulate', wraps=nki.simulate) as simulate:
+    with patch.object(executor, 'launch', wraps=executor.launch) as launched:
         total, count = kernel.pbd_correction_gather(*inputs)
-    assert simulate.call_count == (len(mass) + 127) // 128
+    assert launched.call_count == (len(mass) + 127) // 128
     for value, before in zip(inputs, snapshots, strict=True):
         np.testing.assert_array_equal(value, before, strict=True)
     np.testing.assert_array_equal(count, counts, strict=True)

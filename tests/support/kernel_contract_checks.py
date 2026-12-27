@@ -48,9 +48,13 @@ def simulator_only(launch=True):
     """Test-only execution witness; fail even when a fallback agrees numerically.
 
     The reference is never allowed to run. ``launch=False`` is for calls with no kernel work (every sampled
-    output has zero elements): there the simulator must not launch either.
+    output has zero elements): there the simulator must not launch either. Inside ``executor.using('trn')``
+    (a simulator test run again on the chip, ``tests/support/chip_rerun.py``) the witness is the device launch
+    of ``neuron_sim.runtime.executor`` instead of the simulator.
     """
     import nki._simulator as backend
+
+    from neuron_sim.runtime import executor
 
     root = Path(_conv.__file__).resolve().parents[2]
     units = [ops.get(name) for name in ops.names(internal=True)]
@@ -58,7 +62,9 @@ def simulator_only(launch=True):
                  if unit.shape == "package" and unit.reference}
     numpy_ref |= {str(root.joinpath(*unit.module.split("."))) + ".py" for unit in units
                   if unit.shape == "module" and unit.reference and not unit.kernel}
-    witness = backend.simulate_kernel.__code__
+    device = executor.current() == 'trn'
+    witness = (executor._launch_on_device if device else backend.simulate_kernel).__code__
+    where = 'the Trainium core' if device else 'NKI simulator'
     called = False
     old = sys.getprofile()
 
@@ -66,7 +72,7 @@ def simulator_only(launch=True):
         nonlocal called
         if event == "call":
             if frame.f_code.co_filename in numpy_ref:
-                raise AssertionError("simulator called the reference")
+                raise AssertionError(("device run" if device else "simulator") + " called the reference")
             called |= frame.f_code is witness
         if old is not None:                 # a nested witness: the enclosing one sees the same calls
             old(frame, event, arg)
@@ -77,9 +83,9 @@ def simulator_only(launch=True):
     finally:
         sys.setprofile(old)
     if launch:
-        assert called, "NKI simulator did not execute"
+        assert called, f"{where} did not execute"
     else:
-        assert not called, "NKI simulator launched for a call with no work"
+        assert not called, f"{where} launched for a call with no work"
 
 
 def resident_view(model, data):

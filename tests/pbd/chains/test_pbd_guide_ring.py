@@ -358,7 +358,7 @@ def _compare(data, actual, expected):
 @pytest.fixture(params=[pytest.param('nki', marks=pytest.mark.simulator),
                         pytest.param('trn2', marks=pytest.mark.compiled)])
 def run(request, tmp_path):
-    import nki
+    from neuron_sim.runtime import executor
 
     from neuron_sim.pbd.chains.pbd_guide_ring import kernel as ring
 
@@ -369,9 +369,9 @@ def run(request, tmp_path):
         calls += 1
         expected = reference(**data)
         if request.param == 'nki':
-            with patch.object(nki, 'simulate', wraps=nki.simulate) as simulate:
+            with patch.object(executor, 'launch', wraps=executor.launch) as launched:
                 actual = ring.pbd_guide_ring(**data)
-            assert simulate.call_count == (len(data['position']) + 127) // 128
+            assert launched.call_count == (len(data['position']) + 127) // 128
         else:
             actual = _compiled(data, tmp_path / str(calls))
         _compare(data, actual, expected)

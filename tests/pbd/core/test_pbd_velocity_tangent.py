@@ -379,14 +379,16 @@ def test_nki_public_launch(monkeypatch):
     data['velocity'][:, 2, 0] = np.arange(129) / 32
     data['side'][:, 0] = 1
     expected = reference(**data)
+    from neuron_sim.runtime import executor
+
     launches = []
-    simulate = tangent.nki.simulate
+    launch = executor.launch
 
-    def track(function):
-        launches.append(function)
-        return simulate(function)
+    def track(kernel, *args):
+        launches.append(kernel.function)
+        return launch(kernel, *args)
 
-    monkeypatch.setattr(tangent.nki, 'simulate', track)
+    monkeypatch.setattr(executor, 'launch', track)
     _kernel_check(data, tangent.pbd_velocity_tangent(**data), expected)
     assert len(launches) == 2 and launches[0] is launches[1]
     data['side'][0, 1] = 2

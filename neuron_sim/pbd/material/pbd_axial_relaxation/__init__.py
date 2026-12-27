@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="pbd_axial_relaxation",
-    status="simulator",
+    status="chip",
     internal=False,
 )

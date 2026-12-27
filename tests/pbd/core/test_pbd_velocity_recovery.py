@@ -113,15 +113,15 @@ def _compare(actual, expected):
 
 
 def _run(inputs):
-    import nki
+    from neuron_sim.runtime import executor
 
     from neuron_sim.pbd.core.pbd_velocity_recovery import kernel
 
     snapshots = [array.copy() for array in inputs]
     expected = reference(*inputs)
-    with patch.object(nki, 'simulate', wraps=nki.simulate) as simulate, np.errstate(all='raise'):
+    with patch.object(executor, 'launch', wraps=executor.launch) as launched, np.errstate(all='raise'):
         actual = kernel.pbd_velocity_recovery(*inputs)
-    assert simulate.call_count == (len(expected) + 127) // 128
+    assert launched.call_count == (len(expected) + 127) // 128
     assert actual.dtype == np.float32 and actual.shape == expected.shape
     for array, before in zip(inputs, snapshots, strict=True):
         np.testing.assert_array_equal(array, before, strict=True)

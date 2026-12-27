@@ -11,6 +11,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="pbd_dynamic_topology",
-    status="simulator",
+    status="chip",
     internal=False,
 )
