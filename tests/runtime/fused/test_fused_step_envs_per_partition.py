@@ -116,15 +116,23 @@ def test_capsule_box_hand_fits_two_per_partition():
 
 @pytest.mark.simulator
 def test_unpacked_slots_retry_with_smaller_products():
-    """Boxstack with island Newton fits two per partition only after the packing retry: every temporary fits,
-    the first packing does not, and the matrix-vector scratch is held back on the next build."""
+    """Boxstack with island Newton at two per partition, on an SBUF held to 195,000 bytes/partition, fits only
+    after the packing retry: every temporary fits, the first packing does not, and the matrix-vector scratch is
+    held back on the next build.
+
+    At the real capacity the island solve now borrows efc_J and the step packs at the first try (live peak
+    200,936, packed 200,960), so the capacity is lowered to put the build back where the retry is needed (live
+    peak 194,792, first packing over 195,000); the retried build packs in 193,672.
+    """
     from neuron_sim.runtime import conv as _conv
     from neuron_sim.runtime.fused import fused_step
     from neuron_sim.solver.newton import hessian_matrix_engine
 
-    source = testing.model('boxstack')
-    source.opt.iterations, source.opt.ls_iterations = 2, 3
-    model = loader.put_model(source).cast(np.float32)
+    def boxstack():
+        source = testing.model('boxstack')
+        source.opt.iterations, source.opt.ls_iterations = 2, 3
+        return loader.put_model(source).cast(np.float32)
+
     packings = []
     allocate = hessian_matrix_engine.slot_allocation
 
@@ -133,11 +141,14 @@ def test_unpacked_slots_retry_with_smaller_products():
             packings.append(cx.reserve)
         return allocate(cx)
 
+    kernel = fused_step.build(boxstack(), G=2)
+    assert kernel.footprint['sbuf_bytes'] + kernel.footprint['identity_bytes'] <= _conv.CAPACITY
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(hessian_matrix_engine, 'slot_allocation', record)
-        kernel = fused_step.build(model, G=2)
-    assert packings[0] == 0 and packings[-1] > 0
-    assert kernel.footprint['sbuf_bytes'] + kernel.footprint['identity_bytes'] <= _conv.CAPACITY
+        patch.setattr(_conv, 'CAPACITY', 195_000)
+        kernel = fused_step.build(boxstack(), G=2)
+        assert packings[0] == 0 and packings[-1] > 0
+        assert kernel.footprint['sbuf_bytes'] + kernel.footprint['identity_bytes'] <= _conv.CAPACITY
 
 
 @pytest.mark.simulator

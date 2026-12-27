@@ -402,8 +402,10 @@ def test_data_wrapper(model_path):
     assert (kernel.segment, kernel.reads, kernel.writes) == ('sensor', binding.reads, binding.writes)
     layout = sensor.table(model, set(model.sensor_type))
     want = numpy_ref.put(data, layout, numpy_ref.apply_cutoff(layout, data.sensordata[:, layout.address]))
-    with _testing.simulator_only():
+    # No sensors (nsensordata = 0): sensordata is empty, so nothing launches (Kernel.idle).
+    with _testing.simulator_only(launch=bool(model.nsensordata)):
         got = kernel.simulate(data)
+    assert got.sensordata.shape == data.sensordata.shape
     np.testing.assert_array_equal(got.sensordata, want.sensordata)
     for group in (1, 4):
         _testing.check_capacity('_sensor', model_path, group)
