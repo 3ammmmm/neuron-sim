@@ -85,21 +85,41 @@ def trainium():
     assert scope.launches > 0, 'the module launched nothing on the chip'
 
 
+def launch_built(built, args, compiled, folder):
+    """Stand-in for the simulator tests' ``execute(built, args, compiled, folder)`` that calls the simulator directly:
+    the built kernel launches through ``Kernel.simulate_batch``, which goes to the chip inside :func:`trainium`."""
+    assert not compiled, 'a compiled-level case runs on the host, never on the chip'
+    return built.simulate_batch(*args)
+
+
 def launches():
     """How many kernels the module has launched on the chip so far (the counterpart of counting simulator calls)."""
     return _STATE['scope'].launches
 
 
-def replay(name, namespace, skip=()):
+def replay(name, namespace, skip=(), direct=()):
     """Copy the tests and fixtures of simulator test module ``name`` into the chip module ``namespace``.
 
     A test or fixture the chip module already defines is kept: a simulator test that counts simulator calls
     is restated there with :func:`launches`.
 
     ``skip`` names tests that cannot say anything on the chip (a kernel mutated in place, which the
-    compiled-program cache would not see); each one is listed with its reason in the chip module.
+    compiled-program cache would not see); each one is listed with its reason in the chip module. ``direct`` names
+    the module-level helpers of the simulator module that call ``nki.simulate`` themselves with the signature of
+    ``execute(built, args, compiled, folder)``; inside the chip module they are :func:`launch_built`.
     """
     module = import_module(name)
+    if direct:
+        @pytest.fixture(scope='module', autouse=True)
+        def direct_launches(trainium):
+            saved = {key: getattr(module, key) for key in direct}
+            for key in direct:
+                setattr(module, key, launch_built)
+            yield
+            for key, value in saved.items():
+                setattr(module, key, value)
+
+        namespace['direct_launches'] = direct_launches
     for key, value in vars(module).items():
         if key in skip:
             continue

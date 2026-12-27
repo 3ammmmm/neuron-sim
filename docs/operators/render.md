@@ -121,10 +121,10 @@ Building blocks are found and called by name like any operator; `ns.ops.list(int
 | `pathtrace_surface` | Gather the material, emission and light index of the geom each ray hit, apply its base colour, emission, roughness, metallic and normal textures, and test alpha cutouts. | reference only |
 | `pathtrace_triangle_hit` | Nearest triangle hit of candidate (ray, mesh tile) rows: distance, global face index and barycentric weights, the tile faces tested together on the tensor engine; a constant-table form for fused kernels. | reference only |
 | `pathtrace_wavefront` | Camera rays, a fused primitive and mesh intersection, hit setup, shadow-ray tests and alpha cutout re-traces of the path tracer, one ray per lane in the resident lane layout. | reference only |
-| `raster_capsule_pixel` | Arbitrate one world-space pixel ray against a posed capsule and keep the nearer hit. | verified in the NKI simulator |
+| `raster_capsule_pixel` | Arbitrate one world-space pixel ray against a posed capsule and keep the nearer hit. | verified on Trainium |
 | `raster_cylinder_depth` | Arbitrate one camera ray between a posed cylinder and a retained camera-space primitive. | verified in the NKI simulator |
 | `raster_device` | Adapter from resident 128-environment batches to the pixel-parallel raster leaf. | verified on Trainium |
-| `raster_ellipsoid_pixel` | Arbitrate one world-space pixel ray against a posed ellipsoid and keep the nearer hit. | verified in the NKI simulator |
+| `raster_ellipsoid_pixel` | Arbitrate one world-space pixel ray against a posed ellipsoid and keep the nearer hit. | verified on Trainium |
 | `raster_planar_tile_depth` | Pixel-parallel nearest-depth reduction over one retained planar raster tile. | verified in the NKI simulator |
-| `raster_plane_sphere_pixel` | Resolve one retained camera-space primitive against one sphere for a single pixel. | verified in the NKI simulator |
+| `raster_plane_sphere_pixel` | Resolve one retained camera-space primitive against one sphere for a single pixel. | verified on Trainium |
 | `raster_sphere_cylinder_select` | Select the nearest sphere or cylinder hit on one world-space pixel ray per lane. | verified in the NKI simulator |
