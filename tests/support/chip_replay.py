@@ -17,8 +17,12 @@ chip executed, and the reference is still forbidden to run.
     pytestmark = pytest.mark.chip
     globals().update(replay('tests.actuation.drives.test_drive_lag'))
 
-It returns the module's fixtures unchanged and one wrapper per test that carries the ``simulator`` marker (on the
-function or as the module's ``pytestmark``), with the same parameters, run inside :func:`on_device`. A case whose
+It returns the module's fixtures and one wrapper per test that carries the ``simulator`` marker (on the function
+or as the module's ``pytestmark``), with the same parameters, run inside :func:`on_device`. Each fixture keeps its
+scope, parameters and name, and its body (the setup, and the teardown after a ``yield``) runs inside
+:func:`on_device` too: a fixture that launches the kernel and hands the outputs to the tests launches it on the
+chip, so those tests check the chip's outputs. A test case passes as a chip test only when a kernel launch reached
+the chip in its own body or in a fixture whose value it takes; otherwise it is skipped with the reason. A case whose
 parameter is marked ``compiled`` and not ``simulator`` (the compiled-program level of the same test) is skipped:
 that level runs with the simulator tests, and here every launch is already a compiled program on the chip.
 
@@ -45,6 +49,7 @@ _LOCK = Lock()
 _PROGRAMS = {}
 _ACTIVE = []
 _FOLDER = None
+_FIXTURE_LAUNCHES = {}                  # id(fixture value) -> (value, launches): the value is kept so its id stays its own
 
 
 class Counter:
@@ -195,13 +200,53 @@ def _is_fixture(value):
     return type(value).__name__ == 'FixtureFunctionDefinition' or hasattr(value, '_pytestfixturefunction')
 
 
+def _fixture_launches(values):
+    """The device launches that produced these fixture values (0 for a value no :func:`_on_device_fixture` made)."""
+    return sum(_FIXTURE_LAUNCHES.get(id(value), (None, 0))[1] for value in values)
+
+
+def _note(value, launches):
+    if launches and value is not None and not isinstance(value, (bool, int, float, str, bytes)):
+        _FIXTURE_LAUNCHES[id(value)] = value, launches
+
+
+def _on_device_fixture(value):
+    """``value`` (a fixture definition) with its body run inside :func:`on_device`: same scope, parameters, ids,
+    autouse and name. A value it returns after launching on the chip is noted, so a test taking it counts those
+    launches."""
+    marker = getattr(value, '_fixture_function_marker', None)
+    function = getattr(value, '_fixture_function', None)
+    if marker is None or function is None:
+        raise TypeError(f'{value!r}: chip replay needs a pytest fixture definition (pytest 8.4 or later)')
+    if inspect.isgeneratorfunction(function):
+        @functools.wraps(function)
+        def body(*args, **kwargs):
+            steps = function(*args, **kwargs)
+            with on_device() as counter:
+                result = next(steps)
+            _note(result, counter.launches + _fixture_launches(kwargs.values()))
+            yield result
+            with on_device():
+                for _ in steps:
+                    raise RuntimeError(f'fixture {value.name} yields more than once')
+    else:
+        @functools.wraps(function)
+        def body(*args, **kwargs):
+            with on_device() as counter:
+                result = function(*args, **kwargs)
+            _note(result, counter.launches + _fixture_launches(kwargs.values()))
+            return result
+    return pytest.fixture(scope=marker.scope, params=marker.params, autouse=marker.autouse, ids=marker.ids,
+                          name=value.name)(body)
+
+
 def _wrap(test, inherited, whole):
     """``whole``: every case of the test is a simulator case (the function or its module carries the marker)."""
     @functools.wraps(test)
     def chip_test(*args, **kwargs):
         with on_device() as counter:
             test(*args, **kwargs)
-        if not counter.launches:
+        if not (counter.launches or _fixture_launches(kwargs.values())):
             pytest.skip('this case launches no kernel')
 
     chip_test.chip_replay_whole = whole
@@ -241,7 +286,8 @@ def replay(module_name):
         before = len(marked_fixtures)
         marked_fixtures |= {name for name, used in arguments.items() if marked_fixtures & used}
         grown = len(marked_fixtures) > before
-    found = dict(fixtures, chip_replay_case=chip_replay_case)
+    found = {name: _on_device_fixture(value) for name, value in fixtures.items()}
+    found['chip_replay_case'] = chip_replay_case
     for name, value in vars(module).items():
         if not (name.startswith('test') and inspect.isfunction(value) and value.__module__ == module.__name__):
             continue
