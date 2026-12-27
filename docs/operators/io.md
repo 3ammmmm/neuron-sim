@@ -11,25 +11,25 @@ The operators whose units live under `neuron_sim/io/` (no option table): 46 publ
 | `archive_model_compat` | Check structural compatibility of an archived model with a target model and remap saved state. | host code, no kernel | by name: `ns.ops.locate("archive_model_compat", "host")` holds `STATE_AXES`, `Difference`, `Compatibility`, `check_model_compatibility`, `describe_structure`, `compare_structure`, `restore_compatible_state` |
 | `archive_restore_transaction` | All-or-nothing restore of a decoded, full host Data snapshot. | host code, no kernel | by name: `ns.ops.locate("archive_restore_transaction", "host")` holds `archive_restore_transaction` |
 | `archive_schema` | Describe, fingerprint and compare the raw host Data layout that an archive was written with. | host code, no kernel | by name: `ns.ops.locate("archive_schema", "host")` holds `describe_layout`, `layout_fingerprint`, `Difference`, `compare_layouts` |
-| `body_mass_redistribution` | Per-environment mass redistribution within body groups, preserving group mass and first moments. | verified in the NKI simulator | used by the engine or a public function |
+| `body_mass_redistribution` | Per-environment mass redistribution within body groups, preserving group mass and first moments. | verified on Trainium | used by the engine or a public function |
 | `checkpoint_branch_ownership` | Restores independent Sim branches from one checkpoint and rejects shared Data storage. | verified on Trainium | by name: `ns.ops.locate("checkpoint_branch_ownership", "host")` holds `check_branch_ownership`, `restore_branch`, `restore_branches` |
 | `checkpoint_step_extension` | Integration checkpoints for public Sim batches with optional StepExtensions. | verified on Trainium | by name: `ns.ops.locate("checkpoint_step_extension", "host")` holds `save_state`, `identity_fields`, `restore_state`, `forward_placed` |
 | `env_random_stream` | Counter-based environment samples using Philox4x32-10, with runtime keys and per-row commit. | verified on Trainium | used by the engine or a public function |
-| `environment_clone` | Clone environment rows into distinct destinations, inheriting or resetting named fields. | verified in the NKI simulator | by name: `ns.ops.run("environment_clone", ...)` |
+| `environment_clone` | Clone environment rows into distinct destinations, inheriting or resetting named fields. | verified on Trainium | by name: `ns.ops.run("environment_clone", ...)` |
 | `environment_randomization` | Stateless per-environment perturbations of scalar joint positions and velocities at reset. | reference only | used by the engine or a public function |
-| `free_body_randomization` | Indexed free-joint position, orientation and velocity resets in the reference body's local frame. | verified in the NKI simulator | used by the engine or a public function |
-| `joint_reset_sample` | Reset the scalar joint positions and velocities of selected environments from uniform samples. | verified in the NKI simulator | used by the engine or a public function |
-| `payload_randomization` | Compose mounted payload mass, center of mass and inertia into immutable body parameters per environment. | verified in the NKI simulator | used by the engine or a public function |
+| `free_body_randomization` | Indexed free-joint position, orientation and velocity resets in the reference body's local frame. | verified on Trainium | used by the engine or a public function |
+| `joint_reset_sample` | Reset the scalar joint positions and velocities of selected environments from uniform samples. | verified on Trainium | used by the engine or a public function |
+| `payload_randomization` | Compose mounted payload mass, center of mass and inertia into immutable body parameters per environment. | verified on Trainium | used by the engine or a public function |
 | `randomization_restart` | Save and restore randomize_step stream state as named, pickle-free arrays. | host code, no kernel | by name: `ns.ops.locate("randomization_restart", "host")` holds `save_randomization`, `restore_randomization` |
 | `randomize_com_entry` | Centre-of-mass positions from the current pose and the three committed randomized body parameters. | verified on Trainium | used by the engine or a public function |
 | `randomize_contact_material` | Grouped per-environment perturbations of shared geom materials, with identity matching and commit. | verified on Trainium | used by the engine or a public function |
 | `randomize_inertia` | Transactional per-environment mass-distribution resets from immutable baseline body tensors. | verified on Trainium | used by the engine or a public function |
 | `randomize_material_entry` | Install committed geometry material tables, then mix the active implicit contacts. | verified on Trainium | used by the engine or a public function |
 | `randomize_step` | Sample one addressed block per environment and optionally install material and inertia overrides. | verified on Trainium | used by the engine or a public function |
-| `reset_state_bank` | Draw a weighted record from a shared state bank for each requested environment and restore it. | verified in the NKI simulator | used by the engine or a public function |
-| `rigid_scene_reset` | Apply one rigid transform and added velocity to the free roots of selected environments. | verified in the NKI simulator | used by the engine or a public function |
+| `reset_state_bank` | Draw a weighted record from a shared state bank for each requested environment and restore it. | verified on Trainium | used by the engine or a public function |
+| `rigid_scene_reset` | Apply one rigid transform and added velocity to the free roots of selected environments. | verified on Trainium | used by the engine or a public function |
 | `state_archive` | Lossless integration snapshots for same-model Sim batches on device cpu. | reference only | used by the engine or a public function |
-| `state_branch` | Copy selected Data fields from source environments to distinct destination environments. | verified in the NKI simulator | used by the engine or a public function |
+| `state_branch` | Copy selected Data fields from source environments to distinct destination environments. | verified on Trainium | used by the engine or a public function |
 | `step_randomization` | Step extensions that declare a randomization draw and its body and material consumers. | verified on Trainium | by name: `ns.ops.locate("step_randomization", "host")` holds `extensions` |
 | `usd_analytic_shapes` | Read spheres, boxes, capsules and cylinders with composed scale and translation from USDA text. | host code, no kernel | by name: `ns.ops.locate("usd_analytic_shapes", "host")` holds `UsdAnalyticShape`, `parse_usda_analytic_shapes` |
 | `usd_cable_materials` | Read static linear USDA BasisCurves with cable material frames and stiffness. | host code, no kernel | by name: `ns.ops.locate("usd_cable_materials", "host")` holds `CableMaterials`, `parse_usd_cable_materials` |
@@ -68,7 +68,7 @@ Building blocks are found and called by name like any operator; `ns.ops.list(int
 | `batch_views_resident` | Resident view plans that publish, snapshot and gather batch views in device memory. | verified on Trainium |
 | `indexed_reset_resident` | Standalone indexed reset over resident packed row handles. | verified on Trainium |
 | `indexed_reset_step` | Indexed reset of selected environments: the last request per row wins and one complete row is published. | verified on Trainium |
-| `joint_ragged_view` | Gather joint position and velocity slices by environment and joint pairs, and restore them. | verified in the NKI simulator |
+| `joint_ragged_view` | Gather joint position and velocity slices by environment and joint pairs, and restore them. | verified on Trainium |
 | `randomize_step_adapter` | Continue the committed randomization record through ports that hold signed-word bit views. | verified on Trainium |
 | `reset_pose_publication` | Indexed reset of a pose-exporting Sim that commits physics and the first published frames together. | verified on Trainium |
 | `step_batch_views` | Step extension that publishes versioned batch views after integration and on every edit. | verified on Trainium |
