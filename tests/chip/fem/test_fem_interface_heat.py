@@ -23,3 +23,4 @@ def test_nki(case, nenv):
 
 test_nki_reuse_across_frames = on_chip(simulator.test_nki_reuse_across_frames)
 test_nki_empty = on_chip(simulator.test_nki_empty, launch=False)
+test_nki_zero_capacity = on_chip(simulator.test_nki_zero_capacity)

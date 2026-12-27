@@ -11,3 +11,4 @@ program = chip_fixture(simulator.program)
 
 test_level1 = on_chip(simulator.test_level1)
 test_level1_empty_mesh = on_chip(simulator.test_level1_empty_mesh, launch=False)
+test_level1_degenerate_reference_and_broadcast = on_chip(simulator.test_level1_degenerate_reference_and_broadcast)
