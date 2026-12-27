@@ -72,7 +72,11 @@ def compare(actual, reference, rules, nenv):
         finite = np.isfinite(want)
         require(finite.any() and np.array_equal(got[~finite], want[~finite], equal_nan=True), f'{name}: NaN/Inf')
         if kind == 'float':
-            bound = EPS * (abs(want) + 1)
+            # ``unit`` is the absolute floor in the field's own units (default 1). A field that is another float
+            # field times an exact scale carries that field's bound times the scale, floor included.
+            unit = rule.get('unit', 1.)
+            require(type(unit) is float and math.isfinite(unit) and unit > 0, f'{name}: invalid unit')
+            bound = EPS * (abs(want) + unit)
         elif kind == 'sum':
             terms = np.asarray(rule['terms'], float)
             rounds = rule['rounds']
