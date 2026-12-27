@@ -122,7 +122,8 @@ def test_unpacked_slots_retry_with_smaller_products():
 
     At the real capacity the island solve now borrows efc_J and the step packs at the first try (live peak
     200,936, packed 200,960), so the capacity is lowered to put the build back where the retry is needed (live
-    peak 194,792, first packing over 195,000); the retried build packs in 193,672.
+    peak 194,792, first packing over 195,000); the retried build packs in 193,672. Early stores are switched off
+    here, since they are tried before this retry and would make the step fit without it.
     """
     from neuron_sim.runtime import conv as _conv
     from neuron_sim.runtime.fused import fused_step
@@ -146,8 +147,10 @@ def test_unpacked_slots_retry_with_smaller_products():
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(hessian_matrix_engine, 'slot_allocation', record)
         patch.setattr(_conv, 'CAPACITY', 195_000)
+        patch.setattr(fused_step, '_early_stores', lambda cx: {})
         kernel = fused_step.build(boxstack(), G=2)
         assert packings[0] == 0 and packings[-1] > 0
+        assert kernel.footprint['early_stores'] == 0
         assert kernel.footprint['sbuf_bytes'] + kernel.footprint['identity_bytes'] <= _conv.CAPACITY
 
 
