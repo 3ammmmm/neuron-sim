@@ -233,6 +233,12 @@ simulator or a chip.
 - Every public actuation operator with a kernel now has status `"chip"` (127 promoted from `"simulator"`): each one's
   simulator tests ran again with every kernel launch on a Trainium2 core (`tests/chip/actuation/test_<operator>.py`,
   built by `tests/support/chip_replay.py`) and passed against the same reference and tolerances.
+- Every render operator that was verified in the NKI simulator is now verified on Trainium (status "chip", 62
+  operators): the 56 public ones, from `area_lighting` to `two_sided_material`, and the raster building blocks
+  `raster_capsule_pixel`, `raster_ellipsoid_pixel`, `raster_plane_sphere_pixel`, `raster_sphere_cylinder_select`,
+  `raster_cylinder_depth` and `raster_planar_tile_depth`. Each has a chip test in `tests/chip/render/` that replays
+  its simulator cases on a NeuronCore with the same references and tolerances (`tests/chip/render/entry.py`). The
+  last three had no test; each now has a simulator test against MuJoCo's ray-geom distances or the raster reference.
 - The whole fused step runs models with position and velocity sensors (`sensor_pos_scalar`, `sensor_pos_frame`,
   `sensor_vel_scalar`, `sensor_vel_frame`) inside its program, with one or more environments per partition. Before,
   any such sensor sent the step back to one launch per segment (`fallback_reason` "unsupported plan") and
@@ -561,6 +567,12 @@ simulator or a chip.
 - Compiling a kernel whose SBUF tiles sit on fewer than 128 partitions (`observation_stats` keeps channels on the
   partition axis) no longer stops with `Unexpected SB allocation`; such a tile counts its address range in the
   bytes-per-partition total like a full-height one.
+- `render_pick` on `"trainium"` finds instances whose shared layer bits are only bit 31. The mask gated a copy as
+  its raw bits, which a NeuronCore reads as -0.0, so false; it is now a 0/1 value first. The simulator result is
+  unchanged.
+- A standalone kernel launched on `"trainium"` (`runtime.executor.using("trn")`) returns each output in the shape
+  the kernel declared, as the simulator does. Before, it had the merged axes the compiled program reports
+  (`(128, 12)` for a `(128, 1, 4, 3)` tile).
 - TGS (`ns.solver.Options(method="tgs")`) applies the frame's smooth forces on `"simulator"` and `"trainium"`: the
   `tgs_integrated_solve` kernel and the resident plan start their sweeps from the entry velocity plus
   `timestep * qacc_smooth`, as the `"cpu"` solve does. Before, a falling box kept zero velocity there. With

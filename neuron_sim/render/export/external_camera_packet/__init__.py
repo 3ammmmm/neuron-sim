@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="external_camera_packet",
-    status="simulator",
+    status="chip",
     internal=False,
 )

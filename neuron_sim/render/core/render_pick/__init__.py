@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="render_pick",
-    status="simulator",
+    status="chip",
     internal=False,
 )

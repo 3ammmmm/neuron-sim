@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="depth_fog",
-    status="simulator",
+    status="chip",
     internal=False,
 )

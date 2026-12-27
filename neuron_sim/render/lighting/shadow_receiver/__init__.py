@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="shadow_receiver",
-    status="simulator",
+    status="chip",
     internal=False,
 )

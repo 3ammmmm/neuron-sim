@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="surface_decal",
-    status="simulator",
+    status="chip",
     internal=False,
 )

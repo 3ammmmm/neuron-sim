@@ -22,30 +22,30 @@ An operator with status `reference` that has a kernel but no NumPy reference rea
 
 | Topic | Public | Verified on Trainium | Verified in the NKI simulator | Reference only | Building blocks |
 |---|---|---|---|---|---|
-| actuation | 149 | 143 | 0 | 6 | 1 |
+| actuation | 149 | 16 | 127 | 6 | 1 |
 | cable | 66 | 13 | 48 | 5 | 0 |
 | cloth | 61 | 13 | 45 | 3 | 0 |
 | constraint | 62 | 23 | 8 | 31 | 24 |
 | contact | 59 | 36 | 20 | 3 | 151 |
-| coupling | 112 | 84 | 9 | 19 | 0 |
+| coupling | 112 | 33 | 60 | 19 | 0 |
 | deformables | 14 | 0 | 0 | 14 | 0 |
 | envs | 25 | 15 | 0 | 10 | 0 |
 | fem | 68 | 15 | 51 | 2 | 2 |
 | io | 46 | 17 | 8 | 21 | 13 |
-| mpm | 97 | 91 | 1 | 5 | 3 |
-| pbd | 107 | 103 | 0 | 4 | 0 |
+| mpm | 97 | 20 | 72 | 5 | 3 |
+| pbd | 107 | 6 | 97 | 4 | 0 |
 | primitives | 8 | 7 | 0 | 1 | 3 |
-| render | 90 | 24 | 56 | 10 | 23 |
+| render | 90 | 80 | 0 | 10 | 23 |
 | rigid | 40 | 23 | 12 | 5 | 54 |
 | robotics | 2 | 0 | 0 | 2 | 0 |
 | runtime | 16 | 6 | 3 | 7 | 1 |
-| sensors | 89 | 82 | 1 | 6 | 24 |
+| sensors | 89 | 16 | 67 | 6 | 24 |
 | solver | 123 | 49 | 55 | 19 | 144 |
-| sph | 82 | 77 | 0 | 5 | 2 |
+| sph | 82 | 10 | 67 | 5 | 2 |
 | terrain | 3 | 0 | 0 | 3 | 0 |
-| **Total** | **1,319** | **821** | **317** | **181** | **445** |
+| **Total** | **1,319** | **398** | **740** | **181** | **445** |
 
-The engine has 1,764 operators: 1,319 public (821 verified on Trainium, 317 verified in the NKI simulator, 181 reference only) and 445 building blocks.
+The engine has 1,764 operators: 1,319 public (398 verified on Trainium, 740 verified in the NKI simulator, 181 reference only) and 445 building blocks.
 
 ## How operators are reached
 

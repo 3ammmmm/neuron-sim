@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="reflection_probe",
-    status="simulator",
+    status="chip",
     internal=False,
 )
