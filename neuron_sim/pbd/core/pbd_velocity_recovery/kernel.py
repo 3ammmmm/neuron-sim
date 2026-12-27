@@ -35,7 +35,7 @@ def emit(cx, model, constants):
     cx.release(original)
     step = cx.binary('fill', velocity, 1.)
     cx.issue('mul_rows', step, step, fields['timestep'])
-    result = emit_div(cx, velocity, step)
+    result = emit_div(cx, velocity, step, exact=True)
     cx.issue('copy', velocity, result)
     cx.release(result)
     cx.release(step)

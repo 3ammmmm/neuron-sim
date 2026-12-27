@@ -77,7 +77,7 @@ def _prepare(cx, model):
         fields['direction'] = yarn
         coefficients.append(_coefficients(cx, active))
     step = fields['timestep'].cols(0)
-    inverse = emit_recip(cx, cx.binary('mul', step, step))
+    inverse = emit_recip(cx, cx.binary('mul', step, step), exact=True)
     alpha = [cx.binary('mul_rows', cx.select(active, fields['compliance'].cols(side), 0.), inverse)
              for side in range(2)]
     bounds = [cx.select(active, fields[name], 0.) for name in ('lower', 'upper')]
@@ -141,7 +141,7 @@ def _update(cx, gradients, weights, alpha, bounds):
     for side, (left, right) in enumerate(((bounds[0], free), (free, bounds[1]))):
         with _scratch(cx):
             excess = cx.binary('sub', left, right)
-            inverse = emit_recip_or(cx, cx.binary('add', response, alpha[side]), solvable, 0.)
+            inverse = emit_recip_or(cx, cx.binary('add', response, alpha[side]), solvable, 0., exact=True)
             cx.issue('mul', history.cols(side), cx.select(_positive(cx, excess), excess, 0.), inverse)
     delta = cx.binary('sub', history.cols(0), history.cols(1))
     cx.issue('sub', delta, delta, old)

@@ -87,7 +87,7 @@ def _basis(cx, triangles):
     cx.issue('sub', det, det, mixed)
     cx.issue('abs', mixed, det)
     invertible = _positive(cx, mixed)
-    inverse = emit_recip_or(cx, det, invertible, 0.)
+    inverse = emit_recip_or(cx, det, invertible, 0., exact=True)
     _release(cx, det, mixed, invertible)
     basis = []
     for left, right, sign in ((second.cols(1), first.cols(1), 1), (second.cols(0), first.cols(0), -1)):
@@ -213,7 +213,7 @@ def _flow(cx, active, modes, dt):
     _release(cx, candidate, det, square, positive, finite)
 
     compliance = _masked(cx, active, fields['compliance'], 1.)
-    stiffness = emit_recip(cx, compliance)
+    stiffness = emit_recip(cx, compliance, exact=True)
     residual = cx.binary('sub', modes, rest)
     change = cx.binary('sub', rest, old)
     cx.issue('add', residual, residual, error)
@@ -251,7 +251,7 @@ def _project(cx, triangles, basis, weights, modes, usable, units, shear, alpha):
     positive = _positive(cx, response)
     enabled = _masked(cx, usable, positive)
     cx.issue('add', response, response, alpha)
-    inverse = emit_recip_or(cx, response, enabled, 0.)
+    inverse = emit_recip_or(cx, response, enabled, 0., exact=True)
     delta = cx.select(enabled, residual, 0.)
     cx.issue('mul', delta, delta, inverse)
     cx.issue('add', multiplier, multiplier, delta)
@@ -298,14 +298,14 @@ def emit(cx, model, constants):
             compliance = _flow(cx, active, modes, face_dt)
             cx.issue('copy', usable, active)
             cx.issue('mul', face_dt, face_dt, face_dt)
-            inverse = emit_recip(cx, face_dt)
+            inverse = emit_recip(cx, face_dt, exact=True)
             alpha = _scale(cx, inverse, compliance)
             _release(cx, compliance, inverse, face_dt)
         if model.iterations:
             _project(cx, triangles, basis, weights, modes, usable, units, shear, alpha)
         _release(cx, modes, usable, *units, *shear)
     _release(cx, active, alpha, *weights, *basis[0], *basis[1])
-    inverse = emit_recip(cx, node_dt)
+    inverse = emit_recip(cx, node_dt, exact=True)
     displacement = cx.binary('sub', fields['position'], fields['initial_position'])
     speed = _scale(cx, inverse, displacement)
     velocity = fields['velocity']

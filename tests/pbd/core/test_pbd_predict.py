@@ -112,16 +112,16 @@ def _inputs(nenv, case):
 
 
 def _check(inputs):
-    import nki
+    from neuron_sim.runtime import executor
 
     from neuron_sim.pbd.core.pbd_predict import kernel
 
     expected = pbd_predict(*inputs)
     before = [array.copy() for array in inputs]
     position, valid = inputs[1], inputs[-1]
-    with patch.object(nki, 'simulate', wraps=nki.simulate) as simulate:
+    with patch.object(executor, 'launch', wraps=executor.launch) as launched:
         actual = kernel.pbd_predict(*inputs)
-    assert simulate.call_count == (len(position) + 127) // 128
+    assert launched.call_count == (len(position) + 127) // 128
     for array, snapshot in zip(inputs, before, strict=True):
         np.testing.assert_array_equal(array, snapshot, strict=True)
     for name in ('original_position', 'dynamic', 'fixed'):

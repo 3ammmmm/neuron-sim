@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="pbd_reel_chain",
-    status="simulator",
+    status="chip",
     internal=False,
 )

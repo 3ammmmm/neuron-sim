@@ -297,7 +297,7 @@ def _compiled(leaf, frame, folder):
                                    pytest.param('trn2', marks=pytest.mark.compiled)])
 @pytest.mark.parametrize('case,env,rounds,batches', CASES)
 def test_balance(level, case, env, rounds, batches, tmp_path, monkeypatch):
-    import nki
+    from neuron_sim.runtime import executor
 
     from neuron_sim.runtime import conv as _conv
     from neuron_sim.pbd.scheduling.pbd_color_balance import kernel
@@ -308,9 +308,9 @@ def test_balance(level, case, env, rounds, batches, tmp_path, monkeypatch):
     leaf = kernel.build(model) if level == 'trn2' else None
     for step in range(2 if case == 'repeat' else 1):
         if level == 'nki':
-            with patch.object(nki, 'simulate', wraps=nki.simulate) as simulate:
+            with patch.object(executor, 'launch', wraps=executor.launch) as launched:
                 output, info = _conv.run_segment(model, frame, kernel.BINDING.segment)
-            assert simulate.call_count == (env + 127) // 128
+            assert launched.call_count == (env + 127) // 128
             assert info['executed'] == 'simulator' and info['kernel_module'] == ops.label('pbd_color_balance', 'kernel')
         else:
             output = _compiled(leaf, frame, tmp_path / str(step))

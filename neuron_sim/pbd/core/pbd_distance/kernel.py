@@ -14,8 +14,9 @@ BINDING = Binding('pbd_distance', ('xpos', 'invmass', 'rest_length', 'valid'),
                   ('move_first', 'move_second', 'solvable'))
 
 
-def _normalize(cx, delta):
-    """Normalize in place, scaling extreme rows before squaring without a distance cutoff."""
+def _normalize(cx, delta, exact=False):
+    """Normalize in place, scaling extreme rows before squaring without a distance cutoff. ``exact`` takes the
+    GpSimd rsqrt (``prim_rsqrt.emit_rsqrt``) instead of the table and Newton steps."""
     magnitude = cx.binary('abs', delta)
     cx.issue('neg', magnitude, magnitude)
     largest = cx.temp(delta.shape[0], 1)
@@ -45,7 +46,7 @@ def _normalize(cx, delta):
     cx.release(zero)
     safe = cx.select(positive, norm2, 1.)
     cx.release(positive)
-    inverse = emit_rsqrt(cx, safe)
+    inverse = emit_rsqrt(cx, safe, exact=exact)
     cx.release(safe)
     for axis in range(3):
         cx.issue('mul', delta.cols(axis), delta.cols(axis), inverse)
@@ -67,7 +68,7 @@ def emit(cx, model, constants):
     delta = conv.gather_static(cx, fields['xpos'], second)
     cx.issue('sub', delta, delta, start)
     cx.release(start)
-    length = _normalize(cx, delta)
+    length = _normalize(cx, delta, exact=True)
     weights = [conv.gather_static(cx, fields['invmass'], indices) for indices in (first, second)]
     total = cx.binary('add', *weights)
     zero = cx.binary('fill', total, 0.)
@@ -89,7 +90,7 @@ def emit(cx, model, constants):
         cx.issue('mul', delta.cols(axis), delta.cols(axis), error)
     cx.release(error)
     for name, weight in zip(BINDING.writes[:2], weights, strict=True):
-        share = emit_div(cx, weight, divisor)
+        share = emit_div(cx, weight, divisor, exact=True)
         cx.release(weight)
         if name == 'move_second':
             cx.issue('neg', share, share)

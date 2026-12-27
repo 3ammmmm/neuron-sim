@@ -49,7 +49,16 @@ def _refined(cx, x, mask, kind, seed, steps):
     return result
 
 
-def emit_recip(cx, x, *, seed=None, steps=1):
+def emit_recip(cx, x, *, seed=None, steps=1, exact=False):
+    """1 / x. By default the Scalar-engine table seeds ``steps`` Newton steps, with the Vector-engine reciprocal
+    outside [2**-40, 2**40]. ``exact=True`` takes the Vector-engine reciprocal everywhere: on Trainium2 it is
+    correctly rounded (0 ulp on random and power-of-two inputs), while the table plus one Newton step is 1 to 2 ulp
+    off, a power of two included (1 / 0.25 reads 3.9999998); the NKI simulator gives the same correctly rounded
+    value either way."""
+    if exact:
+        if seed is not None:
+            raise ValueError("exact=True takes no seed")
+        return cx.binary("recip_exact", x)
     magnitude = cx.binary("abs", x)
     mask = _table_domain(cx, magnitude, 2.**-40, 2.**40)
     cx.release(magnitude)

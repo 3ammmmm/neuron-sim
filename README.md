@@ -8,7 +8,7 @@ kernels, and most features have a NumPy reference beside the kernel, so a step r
 listed under [status and known limits](#status-and-known-limits). One model, many environments stepped
 together, with the environment axis first.
 
-Documentation: https://neuron-sim.github.io/docs/
+Documentation: https://neuron-sim.readthedocs.io
 
 Status: pre-release, version 0.2.0 (`neuron_sim.__version__`). Interfaces may change while the version is 0.x.
 Test and benchmark results for each device are published with each release (see
@@ -151,7 +151,7 @@ run time changes it.
 
 <!-- catalogue:total -->
 
-The engine has 1,764 operators: 1,319 public (469 verified on Trainium, 669 verified in the NKI simulator, 181 reference only) and 445 building blocks.
+The engine has 1,764 operators: 1,319 public (566 verified on Trainium, 572 verified in the NKI simulator, 181 reference only) and 445 building blocks.
 
 <!-- /catalogue:total -->
 
@@ -170,7 +170,7 @@ The engine has 1,764 operators: 1,319 public (469 verified on Trainium, 669 veri
 | fem | 68 | 15 | 51 | 2 | 2 |
 | io | 46 | 17 | 8 | 21 | 13 |
 | mpm | 97 | 20 | 72 | 5 | 3 |
-| pbd | 107 | 6 | 97 | 4 | 0 |
+| pbd | 107 | 103 | 0 | 4 | 0 |
 | primitives | 8 | 7 | 0 | 1 | 3 |
 | render | 90 | 24 | 56 | 10 | 23 |
 | rigid | 40 | 23 | 12 | 5 | 54 |
@@ -180,7 +180,7 @@ The engine has 1,764 operators: 1,319 public (469 verified on Trainium, 669 veri
 | solver | 123 | 49 | 55 | 19 | 144 |
 | sph | 82 | 10 | 67 | 5 | 2 |
 | terrain | 3 | 0 | 0 | 3 | 0 |
-| **Total** | **1,319** | **469** | **669** | **181** | **445** |
+| **Total** | **1,319** | **566** | **572** | **181** | **445** |
 
 <!-- /catalogue:status -->
 

@@ -11,6 +11,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="pbd_material_anchor_path",
-    status="simulator",
+    status="chip",
     internal=False,
 )

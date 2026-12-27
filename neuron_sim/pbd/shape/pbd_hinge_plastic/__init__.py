@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="pbd_hinge_plastic",
-    status="simulator",
+    status="chip",
     internal=False,
 )

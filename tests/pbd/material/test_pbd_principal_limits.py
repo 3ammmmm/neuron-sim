@@ -427,10 +427,11 @@ def _kernel_check(name, data, result):
 @pytest.mark.parametrize('name', CASES)
 def test_nki(name):
     from neuron_sim.pbd.material.pbd_principal_limits import kernel
+    from neuron_sim.runtime import executor
     data = _kernel_case(name)
     before = {key: value.tobytes() for key, value in data.items() if isinstance(value, np.ndarray)}
     with patch.object(numpy_ref, 'pbd_principal_limits', side_effect=AssertionError('host fallback')), \
-            patch.object(kernel.nki, 'simulate', wraps=kernel.nki.simulate) as launched:
+            patch.object(executor, 'launch', wraps=executor.launch) as launched:
         result = kernel.pbd_principal_limits(**data)
         assert launched.call_count == (len(data['position']) + 127) // 128
     assert all(data[key].tobytes() == value for key, value in before.items())

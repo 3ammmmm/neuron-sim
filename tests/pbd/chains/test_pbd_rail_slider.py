@@ -83,16 +83,16 @@ def _compare(data, actual, expected):
 
 @pytest.fixture(params=['nki', pytest.param('trn2', marks=pytest.mark.compiled)])
 def run(request, tmp_path):
-    import nki
+    from neuron_sim.runtime import executor
 
     from neuron_sim.pbd.chains.pbd_rail_slider import kernel as slider
 
     def check(data):
         expected = reference(**data)
         if request.param == 'nki':
-            with patch.object(nki, 'simulate', wraps=nki.simulate) as simulate:
+            with patch.object(executor, 'launch', wraps=executor.launch) as launched:
                 actual = slider.pbd_rail_slider(**data)
-            assert simulate.call_count == (len(data['position']) + 127) // 128
+            assert launched.call_count == (len(data['position']) + 127) // 128
         else:
             actual = _compiled(data, tmp_path)
         _compare(data, actual, expected)

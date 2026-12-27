@@ -96,7 +96,7 @@ def _project(cx, row, topology, coefficient, alpha, mass):
     cx.release(enabled)
     cx.release(residual)
     cx.release(response)
-    change = emit_div(cx, numerator, divisor)
+    change = emit_div(cx, numerator, divisor, exact=True)
     cx.release(numerator)
     cx.release(divisor)
     cx.issue('add', multiplier, multiplier, change)
@@ -145,7 +145,7 @@ def emit(cx, model, constants):
     divisor = cx.binary('fill', fields['compliance'], 1.)
     cx.issue('mul_rows', divisor, divisor, dt2)
     cx.release(dt2)
-    alpha = emit_div(cx, fields['compliance'], divisor)
+    alpha = emit_div(cx, fields['compliance'], divisor, exact=True)
     cx.release(divisor)
     coefficients = []
     for row, (nodes, _, counts) in enumerate(rows):
@@ -185,7 +185,7 @@ def emit(cx, model, constants):
     displacement = cx.binary('sub', projected, fields['position'])
     dt = cx.binary('fill', displacement, 1.)
     cx.issue('mul_rows', dt, dt, step)
-    speed = emit_div(cx, displacement, dt)
+    speed = emit_div(cx, displacement, dt, exact=True)
     cx.release(displacement)
     cx.release(dt)
     recovered = fields['recovered_velocity']
