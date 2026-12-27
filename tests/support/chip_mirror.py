@@ -12,7 +12,9 @@ runs at several levels; that branch is the one sent to the device). Inside the c
 - every standalone launch goes to the NeuronCore (``executor.using('trn')``);
 - the NKI simulator never runs and no reference runs inside a block the test marks with ``simulator_only``, which
   becomes :func:`device_only`: each such block must launch on the device (or, for ``launch=False``, not at all);
-- the call as a whole must reach the device at least once, unless ``launch=False`` is given.
+- the call as a whole must reach the device at least once; ``launch=False`` forbids any launch (a call with no
+  work) and ``launch=None`` checks nothing for a test that only compares results a fixture computed on the device
+  (``chip_fixture(..., launch=True)``).
 
 A test whose simulator form comes from a parametrized fixture (``params=['nki', 'trn2']``) uses that fixture
 through :func:`chip_fixture`, which fixes its parameter to the simulator one and runs its setup on the device too::
@@ -117,11 +119,12 @@ class _Request:
 _KEEP = object()
 
 
-def chip_fixture(fixture, param=_KEEP):
+def chip_fixture(fixture, param=_KEEP, *, launch=None):
     """Return ``fixture`` with the launches of its setup on the device.
 
     With ``param`` its ``request.param`` is fixed to that value (the simulator parameter of a fixture that selects the
-    level); without, the fixture keeps its own parameters.
+    level); without, the fixture keeps its own parameters. ``launch=True`` requires its setup to reach the device (a
+    fixture that runs the kernel and hands the results to the tests), ``launch=False`` forbids it.
     """
     function = fixture._get_wrapped_function()
     marker = fixture._fixture_function_marker
@@ -131,12 +134,12 @@ def chip_fixture(fixture, param=_KEEP):
         if 'request' in kwargs and param is not _KEEP:
             kwargs['request'] = _Request(kwargs['request'], param)
         if not inspect.isgeneratorfunction(function):
-            with _chip(None, function.__globals__):
+            with _chip(launch, function.__globals__):
                 value = function(**kwargs)
             yield value
             return
         steps = function(**kwargs)
-        with _chip(None, function.__globals__):
+        with _chip(launch, function.__globals__):
             value = next(steps)
         yield value
         with _chip(None, function.__globals__):

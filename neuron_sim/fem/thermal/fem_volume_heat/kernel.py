@@ -429,7 +429,8 @@ def build_conduction(nodes, elements, triangles, G=1):
     names = ('reference', 'tets', 'faces', *BINDING.reads)
     types = tuple(np.int32 if dtype == nl.int32 else np.float32 for dtype in dtypes[:len(inputs)])
     return ConductionKernel(BINDING.segment, BINDING.reads, BINDING.writes, G, cx.instructions, cx.slot_bytes,
-                            kernel, shapes[:len(inputs)], types, input_names=names, sizes=sizes)
+                            kernel, shapes[:len(inputs)], types, input_names=names,
+                            output_names=(*BINDING.writes, 'live'), sizes=sizes)
 
 
 def fem_volume_conduction(reference, tets, faces, current, temperature, capacity, conductivity, dt,

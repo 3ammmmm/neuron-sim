@@ -151,7 +151,7 @@ run time changes it.
 
 <!-- catalogue:total -->
 
-The engine has 1,764 operators: 1,319 public (380 verified on Trainium, 758 verified in the NKI simulator, 181 reference only) and 445 building blocks.
+The engine has 1,764 operators: 1,319 public (393 verified on Trainium, 745 verified in the NKI simulator, 181 reference only) and 445 building blocks.
 
 <!-- /catalogue:total -->
 
@@ -167,7 +167,7 @@ The engine has 1,764 operators: 1,319 public (380 verified on Trainium, 758 veri
 | coupling | 112 | 33 | 60 | 19 | 0 |
 | deformables | 14 | 0 | 0 | 14 | 0 |
 | envs | 25 | 15 | 0 | 10 | 0 |
-| fem | 68 | 53 | 13 | 2 | 2 |
+| fem | 68 | 66 | 0 | 2 | 2 |
 | io | 46 | 17 | 8 | 21 | 13 |
 | mpm | 97 | 20 | 72 | 5 | 3 |
 | pbd | 107 | 6 | 97 | 4 | 0 |
@@ -180,7 +180,7 @@ The engine has 1,764 operators: 1,319 public (380 verified on Trainium, 758 veri
 | solver | 123 | 49 | 55 | 19 | 144 |
 | sph | 82 | 10 | 67 | 5 | 2 |
 | terrain | 3 | 0 | 0 | 3 | 0 |
-| **Total** | **1,319** | **380** | **758** | **181** | **445** |
+| **Total** | **1,319** | **393** | **745** | **181** | **445** |
 
 <!-- /catalogue:status -->
 

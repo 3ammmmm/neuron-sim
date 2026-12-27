@@ -11,6 +11,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="fem_interface_tie",
-    status="simulator",
+    status="chip",
     internal=False,
 )
