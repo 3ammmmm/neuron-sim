@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=("STAGES", "History", "Result", "BINDING"),
     host=(),
     device_entry="run",
-    status="simulator",
+    status="chip",
     internal=False,
 )

@@ -11,6 +11,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="rigid_cloth_cable_heat",
-    status="simulator",
+    status="chip",
     internal=False,
 )

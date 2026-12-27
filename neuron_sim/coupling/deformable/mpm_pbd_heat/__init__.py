@@ -12,7 +12,7 @@ OPERATOR = Operator(
     static=("STAGES", "BINDING"),
     host=(),
     device_entry="run",
-    status="simulator",
+    status="chip",
     internal=False,
     entries=(("run_attached", "run_attached", "Direct attachment exchange followed by one ordered XPBD sweep."),),
 )
