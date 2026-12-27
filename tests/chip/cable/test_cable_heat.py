@@ -1,12 +1,12 @@
 """``cable_heat`` on a NeuronCore: the simulator cases of tests/cable/thermal/test_cable_heat.py, with every launch
-sent to the device by tests/support/chip_replay.py."""
+sent to the device by tests/support/chip_replay_cable.py."""
 
 import numpy as np
 import pytest
 
 from tests.cable.thermal import test_cable_heat as simulator
 from tests.cable.thermal.test_cable_heat import dtype, launch  # noqa: F401
-from tests.support.chip_replay import on_trainium, only, trainium  # noqa: F401
+from tests.support.chip_replay_cable import on_trainium, only, trainium  # noqa: F401
 
 pytestmark = pytest.mark.chip
 

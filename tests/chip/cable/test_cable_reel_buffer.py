@@ -1,11 +1,11 @@
 """``cable_reel_buffer`` on a NeuronCore: the simulator cases of tests/cable/supports/test_cable_reel_buffer.py, with
-every launch sent to the device by tests/support/chip_replay.py."""
+every launch sent to the device by tests/support/chip_replay_cable.py."""
 
 import pytest
 
 from tests.cable.supports import test_cable_reel_buffer as simulator
 from tests.cable.supports.test_cable_reel_buffer import dtype, solve  # noqa: F401
-from tests.support.chip_replay import on_trainium, only, trainium  # noqa: F401
+from tests.support.chip_replay_cable import on_trainium, only, trainium  # noqa: F401
 
 pytestmark = pytest.mark.chip
 

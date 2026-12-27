@@ -6,7 +6,7 @@ launch goes to the device instead of the NKI simulator, so the same test body, w
 same NumPy reference and the same tolerances, checks the kernel on Trainium::
 
     from tests.cable.core import test_cable_twist as simulator
-    from tests.support.chip_replay import on_trainium, trainium
+    from tests.support.chip_replay_cable import on_trainium, trainium
 
     test_kernel_cases = on_trainium(simulator.test_kernel_cases)
 

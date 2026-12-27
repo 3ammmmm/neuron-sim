@@ -1,12 +1,12 @@
 """``cable_dynamic_pulley`` on a NeuronCore: the simulator cases of
 tests/cable/supports/test_cable_dynamic_pulley.py, with every launch sent to the device by
-tests/support/chip_replay.py."""
+tests/support/chip_replay_cable.py."""
 
 import pytest
 
 from tests.cable.supports import test_cable_dynamic_pulley as simulator
 from tests.cable.supports.test_cable_dynamic_pulley import advance, dtype  # noqa: F401
-from tests.support.chip_replay import on_trainium, only, trainium  # noqa: F401
+from tests.support.chip_replay_cable import on_trainium, only, trainium  # noqa: F401
 
 pytestmark = pytest.mark.chip
 

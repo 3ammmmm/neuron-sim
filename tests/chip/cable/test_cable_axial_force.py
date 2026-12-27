@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from tests.cable.core import test_cable_axial_force as simulator
-from tests.support.chip_replay import on_trainium, trainium  # noqa: F401
+from tests.support.chip_replay_cable import on_trainium, trainium  # noqa: F401
 
 pytestmark = pytest.mark.chip
 
