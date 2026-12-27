@@ -129,9 +129,10 @@ def names(topic=None, *, internal=False, wired=None, status=None):
     internal : bool, optional
         Also include the building blocks declared ``internal=True``; default False.
     wired : bool, optional
-        True or False keeps only operators that static imports from ``Sim`` or a topic's ``solver.py`` do or
-        do not reach. Units a step reaches by name at run time are not counted; a topic's
-        ``Solver.OPERATORS`` table says which operators run inside a step.
+        True or False keeps only operators that ``Sim`` or a topic's ``solver.py`` does or does not reach:
+        over static imports, by-name ``ns.ops`` calls whose name is written in the source, binding segments
+        and the option-table rows run by name (``tools/build_manifest.py`` gives the rule). A name computed
+        at run time is not followed; a topic's ``Solver.OPERATORS`` table says which operators run inside a step.
     status : str, optional
         ``"chip"``, ``"simulator"`` or ``"reference"`` keeps only that status. These are statuses, not
         device names: ``"sim"`` or ``"trainium"`` is refused.

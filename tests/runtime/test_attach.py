@@ -131,9 +131,16 @@ def test_default_solve_rows_name_the_model_condition():
     assert 'CG with islands on is refused' in _refusal('solver', 'solve_cg')
 
 
-def test_resident_newton_plan_refusal_names_run_on_trainium():
+def test_resident_composition_refusal_names_run_on_trainium():
+    text = _refusal('constraint', 'maximal_joint_resident')
+    assert 'ns.ops.run(\'maximal_joint_resident\', model, data, ..., device="trainium")' in text
+    assert 'ns.ops.launch' not in text
+
+
+def test_resident_newton_plan_refusal_names_its_option():
     text = _refusal('solver', 'newton_resident_plan')
-    assert 'ns.ops.run(\'newton_resident_plan\', model, data, ..., device="trainium")' in text
+    assert 'runs inside the step; select it with Options(newton_resident=True)' in text
+    assert 'device "trainium" only' in text and 'replaces solve_newton' in text
     assert 'ns.ops.launch' not in text
 
 

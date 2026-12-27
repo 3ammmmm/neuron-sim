@@ -170,3 +170,4 @@ nav:
       - Chip day: chip-day.md
       - Matrix-engine solver design: design/matrix-engine-solver.md
       - Device scene size design: design/device-scene-size.md
+      - Wiring audit A (actuation, pbd, sensors, mpm, solver, render): design/wiring-audit-a.md

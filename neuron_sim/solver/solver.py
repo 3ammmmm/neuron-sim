@@ -42,7 +42,8 @@ model that keeps islands on (the MuJoCo default) runs newton_islands; a Newton m
 ``<flag island="disable"/>`` runs solve_newton; a CG model with islands disabled runs solve_cg, with
 cg_iteration and cg_box_budget_exit inside it and solve_cg_resident_plan as its resident form on
 trainium. CG with islands on is refused when the step is planned. ``noslip_iterations``,
-``cone_groups``, ``method="pgs"`` and ``"tgs"`` replace this solve. iterative_step_state (the solver
+``cone_groups``, ``method="pgs"`` and ``"tgs"`` replace this solve; on trainium ``newton_resident=True``
+replaces solve_newton by newton_resident_plan, the resident plan of the whole Newton solve. iterative_step_state (the solver
 state exchanged by the PGS and TGS solves) runs with ``method="pgs"`` or ``"tgs"`` only, never with Newton
 or CG; friction_disk_projection (the friction projection) runs in the PGS contact sweeps and the TGS
 friction update and, after a Newton solve, in the NoSlip variants noslip_sweep, noslip_sleep and
@@ -253,7 +254,8 @@ OPERATORS = {
                                          'solver="Newton", or method="newton") and the model disables islands '
                                          '(MJCF flag island="disable"); with islands on (the MuJoCo default) '
                                          'newton_islands runs instead; noslip_iterations, cone_groups, method="pgs" '
-                                         'and "tgs" replace the solve; no option selects it on its own'),
+                                         'and "tgs" replace the solve, and newton_resident on device "trainium"; '
+                                         'no option selects it on its own'),
     'solver_common': Stage('step', reason='runs in the Newton and CG solves only: the default solve '
                                           '(method None, "newton" or "cg"), the Newton and NoSlip schedule '
                                           '(noslip_iterations), the cone-group solve (cone_groups) and '
@@ -328,11 +330,11 @@ OPERATORS = {
     'newton_iteration_bindings':
         Stage('standalone', reason='host def-use graph of one Newton solve; no step builds that table (the step runs '
                                    'solve_newton or newton_islands)'),
-    'newton_resident_plan':
-        Stage('standalone', reason='resident plan of the whole Newton solve for one group, on a Newton model without '
-                                   'noslip_iterations; no step builds it (the step runs solve_newton or '
-                                   'newton_islands); its simulator and chip checks drive the plan\'s kernels through the '
-                                   'test executor, and the by-name call on trainium is not verified on the chip'),
+    'newton_resident_plan': Stage('step', option='newton_resident', value=True,
+                                  reason='device "trainium" only, on a Newton model that disables islands; it '
+                                         'replaces solve_newton. Its simulator check drives the plan\'s kernels '
+                                         'through the test executor; on the chip it runs inside the step and by '
+                                         'name'),
     'noslip_restart':
         Stage('tool', reads={'sim': 'sim'}, constants=('archive', 'contact_env'), entry=noslip_restart.run),
     'noslip_restore':
@@ -1006,6 +1008,11 @@ class Options:
                        already disable islands. The rows then carry the fixed keys of the model's row
                        layout, contact slots included: ``sim.read("efc_type", "efc_id")`` returns the
                        contact keys too, and a reset keeps them on every device.
+    newton_resident    True, on device ``"trainium"`` only, replaces the Newton solve (solve_newton) by
+                       newton_resident_plan: the resident plan of the whole Newton solve, one group of G=1
+                       leaves, runs on the device in its place and writes the same fields. The model must
+                       use Newton (or set ``method="newton"``) and disable islands; refused on ``"cpu"``
+                       and ``"simulator"``, which keep solve_newton.
     sleep             a :class:`Sleep` advance of maximal-coordinate bodies; with ``noslip_iterations``
                        only for ``noslip="sleep"`` or ``Sleep(source="noslip")``.
     terms              operator names (or ``ops.Use`` values with their constants) of the ``before``,
@@ -1102,8 +1109,8 @@ class Options:
                        ``tgs_exit_*`` (substep clock, body motion after each substep, committed motion), for
                        ``sim.tool("tgs_restart")`` (saving on cpu or simulator, restoring on cpu only).
 
-    ``method="pgs"`` or ``"tgs"``, ``noslip_iterations`` and ``cone_groups`` each replace the solve: at
-    most one of them is set. At most one of ``pgs_contact``, ``pgs_warmstart`` and ``pgs_solve`` is set;
+    ``method="pgs"`` or ``"tgs"``, ``noslip_iterations``, ``cone_groups`` and ``newton_resident`` each replace
+    the solve: at most one of them is set. At most one of ``pgs_contact``, ``pgs_warmstart`` and ``pgs_solve`` is set;
     they, ``pgs_rows``, ``clutches``, ``motors``, ``noslip``, ``conveyor``, the ``tgs_*`` fields,
     ``distance_pairs``, ``joint_loss``, ``rotational_friction`` and ``tgs_exit`` run on the host, on
     ``device="cpu"`` or ``"simulator"``.
@@ -1118,6 +1125,7 @@ class Options:
     load_steps: tuple = ()
     noslip_iterations: int = 0
     cone_groups: bool = False
+    newton_resident: bool = False
     sleep: Sleep | None = None
     terms: tuple = ()
     pgs_contact: str | None = None
@@ -1150,7 +1158,8 @@ class Options:
             raise OptionsError(f'solver Options.method: method {self.method!r}; expected one of {", ".join(_METHODS)}')
         solves = [name for name, chosen in (('method', self.method in ('pgs', 'tgs')),
                                             ('noslip_iterations', bool(self.noslip_iterations)),
-                                            ('cone_groups', bool(self.cone_groups))) if chosen]
+                                            ('cone_groups', bool(self.cone_groups)),
+                                            ('newton_resident', bool(self.newton_resident))) if chosen]
         if len(solves) > 1:
             raise OptionsError(f'solver Options.{solves[0]}: {" and ".join(solves)} each replace the solve; set at '
                                'most one')
@@ -1161,6 +1170,12 @@ class Options:
                                                        ('load_steps', tuple(self.load_steps), ())) if value != default]
             if given:
                 raise OptionsError(f'solver Options.{given[0]}: {", ".join(given)} need method="tgs"')
+        if not isinstance(self.newton_resident, (bool, np.bool_)):
+            raise InvalidTypeError(f'solver Options.newton_resident: newton_resident is True or False; got '
+                                   f'{self.newton_resident!r}')
+        if self.newton_resident and self.method not in (None, 'newton'):
+            raise OptionsError(f'solver Options.newton_resident: newton_resident replaces the Newton solve; '
+                               f'method={self.method!r} selects another solver')
         if self.sleep is not None and not isinstance(self.sleep, Sleep):
             raise InvalidTypeError('solver Options.sleep: sleep must be Sleep')
         chosen = [option for option in _PGS if getattr(self, option) is not None]
@@ -1565,6 +1580,8 @@ class Options:
         if self.cone_groups:
             extensions.extend(step_friction_cone._extensions(self._configure(sim._model)))
             finishes.append(_bind_row_keys)
+        if self.newton_resident:
+            extensions.append(_newton_resident(sim, self._configure(sim._model)))
         if self.sleep is not None:
             if self.sleep.source != 'noslip':
                 extensions.append(advance)
@@ -1580,6 +1597,41 @@ class Options:
         return Attachment(solver=Solver(sim, self, extensions=extensions), extensions=tuple(extensions),
                           initial=initial, prepare=self._prepare if changed else None,
                           finish=finish if finishes else None)
+
+
+def _newton_resident_build(model, G=1):
+    """The resident plan of the whole Newton solve (newton_resident_plan) for ``Options(newton_resident=True)``."""
+    from neuron_sim.solver.newton import newton_resident_plan
+
+    return newton_resident_plan.build(model, G)
+
+
+def _newton_resident_host(model, data):
+    from neuron_sim.errors import UnsupportedSettingError
+
+    raise UnsupportedSettingError('solver Options.newton_resident: the resident Newton plan runs on device '
+                                  '"trainium" only')
+
+
+def _newton_resident(sim, model):
+    """The replacement solve of ``Options(newton_resident=True)``: newton_resident_plan in place of solve_newton,
+    over the ports of solve_newton, on device "trainium"."""
+    from neuron_sim.errors import UnsupportedSettingError
+    from neuron_sim.solver.newton.solve_newton.static import BINDING as NEWTON
+    from neuron_sim.types import Binding, DisableBit
+
+    if sim._device != 'trn':
+        raise UnsupportedSettingError('solver Options.newton_resident: the resident Newton plan runs on device '
+                                      '"trainium" only; cpu and simulator run solve_newton')
+    if model.opt.solver != SolverType.NEWTON:
+        raise OptionsError('solver Options.newton_resident: the model\'s solver is not Newton; set '
+                           'method="newton" or use a Newton model')
+    if not model.opt.disableflags & DisableBit.ISLAND:
+        raise OptionsError('solver Options.newton_resident: the resident Newton plan solves the whole system; '
+                           'the model must disable islands (<flag island="disable"/>)')
+    binding = Binding('newton_resident_plan', NEWTON.reads, NEWTON.writes)
+    return plan.StepExtension(binding, 'solve', implementation=plan.Implementation(
+        binding, _newton_resident_host, _newton_resident_build, build_resident=_newton_resident_build))
 
 
 # Sensors whose values come from the row forces efc_force: touch and contact sensors read them, force and

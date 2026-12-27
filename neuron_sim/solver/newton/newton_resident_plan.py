@@ -2,7 +2,9 @@
 
 ``build(model)`` returns a resident Plan, so the unit is called by name as a resident composition:
 ``ns.ops.run("newton_resident_plan", model, data, device="trainium")`` builds the plan with G=1 and runs it
-once on the device batch of a Sim. The simulator check drives the plan's kernels through a test executor.
+once on the device batch of a Sim. The simulator check drives the plan's kernels through a test executor; the chip
+test (``tests/chip/solver/test_newton_resident_plan.py``) runs the by-name call on Trainium after one step of a Sim and
+compares the solve with the NumPy step.
 """
 
 import nki.language as nl
