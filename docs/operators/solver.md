@@ -187,7 +187,7 @@ Building blocks are found and called by name like any operator; `ns.ops.list(int
 | `linesearch_derivative_sum` | Sum mass and active-row derivatives of one line-search candidate per environment. | verified on Trainium |
 | `linesearch_endpoint_commit` | Commit the next line-search endpoints where the environment takes part in the round. | verified on Trainium |
 | `linesearch_eval_mask` | Packed bits saying which line-search evaluations run within each environment's budget. | verified in the NKI simulator |
-| `linesearch_mass_derivatives` | Slope and curvature of the mass cost at a supplied line-search step. | verified in the NKI simulator |
+| `linesearch_mass_derivatives` | Slope and curvature of the mass cost at a supplied line-search step. | verified on Trainium |
 | `linesearch_newton_candidate` | Newton trial step of the line search from the current point's slope and curvature. | verified on Trainium |
 | `linesearch_round_budget` | Reset the evaluation cursor and remaining allowance at Newton line-search entry. | verified in the NKI simulator |
 | `linesearch_row_rate` | Row-space rate of the constraint residual along the search direction, zero in inactive rows. | verified on Trainium |
@@ -207,7 +207,7 @@ Building blocks are found and called by name like any operator; `ns.ops.list(int
 | `newton_accepted_cone_curvature` | Curvature of one elliptic contact at the step adopted by a line-search budget exit. | verified on Trainium |
 | `newton_accepted_curvature` | Limit, friction and total Newton curvature at one adopted line-search record. | verified in the NKI simulator |
 | `newton_accepted_friction` | Curvature of one friction-loss row at the record selected by a budget exit. | verified in the NKI simulator |
-| `newton_accepted_limit` | Residual, activity and curvature of one unilateral row at the record adopted at budget exit. | verified in the NKI simulator |
+| `newton_accepted_limit` | Residual, activity and curvature of one unilateral row at the record adopted at budget exit. | verified on Trainium |
 | `newton_accepted_limit_direction` | Newton direction recomputed from one accepted point record for a single limit row. | verified on Trainium |
 | `newton_budget_stop` | Budget exit of one line search followed by the decision whether Newton runs another round. | verified on Trainium |
 | `newton_commit_point` | Commit the selected Newton step endpoint and rebuild its row forces. | verified on Trainium |
@@ -222,7 +222,7 @@ Building blocks are found and called by name like any operator; `ns.ops.list(int
 | `newton_eq_cone_direction` | Newton direction and its row rates for equality rows with a single elliptic contact block. | verified in the NKI simulator |
 | `newton_eq_friction_block` | Newton matrix block of the mass term, equality rows and friction-loss rows. | verified on Trainium |
 | `newton_equality_curvature` | Add weighted outer products of active equality rows to the dense Newton matrix. | verified on Trainium |
-| `newton_equality_direction` | Newton direction with equality-row curvature, starting from the raw lower-CSR mass matrix. | verified in the NKI simulator |
+| `newton_equality_direction` | Newton direction with equality-row curvature, starting from the raw lower-CSR mass matrix. | verified on Trainium |
 | `newton_equality_limit_block` | Newton curvature of the equality rows and one selected unilateral row, without the mass matrix. | verified on Trainium |
 | `newton_equality_loss_block` | Newton curvature of the mass matrix, equality rows and friction-loss rows. | reference only |
 | `newton_friction_curvature` | Cost Hessian of one quadratic friction-loss row per environment. | verified on Trainium |
@@ -237,10 +237,10 @@ Building blocks are found and called by name like any operator; `ns.ops.list(int
 | `newton_mass_elliptic` | Raw mass matrix plus the current Newton curvature of one elliptic contact. | reference only |
 | `newton_mixed_next_direction` | Newton direction from aligned point records for one friction row and one limit row. | verified in the NKI simulator |
 | `newton_next_row_residual` | Next Newton round row residual from the accepted acceleration record. | verified in the NKI simulator |
-| `newton_pyramid_curvature` | Constraint-only Newton curvature of one assembled pyramidal contact. | verified in the NKI simulator |
+| `newton_pyramid_curvature` | Constraint-only Newton curvature of one assembled pyramidal contact. | verified on Trainium |
 | `newton_rejected_limit` | Commit the trial constraint activity column selected by the line-search source index. | verified in the NKI simulator |
 | `newton_search_row_rate` | Row-space rates of a single equality-only Newton search direction. | reference only |
-| `newton_start` | Choose the Newton starting acceleration from two evaluated candidate costs. | verified in the NKI simulator |
+| `newton_start` | Choose the Newton starting acceleration from two evaluated candidate costs. | verified on Trainium |
 | `newton_stop_commit` | Resident per-environment Newton end-of-round writeback. | verified on Trainium |
 | `newton_trial_gradient` | Gradient of the Newton cost at a trial point, without a solver step. | verified on Trainium |
 | `nonleaf_postconstraint_force` | Internal body wrenches with user loads only, scanned over nonleaf bodies and the world. | verified in the NKI simulator |
