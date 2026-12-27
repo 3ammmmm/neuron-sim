@@ -4,7 +4,7 @@ Audit of 2026-12-27. Scope: every public operator (`internal=False`) of the topi
 
 ## Classes
 
-- **a**: a building block or stage that the Sim already uses. The manifest rule missed it; the rule is fixed and the operator now reads `wired: True` (except the two marked otherwise).
+- **a**: a building block or stage that the Sim already uses. The manifest rule missed it; the rule is fixed and the operator now reads `wired: True` .
 - **b**: a standalone utility. It runs by name (`ns.ops.run`, or `ns.ops.locate(name, "host")` for host code) or by importing its module. Nothing in the Sim step calls it, by design.
 - **c**: a real feature the Sim cannot reach. The row says what wiring it needs.
 - **d**: dead or a duplicate of wired code. The row gives the evidence. Nothing was deleted.
@@ -21,8 +21,8 @@ Audit of 2026-12-27. Scope: every public operator (`internal=False`) of the topi
 | io | 23 | 13 | 2 | 7 | 1 | 10 |
 | rigid | 15 | 11 | 4 | 0 | 0 | 4 |
 | constraint | 11 | 11 | 0 | 0 | 0 | 0 |
-| runtime | 4 | 3 | 1 | 0 | 0 | 3 |
-| **all** | **326** | **280** | **37** | **7** | **2** | **48** |
+| runtime | 4 | 1 | 3 | 0 | 0 | 3 |
+| **all** | **326** | **278** | **39** | **7** | **2** | **48** |
 
 ## What changed in the manifest rule
 
@@ -31,12 +31,12 @@ Audit of 2026-12-27. Scope: every public operator (`internal=False`) of the topi
 1. `ops.run`, `ops.reference`, `ops.locate`, `ops.build`, `ops.entry`, `ops.device_entry` and `ops.of_sim` with a literal name, solver rows the runtime runs by name, `Binding(segment, ...)` and top-level `SEGMENT` constants (the A audit's rule).
 2. `partial(ops.run, name, ...)` (the FEM stress and advance options).
 3. Forwarding helpers of another module, for example `_state.launch(name, ...)` in the contact query glue and `sph_open_boundary.run(name, ...)`.
-4. f-string names such as `ops.locate(f'narrowphase_{family}', 'kernel')` in `contact_assemble` and `f'constraint_{family}'` in `constraint_assemble`. Only units that a solver table also places in the step (`Stage('step')`) count, so the pattern cannot mark anything the step does not declare.
+4. f-string names such as `ops.locate(f'narrowphase_{family}', 'kernel')` in `contact_assemble` and `f'constraint_{family}'` in `constraint_assemble`. Only units that a solver table also places in the step (`Stage('step')`) count, so the pattern cannot mark anything the step does not declare. The match is wider than the names the code can form: `narrowphase_{family}` also matches the step rows `narrowphase_sdf` and `narrowphase_cone`, which are not layout families (`runtime/layout_contact.py` leaves SDF geoms out). Both are wired anyway by import: `narrowphase_cylinder_cylinder` and `narrowphase_capsule_cylinder` import `narrowphase_sdf`, and `contact_assemble` imports `narrowphase_cone`.
 5. The step plan's segment list, `segment('<name>', stage)` in `runtime/plan.py`, which the launcher loads with `ops.locate`, and `replace(binding, segment=name)`.
 6. `neuron_sim.randomize` and `neuron_sim.reset` as roots, like the solver modules: a Sim takes their Options (`sim.attach(ns.randomize.Options(...))`) and policies (`sim.reset(env_ids, policy=ns.reset.JointUniform(...))`).
 7. Every role module of a reached unit: the runtime loads a unit by role (`ops.locate(name, role)` picks the role the device runs), so what its kernel imports is reached too (for example `cone_step` imports `cone_step_resident`).
 
-Effect on the whole manifest (with the A rule): unwired operators 1,133 -> 347; public unwired 771 -> 69. `tools/check_package.py --strict` and `tools/build_docs_catalogue.py --check` pass. `tests/tools/test_build_manifest_wiring.py` holds one small tree per rule above.
+Effect on the whole manifest (with the A rule): unwired operators 1,133 -> 347; public unwired 771 -> 69. Of the 326 operators in scope, the A rule alone leaves 94 unwired; the additions 2-7 above bring that to 48. `tools/check_package.py --strict` and `tools/build_docs_catalogue.py --check` pass. `tests/tools/test_build_manifest_wiring.py` holds one small tree per rule above.
 
 ## Still open
 
@@ -44,7 +44,7 @@ Effect on the whole manifest (with the A rule): unwired operators 1,133 -> 347; 
 - **envs, 25 operators (b).** They are host layers the caller builds on top of GymBatch, JointBackend or envs.Scene. They import those entry modules, so the entry modules cannot import them back. Moving any into GymBatch (for example a `frame_skip` option on `interface_control_outcome`) is an API decision.
 - **d, 2 operators.** `usd_mass_properties` and `resident_contact_overflow` repeat work that wired code does. Keep or remove is the maintainers' call.
 
-## a: used by the Sim, now marked (280)
+## a: used by the Sim, now marked (278)
 
 | Operator | Topic | Status | Evidence |
 |---|---|---|---|
@@ -69,14 +69,14 @@ Effect on the whole manifest (with the A rule): unwired operators 1,133 -> 347; 
 | `cable_reel_slider` | cable | simulator | By name: `ops.run('cable_reel_slider', ...)` in `cable/wiring/cable_reel_slider.py:36`. Solver row `Stage('before')`. |
 | `cable_release` | cable | simulator | By name: `ops.run('cable_release', ...)` in `cable/wiring/cable_release.py:53`. Solver row `Stage('before')`. |
 | `cable_restart` | cable | reference | By name: `ops.locate('cable_restart', ...)` in `cable/wiring/cable_restart.py:18`. Solver row `Stage('tool')`. |
-| `cable_rotary_support` | cable | simulator | Imported by `pbd_region_twist`, which the Sim reaches. Solver row `Stage('after')`. |
+| `cable_rotary_support` | cable | simulator | By name: `ops.run('cable_rotary_support', ...)` in `cable/wiring/cable_rotary_support.py:40`. Solver row `Stage('after')`. |
 | `cable_scene_layout` | cable | reference | By name: `ops.locate('cable_scene_layout', ...)` in `cable/wiring/cable_scene_layout.py:12`. Solver row `Stage('tool')`. |
 | `cable_section_motion` | cable | simulator | By name: `ops.run('cable_section_motion', ...)` in `cable/wiring/cable_section_motion.py:14`. Solver row `Stage('after')`. |
 | `cable_shard_layout` | cable | reference | By name: `ops.locate('cable_shard_layout', ...)` in `cable/wiring/cable_shard_layout.py:8`. Solver row `Stage('tool')`. |
 | `cable_shear` | cable | simulator | By name: `ops.run('cable_shear', ...)` in `cable/wiring/cable_shear.py:14`. Solver row `Stage('before')`. |
 | `cable_slider_stop` | cable | simulator | By name: `ops.run('cable_slider_stop', ...)` in `cable/wiring/cable_slider_stop.py:31`. Solver row `Stage('before')`. |
 | `cable_slider_train` | cable | simulator | By name: `ops.run('cable_slider_train', ...)` in `cable/wiring/cable_slider_train.py:29`. Solver row `Stage('before')`. |
-| `cable_sliding_mass` | cable | simulator | Imported by `cable_reel_slider`, `cable_slider_stop`, `cable_slider_train`, which the Sim reaches. Solver row `Stage('before')`. |
+| `cable_sliding_mass` | cable | simulator | By name: `ops.run('cable_sliding_mass', ...)` in `cable/wiring/cable_sliding_mass.py:27`. Solver row `Stage('before')`. |
 | `cable_tapered_section` | cable | simulator | By name: `ops.run('cable_tapered_section', ...)` in `cable/wiring/cable_tapered_section.py:25`. Solver row `Stage('before')`. |
 | `cable_thermal_bend` | cable | simulator | By name: `ops.run('cable_thermal_bend', ...)` in `cable/wiring/cable_thermal_bend.py:21`. Solver row `Stage('before')`. |
 | `cable_thermal_junction` | cable | simulator | By name: `ops.run('cable_thermal_junction', ...)` in `cable/wiring/cable_thermal_junction.py:43`. Solver row `Stage('after')`. |
@@ -84,7 +84,7 @@ Effect on the whole manifest (with the A rule): unwired operators 1,133 -> 347; 
 | `scene_cable_spools` | cable | reference | By name: `ops.locate('scene_cable_spools', ...)` in `cable/wiring/scene_cable_spools.py:11`. Solver row `Stage('tool')`. |
 | `cloth_bend_damping` | cloth | simulator | By name: `ops.reference('cloth_bend_damping', ...)` in `cloth/wiring/cloth_bend_damping.py:15`. Solver row `Stage('before')`. |
 | `cloth_chamber_energy` | cloth | simulator | By name: `ops.reference('cloth_chamber_energy', ...)` in `cloth/wiring/cloth_chamber_energy.py:33`. Solver row `Stage('before')`. |
-| `cloth_chamber_exchange` | cloth | simulator | Imported by `cloth_chamber_energy`, `cloth_seam_vent`, which the Sim reaches. Solver row `Stage('before')`. |
+| `cloth_chamber_exchange` | cloth | simulator | By name: `ops.reference('cloth_chamber_exchange', ...)` in `cloth/wiring/cloth_chamber_exchange.py:19`. Solver row `Stage('before')`. |
 | `cloth_cyclic_damage` | cloth | simulator | By name: `ops.reference('cloth_cyclic_damage', ...)` in `cloth/wiring/cloth_cyclic_damage.py:36`. Solver row `Stage('step', option='membrane')`. |
 | `cloth_directional_bend` | cloth | simulator | By name: `ops.reference('cloth_directional_bend', ...)` in `cloth/wiring/cloth_directional_bend.py:18`. Solver row `Stage('step', option='bending')`. |
 | `cloth_dissipation_heat` | cloth | simulator | By name: `ops.reference('cloth_dissipation_heat', ...)` in `cloth/wiring/cloth_dissipation_heat.py:20`. Solver row `Stage('after')`. |
@@ -95,29 +95,29 @@ Effect on the whole manifest (with the A rule): unwired operators 1,133 -> 347; 
 | `cloth_hydrostatic` | cloth | simulator | By name: `ops.reference('cloth_hydrostatic', ...)` in `cloth/wiring/cloth_hydrostatic.py:16`. Solver row `Stage('before')`. |
 | `cloth_laminate` | cloth | simulator | By name: `ops.reference('cloth_laminate', ...)` in `cloth/wiring/cloth_laminate.py:20`. Solver row `Stage('step', option='membrane')`. |
 | `cloth_mass_load` | cloth | simulator | By name: `ops.reference('cloth_mass_load', ...)` in `cloth/wiring/cloth_mass_load.py:20`. Solver row `Stage('before')`. |
-| `cloth_membrane_damping` | cloth | simulator | Imported by `cloth_dissipation_heat`, which the Sim reaches. Solver row `Stage('before')`. |
+| `cloth_membrane_damping` | cloth | simulator | By name: `ops.reference('cloth_membrane_damping', ...)` in `cloth/wiring/cloth_membrane_damping.py:13`. Solver row `Stage('before')`. |
 | `cloth_membrane_implicit` | cloth | simulator | By name: `ops.reference('cloth_membrane_implicit', ...)` in `cloth/wiring/cloth_membrane_implicit.py:30`. Solver row `Stage('step', option='integrator')`. |
 | `cloth_mixed_seam_damage` | cloth | simulator | By name: `ops.reference('cloth_mixed_seam_damage', ...)` in `cloth/wiring/cloth_mixed_seam_damage.py:25`. Solver row `Stage('step', option='stitch')`. |
 | `cloth_moisture_enthalpy` | cloth | simulator | By name: `ops.reference('cloth_moisture_enthalpy', ...)` in `cloth/wiring/cloth_moisture_enthalpy.py:21`. Solver row `Stage('after')`. |
-| `cloth_moisture_mass` | cloth | simulator | Imported by `cloth_moisture_transport`, which the Sim reaches. Solver row `Stage('before')`. |
+| `cloth_moisture_mass` | cloth | simulator | By name: `ops.reference('cloth_moisture_mass', ...)` in `cloth/wiring/cloth_moisture_mass.py:28`. Solver row `Stage('before')`. |
 | `cloth_moisture_transport` | cloth | simulator | By name: `ops.reference('cloth_moisture_transport', ...)` in `cloth/wiring/cloth_moisture_transport.py:23`. Solver row `Stage('before')`. |
 | `cloth_orthotropic` | cloth | simulator | By name: `ops.reference('cloth_orthotropic', ...)` in `cloth/wiring/cloth_orthotropic.py:17`. Solver row `Stage('step', option='membrane')`. |
 | `cloth_permeability` | cloth | simulator | By name: `ops.reference('cloth_permeability', ...)` in `cloth/wiring/cloth_permeability.py:27`. Solver row `Stage('before')`. |
 | `cloth_plastic_heat` | cloth | simulator | By name: `ops.reference('cloth_plastic_heat', ...)` in `cloth/wiring/cloth_plastic_heat.py:20`. Solver row `Stage('after')`. |
 | `cloth_plastic_metric` | cloth | simulator | By name: `ops.reference('cloth_plastic_metric', ...)` in `cloth/wiring/cloth_plastic_metric.py:19`. Solver row `Stage('step', option='membrane')`. |
 | `cloth_porous_heat` | cloth | simulator | By name: `ops.reference('cloth_porous_heat', ...)` in `cloth/wiring/cloth_porous_heat.py:20`. Solver row `Stage('after')`. |
-| `cloth_pressure` | cloth | simulator | Imported by `cloth_chamber_energy`, `cloth_chamber_exchange`, `cloth_seam_vent`, which the Sim reaches. Solver row `Stage('before')`. |
+| `cloth_pressure` | cloth | simulator | By name: `ops.reference('cloth_pressure', ...)` in `cloth/wiring/cloth_pressure.py:15`. Solver row `Stage('before')`. |
 | `cloth_prestress` | cloth | simulator | By name: `ops.reference('cloth_prestress', ...)` in `cloth/wiring/cloth_prestress.py:18`. Solver row `Stage('step', option='membrane')`. |
 | `cloth_radiative_heat` | cloth | simulator | By name: `ops.reference('cloth_radiative_heat', ...)` in `cloth/wiring/cloth_radiative_heat.py:17`. Solver row `Stage('after')`. |
 | `cloth_seam_friction_heat` | cloth | simulator | By name: `ops.reference('cloth_seam_friction_heat', ...)` in `cloth/wiring/cloth_seam_friction_heat.py:43`. Solver row `Stage('step', option='friction_heat')`. |
 | `cloth_seam_heat` | cloth | simulator | By name: `ops.reference('cloth_seam_heat', ...)` in `cloth/wiring/cloth_seam_heat.py:18`. Solver row `Stage('after')`. |
-| `cloth_seam_rotation` | cloth | simulator | Imported by `cloth_hygro_seam`, `cloth_mixed_seam_damage`, which the Sim reaches. Solver row `Stage('before')`. |
+| `cloth_seam_rotation` | cloth | simulator | By name: `ops.reference('cloth_seam_rotation', ...)` in `cloth/wiring/cloth_seam_rotation.py:20`. Solver row `Stage('before')`. |
 | `cloth_seam_vent` | cloth | simulator | By name: `ops.reference('cloth_seam_vent', ...)` in `cloth/wiring/cloth_seam_vent.py:24`. Solver row `Stage('after')`. |
 | `cloth_seam_water` | cloth | simulator | By name: `ops.reference('cloth_seam_water', ...)` in `cloth/wiring/cloth_seam_water.py:26`. Solver row `Stage('before')`. |
 | `cloth_strain_limit` | cloth | simulator | By name: `ops.reference('cloth_strain_limit', ...)` in `cloth/wiring/cloth_strain_limit.py:18`. Solver row `Stage('after')`. |
 | `cloth_tension_field` | cloth | simulator | Imported by `cloth_orthotropic`, which the Sim reaches. Solver row `Stage('step', option='membrane')`. |
-| `cloth_thermal_bend` | cloth | simulator | Imported by `cloth_hygro_seam`, `cloth_mixed_seam_damage`, `cloth_seam_rotation`, which the Sim reaches. Solver row `Stage('step', option='bending')`. |
-| `cloth_thermal_metric` | cloth | simulator | Imported by `cloth_hygro_seam`, which the Sim reaches. Solver row `Stage('step', option='membrane')`. |
+| `cloth_thermal_bend` | cloth | simulator | By name: `ops.reference('cloth_thermal_bend', ...)` in `cloth/wiring/cloth_thermal_bend.py:23`. Solver row `Stage('step', option='bending')`. |
+| `cloth_thermal_metric` | cloth | simulator | By name: `ops.reference('cloth_thermal_metric', ...)` in `cloth/wiring/cloth_thermal_metric.py:21`. Solver row `Stage('step', option='membrane')`. |
 | `cloth_zip_seam` | cloth | simulator | By name: `ops.reference('cloth_zip_seam', ...)` in `cloth/wiring/cloth_zip_seam.py:21`. Solver row `Stage('before')`. |
 | `closed_loop_resident` | constraint | chip | Imported by `supported_loop_step`, which the Sim reaches. Solver row `Stage('step', option='graph')`. |
 | `constraint_contact_elliptic` | constraint | chip | `constraint_assemble` locates `f'constraint_{family}'` for every constraint family; solver row `Stage('step')`. |
@@ -150,7 +150,7 @@ Effect on the whole manifest (with the A rule): unwired operators 1,133 -> 347; 
 | `narrowphase_plane_capsule` | contact | chip | `contact_assemble` locates `f'narrowphase_{family}'` for every collision family of the model; solver row `Stage('step')`. |
 | `narrowphase_plane_convex` | contact | simulator | `contact_assemble` locates `f'narrowphase_{family}'` for every collision family of the model; solver row `Stage('step')`. |
 | `narrowphase_plane_cylinder` | contact | chip | Imported by `native_capsule_cylinder_pair`, which the Sim reaches. Solver row `Stage('step')`. |
-| `narrowphase_sdf` | contact | chip | `contact_assemble` locates `f'narrowphase_{family}'` for every collision family of the model; solver row `Stage('step')`. |
+| `narrowphase_sdf` | contact | chip | Imported by `narrowphase_cylinder_cylinder` (its reference is `narrowphase_sdf.reference.cylinder_cylinder`), `narrowphase_capsule_cylinder` and the ellipsoid families, which `contact_assemble` locates as `f'narrowphase_{family}'`. No layout family is named `sdf`. Solver row `Stage('step')`. |
 | `narrowphase_sphere_capsule` | contact | chip | `contact_assemble` locates `f'narrowphase_{family}'` for every collision family of the model; solver row `Stage('step')`. |
 | `narrowphase_sphere_cylinder` | contact | chip | `contact_assemble` locates `f'narrowphase_{family}'` for every collision family of the model; solver row `Stage('step')`. |
 | `narrowphase_sphere_ellipsoid` | contact | simulator | `contact_assemble` locates `f'narrowphase_{family}'` for every collision family of the model; solver row `Stage('step')`. |
@@ -164,7 +164,7 @@ Effect on the whole manifest (with the A rule): unwired operators 1,133 -> 347; 
 | `cable_fem_attachment` | coupling | simulator | By name: `ops.run('cable_fem_attachment', ...)` in `coupling/wiring/cable_fem_attachment.py:40`. Solver row `Stage('before')`. |
 | `cable_rigid_heat` | coupling | simulator | By name: `ops.run('cable_rigid_heat', ...)` in `coupling/wiring/cable_rigid_heat.py:82`. Solver row `Stage('after')`. |
 | `cable_rigid_slider` | coupling | simulator | By name: `ops.reference('cable_rigid_slider', ...)` in `coupling/wiring/cable_rigid_slider.py:41`. Solver row `Stage('step', option='slider')`. |
-| `cloth_cable_coupling` | coupling | simulator | Imported by `sph_cloth_cable_step`, which the Sim reaches. Solver row `Stage('before')`. |
+| `cloth_cable_coupling` | coupling | simulator | By name: `ops.run('cloth_cable_coupling', ...)` in `coupling/wiring/cloth_cable_coupling.py:35`. Solver row `Stage('before')`. |
 | `cloth_cable_eyelet` | coupling | simulator | By name: `ops.run('cloth_cable_eyelet', ...)` in `coupling/wiring/cloth_cable_eyelet.py:50`. Solver row `Stage('before')`. |
 | `cloth_cable_heat` | coupling | simulator | By name: `ops.run('cloth_cable_heat', ...)` in `coupling/wiring/cloth_cable_heat.py:28`. Solver row `Stage('after')`. |
 | `cloth_coupling_shard` | coupling | reference | By name: `ops.locate('cloth_coupling_shard', ...)` in `coupling/wiring/cloth_coupling_shard.py:37`. Solver row `Stage('tool')`. |
@@ -177,17 +177,17 @@ Effect on the whole manifest (with the A rule): unwired operators 1,133 -> 347; 
 | `fem_pbd_heat` | coupling | simulator | By name: `ops.run('fem_pbd_heat', ...)` in `coupling/wiring/fem_pbd_heat.py:40`. Solver row `Stage('after')`. |
 | `fem_rigid_heat` | coupling | simulator | By name: `ops.run('fem_rigid_heat', ...)` in `coupling/wiring/fem_rigid_heat.py:27`. Solver row `Stage('after')`. |
 | `mpm_cable_body` | coupling | simulator | By name: `ops.run('mpm_cable_body', ...)` in `coupling/wiring/mpm_cable_body.py:54`. Solver row `Stage('step', option='links')`. |
-| `mpm_cable_exchange` | coupling | simulator | Imported by `mpm_cable_body`, which the Sim reaches. Solver row `Stage('before')`. |
+| `mpm_cable_exchange` | coupling | simulator | By name: `ops.run('mpm_cable_exchange', ...)` in `coupling/wiring/mpm_cable_exchange.py:54`. Solver row `Stage('before')`. |
 | `mpm_cable_heat` | coupling | simulator | By name: `ops.run('mpm_cable_heat', ...)` in `coupling/wiring/mpm_cable_heat.py:60`. Solver row `Stage('after')`. |
 | `mpm_cloth_body` | coupling | simulator | By name: `ops.run('mpm_cloth_body', ...)` in `coupling/wiring/mpm_cloth_body.py:53`. Solver row `Stage('step', option='links')`. |
-| `mpm_cloth_exchange` | coupling | simulator | Imported by `mpm_cable_exchange`, `mpm_cloth_body`, which the Sim reaches. Solver row `Stage('before')`. |
+| `mpm_cloth_exchange` | coupling | simulator | By name: `ops.run('mpm_cloth_exchange', ...)` in `coupling/wiring/mpm_cloth_exchange.py:33`. Solver row `Stage('before')`. |
 | `mpm_cloth_heat` | coupling | simulator | By name: `ops.entry('mpm_cloth_heat', ...)` in `coupling/wiring/mpm_cloth_heat.py:31`. Solver row `Stage('after')`. |
 | `mpm_coupling_shard` | coupling | reference | By name: `ops.locate('mpm_coupling_shard', ...)` in `coupling/wiring/mpm_coupling_shard.py:49`. Solver row `Stage('tool')`. |
 | `mpm_fem_coupling` | coupling | reference | By name: `ops.run('mpm_fem_coupling', ...)` in `coupling/wiring/mpm_fem_coupling.py:39`. Solver row `Stage('before')`. |
 | `mpm_fem_heat_exchange` | coupling | reference | By name: `ops.run('mpm_fem_heat_exchange', ...)` in `coupling/wiring/mpm_fem_heat_exchange.py:54`. Solver row `Stage('after')`. |
 | `mpm_fem_surface_heat` | coupling | simulator | By name: `ops.run('mpm_fem_surface_heat', ...)` in `coupling/wiring/mpm_fem_surface_heat.py:38`. Solver row `Stage('after')`. |
 | `mpm_pbd_exchange` | coupling | reference | By name: `ops.run('mpm_pbd_exchange', ...)` in `coupling/wiring/mpm_pbd_exchange.py:59`. Solver row `Stage('before')`. |
-| `mpm_pbd_heat` | coupling | simulator | Imported by `mpm_gap_conductance`, `mpm_radiative_boundary`, which the Sim reaches. Solver row `Stage('after')`. |
+| `mpm_pbd_heat` | coupling | simulator | By name: `ops.run('mpm_pbd_heat', ...)` in `coupling/wiring/mpm_pbd_heat.py:58`. Solver row `Stage('after')`. |
 | `mpm_rigid_restore` | coupling | reference | By name: `ops.locate('mpm_rigid_restore', ...)` in `coupling/wiring/mpm_rigid_restore.py:58`. Solver row `Stage('tool')`. |
 | `mpm_sph_heat` | coupling | simulator | By name: `ops.run('mpm_sph_heat', ...)` in `coupling/wiring/mpm_sph_heat.py:34`. Solver row `Stage('after')`. |
 | `pbd_fem_interface` | coupling | simulator | By name: `ops.run('pbd_fem_interface', ...)` in `coupling/wiring/pbd_fem_interface.py:125`. Solver row `Stage('after')`. |
@@ -196,30 +196,30 @@ Effect on the whole manifest (with the A rule): unwired operators 1,133 -> 347; 
 | `rigid_cloth_cable_joint` | coupling | simulator | By name: `ops.run('rigid_cloth_cable_joint', ...)` in `coupling/wiring/rigid_cloth_cable_joint.py:60`. Solver row `Stage('before')`. |
 | `rigid_fem_cable_joint` | coupling | simulator | By name: `ops.run('rigid_fem_cable_joint', ...)` in `coupling/wiring/rigid_fem_cable_joint.py:104`. Solver row `Stage('before')`. |
 | `sph_cable_body` | coupling | simulator | By name: `ops.run('sph_cable_body', ...)` in `coupling/wiring/sph_cable_body.py:57`. Solver row `Stage('step', option='links')`. |
-| `sph_cable_exchange` | coupling | simulator | Imported by `sph_cable_body`, `sph_cable_load`, which the Sim reaches. Solver row `Stage('before')`. |
+| `sph_cable_exchange` | coupling | simulator | By name: `ops.run('sph_cable_exchange', ...)` in `coupling/wiring/sph_cable_exchange.py:31`. Solver row `Stage('before')`. |
 | `sph_cable_heat` | coupling | simulator | By name: `ops.run('sph_cable_heat', ...)` in `coupling/wiring/sph_cable_heat.py:26`. Solver row `Stage('after')`. |
 | `sph_cloth_body` | coupling | simulator | By name: `ops.run('sph_cloth_body', ...)` in `coupling/wiring/sph_cloth_body.py:58`. Solver row `Stage('step', option='links')`. |
 | `sph_cloth_cable_step` | coupling | simulator | By name: `ops.run('sph_cloth_cable_step', ...)` in `coupling/wiring/sph_cloth_cable_step.py:41`. Solver row `Stage('before')`. |
-| `sph_cloth_coupling` | coupling | simulator | Imported by `sph_cloth_cable_step`, which the Sim reaches. Solver row `Stage('step', option='links')`. |
+| `sph_cloth_coupling` | coupling | simulator | By name: `ops.run('sph_cloth_coupling', ...)` in `coupling/wiring/sph_cloth_coupling.py:50`. Solver row `Stage('step', option='links')`. |
 | `sph_cloth_heat` | coupling | simulator | By name: `ops.run('sph_cloth_heat', ...)` in `coupling/wiring/sph_cloth_heat.py:30`. Solver row `Stage('after')`. |
 | `sph_cloth_pressure` | coupling | simulator | By name: `ops.run('sph_cloth_pressure', ...)` in `coupling/wiring/sph_cloth_pressure.py:25`. Solver row `Stage('before')`. |
 | `sph_fem_body` | coupling | simulator | By name: `ops.run('sph_fem_body', ...)` in `coupling/wiring/sph_fem_body.py:50`. Solver row `Stage('step', option='links')`. |
-| `sph_fem_coupling` | coupling | simulator | Imported by `sph_fem_body`, `sph_fem_heat_exchange`, which the Sim reaches. Solver row `Stage('step', option='links')`. |
+| `sph_fem_coupling` | coupling | simulator | By name: `ops.run('sph_fem_coupling', ...)` in `coupling/wiring/sph_fem_coupling.py:75`. Solver row `Stage('step', option='links')`. |
 | `sph_fem_heat_exchange` | coupling | reference | By name: `ops.run('sph_fem_heat_exchange', ...)` in `coupling/wiring/sph_fem_heat_exchange.py:37`. Solver row `Stage('after')`. |
 | `sph_fem_permeation` | coupling | simulator | By name: `ops.run('sph_fem_permeation', ...)` in `coupling/wiring/sph_fem_permeation.py:54`. Solver row `Stage('after')`. |
 | `sph_fem_wall` | coupling | simulator | By name: `ops.run('sph_fem_wall', ...)` in `coupling/wiring/sph_fem_wall.py:33`. Solver row `Stage('step', option='variant')`. |
 | `sph_mpm_body` | coupling | simulator | By name: `ops.run('sph_mpm_body', ...)` in `coupling/wiring/sph_mpm_body.py:53`. Solver row `Stage('step', option='links')`. |
-| `sph_mpm_drag` | coupling | reference | Imported by `sph_mpm_body`, which the Sim reaches. Solver row `Stage('before')`. |
+| `sph_mpm_drag` | coupling | reference | By name: `ops.run('sph_mpm_drag', ...)` in `coupling/wiring/sph_mpm_drag.py:33`. Solver row `Stage('before')`. |
 | `sph_mpm_heat_exchange` | coupling | reference | By name: `ops.run('sph_mpm_heat_exchange', ...)` in `coupling/wiring/sph_mpm_heat_exchange.py:52`. Solver row `Stage('after')`. |
 | `sph_pbd_exchange` | coupling | simulator | By name: `ops.run('sph_pbd_exchange', ...)` in `coupling/wiring/sph_pbd_exchange.py:61`. Solver row `Stage('step', option='links')`. |
 | `sph_pbd_heat` | coupling | simulator | By name: `ops.run('sph_pbd_heat', ...)` in `coupling/wiring/sph_pbd_heat.py:24`. Solver row `Stage('after')`. |
-| `sph_porous_cloth` | coupling | simulator | Imported by `sph_fem_permeation`, which the Sim reaches. Solver row `Stage('after')`. |
+| `sph_porous_cloth` | coupling | simulator | By name: `ops.run('sph_porous_cloth', ...)` in `coupling/wiring/sph_porous_cloth.py:26`. Solver row `Stage('after')`. |
 | `sph_rigid_heat` | coupling | simulator | By name: `ops.run('sph_rigid_heat', ...)` in `coupling/wiring/sph_rigid_heat.py:39`. Solver row `Stage('after')`. |
 | `wet_cloth_cable` | coupling | simulator | By name: `ops.run('wet_cloth_cable', ...)` in `coupling/wiring/wet_cloth_cable.py:37`. Solver row `Stage('before')`. |
 | `fem_active_fiber` | fem | simulator | By name: `ops.run('fem_active_fiber', ...)` in `fem/wiring/fem_active_fiber.py:25`. Solver row `Stage('before')`. |
-| `fem_aniso_conduction` | fem | simulator | Imported by `fem_heat_step_budget`, which the Sim reaches. Solver row `Stage('after')`. |
+| `fem_aniso_conduction` | fem | simulator | By name: `ops.run('fem_aniso_conduction', ...)` in `fem/wiring/fem_aniso_conduction.py:9`. Solver row `Stage('after')`. |
 | `fem_budgeted_substeps` | fem | simulator | By name: `ops.run('fem_budgeted_substeps', ...)` in `fem/wiring/fem_budgeted_substeps.py:16`. Solver row `Stage('step', option='advance')`. |
-| `fem_cavity_pressure` | fem | simulator | Imported by `fem_chamber_heat`, which the Sim reaches. Solver row `Stage('before')`. |
+| `fem_cavity_pressure` | fem | simulator | By name: `ops.run('fem_cavity_pressure', ...)` in `fem/wiring/fem_cavity_pressure.py:8`. Solver row `Stage('before')`. |
 | `fem_chamber_heat` | fem | simulator | By name: `ops.run('fem_chamber_heat', ...)` in `fem/wiring/fem_chamber_heat.py:18`. Solver row `Stage('after')`. |
 | `fem_consistent_damping` | fem | simulator | By name: `ops.run('fem_consistent_damping', ...)` in `fem/wiring/fem_consistent_damping.py:23`. Solver row `Stage('step', option='nodal')`. |
 | `fem_consistent_mass` | fem | simulator | Imported by `fem_consistent_damping`, which the Sim reaches. Solver row `Stage('standalone')`. |
@@ -230,10 +230,10 @@ Effect on the whole manifest (with the A rule): unwired operators 1,133 -> 347; 
 | `fem_fiber` | fem | simulator | By name: `ops.run('fem_fiber', ...)` in `fem/wiring/fem_fiber.py:13`. Solver row `Stage('before')`. |
 | `fem_foundation` | fem | simulator | By name: `ops.run('fem_foundation', ...)` in `fem/wiring/fem_foundation.py:8`. Solver row `Stage('before')`. |
 | `fem_heat_step_budget` | fem | simulator | By name: `ops.run('fem_heat_step_budget', ...)` in `fem/wiring/fem_heat_step_budget.py:19`. Solver row `Stage('query')`. |
-| `fem_heat_transfer` | fem | simulator | Imported by `fem_phase_enthalpy`, which the Sim reaches. Solver row `Stage('after')`. |
+| `fem_heat_transfer` | fem | simulator | By name: `ops.run('fem_heat_transfer', ...)` in `fem/wiring/fem_heat_transfer.py:10`. Solver row `Stage('after')`. |
 | `fem_hydrostatic_face` | fem | simulator | By name: `ops.run('fem_hydrostatic_face', ...)` in `fem/wiring/fem_hydrostatic_face.py:9`. Solver row `Stage('before')`. |
 | `fem_implicit_heat` | fem | simulator | By name: `ops.run('fem_implicit_heat', ...)` in `fem/wiring/fem_implicit_heat.py:12`. Solver row `Stage('after')`. |
-| `fem_interface_heat` | fem | simulator | Imported by `fem_open_interface_heat`, which the Sim reaches. Solver row `Stage('after')`. |
+| `fem_interface_heat` | fem | simulator | By name: `ops.reference('fem_interface_heat', ...)` in `fem/wiring/fem_interface_heat.py:24`. Solver row `Stage('after')`. |
 | `fem_interface_tie` | fem | simulator | By name: `ops.run('fem_interface_tie', ...)` in `fem/wiring/fem_interface_tie.py:47`. Solver row `Stage('before')`. |
 | `fem_linear_implicit` | fem | simulator | By name: `ops.reference('fem_linear_implicit', ...)` in `fem/wiring/fem_linear_implicit.py:13`. Solver row `Stage('step', option='advance')`. |
 | `fem_mixed_pressure` | fem | simulator | `partial(ops.run, 'fem_mixed_pressure', ...)` in `fem/wiring/fem_mixed_pressure.py`, the solver's `advance` option. |
@@ -244,17 +244,17 @@ Effect on the whole manifest (with the A rule): unwired operators 1,133 -> 347; 
 | `fem_prescribed_motion` | fem | simulator | By name: `ops.run('fem_prescribed_motion', ...)` in `fem/wiring/fem_prescribed_motion.py:17`. Solver row `Stage('step', option='nodal')`. |
 | `fem_pressure_tangent` | fem | simulator | By name: `ops.run('fem_pressure_tangent', ...)` in `fem/wiring/fem_pressure_tangent.py:9`. Solver row `Stage('before')`. |
 | `fem_prestrain` | fem | simulator | By name: `ops.run('fem_prestrain', ...)` in `fem/wiring/fem_prestrain.py:11`. Solver row `Stage('step', option='stress')`. |
-| `fem_rayleigh_loss` | fem | simulator | Imported by `fem_consistent_damping`, which the Sim reaches. Solver row `Stage('before')`. |
+| `fem_rayleigh_loss` | fem | simulator | By name: `ops.run('fem_rayleigh_loss', ...)` in `fem/wiring/fem_rayleigh_loss.py:17`. Solver row `Stage('before')`. |
 | `fem_region_pressure` | fem | simulator | By name: `ops.run('fem_region_pressure', ...)` in `fem/wiring/fem_region_pressure.py:16`. Solver row `Stage('before')`. |
 | `fem_relaxation_heat` | fem | simulator | By name: `ops.run('fem_relaxation_heat', ...)` in `fem/wiring/fem_relaxation_heat.py:39`. Solver row `Stage('after')`. |
 | `fem_rotating_frame` | fem | simulator | By name: `ops.run('fem_rotating_frame', ...)` in `fem/wiring/fem_rotating_frame.py:8`. Solver row `Stage('before')`. |
-| `fem_stable_step` | fem | simulator | Imported by `fem_budgeted_substeps`, which the Sim reaches. Solver row `Stage('query')`. |
+| `fem_stable_step` | fem | simulator | By name: `ops.run('fem_stable_step', ...)` in `fem/wiring/fem_stable_step.py:19`. Solver row `Stage('query')`. |
 | `fem_stress_recovery` | fem | simulator | By name: `ops.run('fem_stress_recovery', ...)` in `fem/wiring/fem_stress_recovery.py:55`. Solver row `Stage('query')`. |
-| `fem_surface_convection` | fem | simulator | Imported by `fem_thermal_clock`, `fem_volume_heat`, which the Sim reaches. Solver row `Stage('after')`. |
+| `fem_surface_convection` | fem | simulator | By name: `ops.run('fem_surface_convection', ...)` in `fem/wiring/fem_surface_convection.py:9`. Solver row `Stage('after')`. |
 | `fem_surface_drag` | fem | simulator | By name: `ops.run('fem_surface_drag', ...)` in `fem/wiring/fem_surface_drag.py:7`. Solver row `Stage('before')`. |
-| `fem_surface_energy` | fem | simulator | Imported by `fem_surface_convection`, which the Sim reaches. Solver row `Stage('before')`. |
-| `fem_surface_load` | fem | simulator | Imported by `fem_surface_energy`, `fem_surface_convection`, `fem_thermal_boundary`, which the Sim reaches. Solver row `Stage('before')`. |
-| `fem_surface_radiation` | fem | simulator | Imported by `fem_thermal_clock`, which the Sim reaches. Solver row `Stage('after')`. |
+| `fem_surface_energy` | fem | simulator | By name: `ops.run('fem_surface_energy', ...)` in `fem/wiring/fem_surface_energy.py:7`. Solver row `Stage('before')`. |
+| `fem_surface_load` | fem | simulator | By name: `ops.run('fem_surface_load', ...)` in `fem/wiring/fem_surface_load.py:10`. Solver row `Stage('before')`. |
+| `fem_surface_radiation` | fem | simulator | By name: `ops.run('fem_surface_radiation', ...)` in `fem/wiring/fem_surface_radiation.py:9`. Solver row `Stage('after')`. |
 | `fem_tangent_action` | fem | simulator | Imported by `fem_nonlinear_step`, which the Sim reaches. Solver row `Stage('standalone')`. |
 | `fem_thermal_boundary` | fem | simulator | By name: `ops.run('fem_thermal_boundary', ...)` in `fem/wiring/fem_thermal_boundary.py:10`. Solver row `Stage('after')`. |
 | `fem_thermal_clock` | fem | simulator | By name: `ops.run('fem_thermal_clock', ...)` in `fem/wiring/fem_thermal_clock.py:36`. Solver row `Stage('step', option='advance')`. |
@@ -278,7 +278,7 @@ Effect on the whole manifest (with the A rule): unwired operators 1,133 -> 347; 
 | `body_drag_view` | rigid | simulator | By name: `ops.run('body_drag_view', ...)` in `rigid/wiring/body_drag_view.py:23`. Solver row `Stage('before')`. |
 | `correlated_external_load` | rigid | simulator | By name: `ops.reference('correlated_external_load', ...)` in `rigid/wiring/correlated_external_load.py:27`. Solver row `Stage('before')`. |
 | `disturbance_envelope` | rigid | simulator | By name: `ops.run('disturbance_envelope', ...)` in `rigid/wiring/disturbance_envelope.py:21`. Solver row `Stage('before')`. |
-| `disturbance_event` | rigid | simulator | Imported by `disturbance_envelope`, which the Sim reaches. Solver row `Stage('before')`. |
+| `disturbance_event` | rigid | simulator | By name: `ops.reference('disturbance_event', ...)` in `rigid/wiring/disturbance_event.py:19`. Solver row `Stage('before')`. |
 | `impulse_envelope` | rigid | simulator | By name: `ops.reference('impulse_envelope', ...)` in `rigid/wiring/impulse_envelope.py:50`. Solver row `Stage('before')`. |
 | `inverse` | rigid | chip | By name: `ops.run('inverse', ...)` in `rigid/wiring/inverse.py:49`. Solver row `Stage('query')`. |
 | `noninertial_frame_load` | rigid | simulator | By name: `ops.run('noninertial_frame_load', ...)` in `rigid/wiring/noninertial_frame_load.py:29`. Solver row `Stage('before')`. |
@@ -287,8 +287,6 @@ Effect on the whole manifest (with the A rule): unwired operators 1,133 -> 347; 
 | `task_constrained_response` | rigid | simulator | By name: `ops.run('task_constrained_response', ...)` in `rigid/wiring/task_constrained_response.py:35`. Solver row `Stage('query')`. |
 | `task_effective_mass` | rigid | simulator | By name: `ops.run('task_effective_mass', ...)` in `rigid/wiring/task_effective_mass.py:31`. Solver row `Stage('query')`. |
 | `cone_step_resident` | runtime | simulator | Imported by `cone_step`, which the Sim reaches. |
-| `resident_linesearch_args` | runtime | reference | Building block of `linesearch_resident` (imports it), which the solver table lists as `Stage('standalone')`. It reads as unwired because its only user is unwired; no rule change can honestly mark it. |
-| `resident_rk4_effects` | runtime | reference | Building block of `rk4_stage_refresh` (imports it), a standalone description. Unwired for the same reason as its user. |
 | `sph_cloud_remap` | sph | simulator | By name: `ops.reference('sph_cloud_remap', ...)` in `sph/wiring/sph_cloud_remap.py:59`; `ops.reference('sph_cloud_remap', ...)` in `sph/wiring/sph_visco_remap.py:54`. Solver row `Stage('tool')`. |
 | `sph_component_tracking` | sph | simulator | By name: `ops.reference('sph_component_tracking', ...)` in `sph/wiring/sph_component_tracking.py:29`. Solver row `Stage('query')`. |
 | `sph_compression_loss` | sph | simulator | By name: `ops.reference('sph_compression_loss', ...)` in `sph/wiring/sph_compression_loss.py:35`. Solver row `Stage('before')`. |
@@ -298,7 +296,7 @@ Effect on the whole manifest (with the A rule): unwired operators 1,133 -> 347; 
 | `sph_field_probes` | sph | simulator | By name: `ops.reference('sph_field_probes', ...)` in `sph/wiring/sph_field_probes.py:26`. Solver row `Stage('query')`. |
 | `sph_flux_control` | sph | simulator | By name: `ops.reference('sph_flux_control', ...)` in `sph/wiring/sph_flux_control.py:48`. Solver row `Stage('tool')`. |
 | `sph_gradient_correction` | sph | simulator | Imported by `sph_visco_remap`, `sph_viscoelastic_history`, which the Sim reaches. Solver row `Stage('standalone')`. |
-| `sph_heat_transport` | sph | simulator | Imported by `sph_double_diffusion`, `sph_species_heat`, which the Sim reaches. Solver row `Stage('after')`. |
+| `sph_heat_transport` | sph | simulator | By name: `ops.reference('sph_heat_transport', ...)` in `sph/wiring/sph_heat_transport.py:30`. Solver row `Stage('after')`. |
 | `sph_implicit_heat` | sph | simulator | By name: `ops.reference('sph_implicit_heat', ...)` in `sph/wiring/sph_implicit_heat.py:30`. Solver row `Stage('after')`. |
 | `sph_moving_wall_heat` | sph | simulator | By name: `ops.reference('sph_moving_wall_heat', ...)` in `sph/wiring/sph_moving_wall_heat.py:42`. Solver row `Stage('after')`. |
 | `sph_multiphase` | sph | simulator | By name: `ops.reference('sph_multiphase', ...)` in `sph/wiring/sph_multiphase.py:23`. Solver row `Stage('before')`. |
@@ -307,9 +305,9 @@ Effect on the whole manifest (with the A rule): unwired operators 1,133 -> 347; 
 | `sph_open_enthalpy` | sph | simulator | `sph_open_boundary.run('sph_open_enthalpy', ...)` in `sph/wiring/sph_open_enthalpy.py` (solver row `Stage('after')`). |
 | `sph_particle_shift` | sph | simulator | By name: `ops.reference('sph_particle_shift', ...)` in `sph/wiring/sph_particle_shift.py:32`. Solver row `Stage('after')`. |
 | `sph_periodic_remap` | sph | simulator | By name: `ops.reference('sph_periodic_remap', ...)` in `sph/wiring/sph_periodic_remap.py:34`. Solver row `Stage('tool')`. |
-| `sph_periodic_transport` | sph | simulator | Imported by `sph_periodic_multires`, `sph_periodic_remap`, which the Sim reaches. Solver row `Stage('after')`. |
+| `sph_periodic_transport` | sph | simulator | By name: `ops.reference('sph_periodic_transport', ...)` in `sph/wiring/sph_periodic_transport.py:34`. Solver row `Stage('after')`. |
 | `sph_phase_transfer` | sph | simulator | By name: `ops.reference('sph_phase_transfer', ...)` in `sph/wiring/sph_phase_transfer.py:23`. Solver row `Stage('after')`. |
-| `sph_scalar_transport` | sph | simulator | Imported by `sph_diffusive_interface`, `sph_solutal_capillary`, `sph_double_diffusion`, which the Sim reaches. Solver row `Stage('after')`. |
+| `sph_scalar_transport` | sph | simulator | By name: `ops.reference('sph_scalar_transport', ...)` in `sph/wiring/sph_scalar_transport.py:24`. Solver row `Stage('after')`. |
 | `sph_section_flux` | sph | simulator | By name: `ops.reference('sph_section_flux', ...)` in `sph/wiring/sph_section_flux.py:48`. Solver row `Stage('query')`. |
 | `sph_solutal_buoyancy` | sph | simulator | By name: `ops.reference('sph_solutal_buoyancy', ...)` in `sph/wiring/sph_solutal_buoyancy.py:33`. Solver row `Stage('after')`. |
 | `sph_solutal_capillary` | sph | simulator | By name: `ops.reference('sph_solutal_capillary', ...)` in `sph/wiring/sph_solutal_capillary.py:29`. Solver row `Stage('after')`. |
@@ -318,18 +316,18 @@ Effect on the whole manifest (with the A rule): unwired operators 1,133 -> 347; 
 | `sph_surface_evaporation` | sph | simulator | By name: `ops.reference('sph_surface_evaporation', ...)` in `sph/wiring/sph_surface_evaporation.py:64`. Solver row `Stage('after')`. |
 | `sph_surface_exchange` | sph | simulator | By name: `ops.reference('sph_surface_exchange', ...)` in `sph/wiring/sph_surface_exchange.py:50`. Solver row `Stage('after')`. |
 | `sph_surface_tension` | sph | simulator | By name: `ops.reference('sph_surface_tension', ...)` in `sph/wiring/sph_particle_shift.py:31`; `ops.reference('sph_surface_tension', ...)` in `sph/wiring/sph_surface_tension.py:24`. Solver row `Stage('before')`. |
-| `sph_tensor_conduction` | sph | simulator | Imported by `sph_solutal_capillary`, `sph_viscoelastic_history`, `sph_implicit_heat`, which the Sim reaches. Solver row `Stage('after')`. |
-| `sph_thermal_buoyancy` | sph | simulator | Imported by `sph_rotating_equilibrium`, `sph_solutal_buoyancy`, which the Sim reaches. Solver row `Stage('before')`. |
-| `sph_thermal_resample` | sph | simulator | Imported by `sph_cloud_remap`, which the Sim reaches. Solver row `Stage('tool')`. |
-| `sph_thermocapillary` | sph | simulator | Imported by `sph_diffusive_interface`, which the Sim reaches. Solver row `Stage('before')`. |
+| `sph_tensor_conduction` | sph | simulator | By name: `ops.reference('sph_tensor_conduction', ...)` in `sph/wiring/sph_tensor_conduction.py:25`. Solver row `Stage('after')`. |
+| `sph_thermal_buoyancy` | sph | simulator | By name: `ops.reference('sph_thermal_buoyancy', ...)` in `sph/wiring/sph_thermal_buoyancy.py:23`. Solver row `Stage('before')`. |
+| `sph_thermal_resample` | sph | simulator | By name: `ops.reference('sph_thermal_resample', ...)` in `sph/wiring/sph_thermal_resample.py:47`. Solver row `Stage('tool')`. |
+| `sph_thermocapillary` | sph | simulator | By name: `ops.reference('sph_thermocapillary', ...)` in `sph/wiring/sph_thermocapillary.py:24`. Solver row `Stage('before')`. |
 | `sph_visco_remap` | sph | simulator | By name: `ops.reference('sph_visco_remap', ...)` in `sph/wiring/sph_visco_remap.py:55`. Solver row `Stage('tool')`. |
-| `sph_viscoelastic_history` | sph | simulator | Imported by `sph_visco_remap`, which the Sim reaches. Solver row `Stage('before')`. |
+| `sph_viscoelastic_history` | sph | simulator | By name: `ops.reference('sph_viscoelastic_history', ...)` in `sph/wiring/sph_viscoelastic_history.py:34`. Solver row `Stage('before')`. |
 | `sph_viscous_heat` | sph | simulator | By name: `ops.reference('sph_viscous_heat', ...)` in `sph/wiring/sph_viscous_heat.py:27`. Solver row `Stage('before')`. |
 | `sph_vorticity` | sph | simulator | By name: `ops.reference('sph_vorticity', ...)` in `sph/wiring/sph_vorticity.py:24`. Solver row `Stage('before')`. |
 | `sph_wall_adsorption` | sph | simulator | By name: `ops.reference('sph_wall_adsorption', ...)` in `sph/wiring/sph_wall_adsorption.py:27`. Solver row `Stage('after')`. |
 | `sph_wetting` | sph | simulator | By name: `ops.reference('sph_wetting', ...)` in `sph/wiring/sph_wetting.py:36`. Solver row `Stage('before')`. |
 
-## b: standalone utility (37)
+## b: standalone utility (39)
 
 | Operator | Topic | Status | Evidence |
 |---|---|---|---|
@@ -369,6 +367,8 @@ Effect on the whole manifest (with the A rule): unwired operators 1,133 -> 347; 
 | `rk4_stage_refresh` | rigid | reference | Solver row `Stage('standalone')`: RK4 schedule description (field versions of the four evaluations); not a step stage. |
 | `smooth_force_sources` | rigid | reference | Solver row `Stage('standalone')`: description of the force inputs summed into `qfrc_smooth`; not a step stage. |
 | `tendon_path_index` | rigid | reference | Solver row `Stage('standalone')`: tendon port description; not a step stage. |
+| `resident_linesearch_args` | runtime | reference | Building block of `linesearch_resident` (which imports it); the solver table lists `linesearch_resident` as `Stage('standalone')`, so the Sim reaches neither. Runs with its standalone user only. |
+| `resident_rk4_effects` | runtime | reference | Building block of `rk4_stage_refresh` (which imports it), a standalone RK4 schedule description (b, rigid). The Sim reaches neither. |
 | `render_delta_exchange` | runtime | simulator | Standalone kernel: no module of the package names it; only its own test (`tests/runtime/sync/test_render_delta_exchange.py`). Call it with `ns.ops.run`. |
 
 ## c: feature not reachable from Sim (7)
