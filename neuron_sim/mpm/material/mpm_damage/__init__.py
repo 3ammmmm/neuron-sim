@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="mpm_damage",
-    status="simulator",
+    status="chip",
     internal=False,
 )
