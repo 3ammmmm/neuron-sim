@@ -1,13 +1,13 @@
 """cloth_mass_load on a NeuronCore.
 
 The simulator kernel cases, with every launch on the core, graded against the reference with the simulator
-test's own limits (tests/support/chip_launch.py).
+test's own limits (tests/support/chip_launch_cloth.py).
 """
 
 import pytest
 
 from tests.cloth.loads import test_cloth_mass_load as kernel_cases
-from tests.support.chip_launch import on_chip
+from tests.support.chip_launch_cloth import on_chip
 
 pytestmark = pytest.mark.chip
 

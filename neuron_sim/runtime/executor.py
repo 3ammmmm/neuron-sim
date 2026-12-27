@@ -2,7 +2,7 @@
 
 Status: both branches run under tests. The simulator branch carries every simulator kernel test; the
 device branch runs the simulator kernel cases of the cloth operators on a core (``tests/chip/cloth``,
-through ``tests.support.chip_launch.on_chip``).
+through ``tests.support.chip_launch_cloth.on_chip``).
 
 ``Kernel.simulate_batch`` delegates to :func:`launch`, so every simulator launch passes through the
 simulator branch of this module, those of the simulation step on ``'sim'`` included. Only the device

@@ -1,13 +1,13 @@
 """cloth_seam_friction_heat on a NeuronCore.
 
 The simulator kernel cases, with every launch on the core, graded against the reference with the simulator
-test's own limits (tests/support/chip_launch.py).
+test's own limits (tests/support/chip_launch_cloth.py).
 """
 
 import pytest
 
 from tests.cloth.seams import test_cloth_seam_friction_heat as kernel_cases
-from tests.support.chip_launch import on_chip
+from tests.support.chip_launch_cloth import on_chip
 
 # The simulator module's fixtures, used here under their own names.
 run = kernel_cases.run
