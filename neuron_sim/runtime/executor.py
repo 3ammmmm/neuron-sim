@@ -1,6 +1,7 @@
 """Standalone kernel launches: one built kernel, one physical batch, in the NKI simulator or on a core.
 
-Status: not verified by a test run, neither the simulator branch nor the device branch.
+Status: the device branch runs the chip tests of ``tests/chip/coupling`` that launch operators by name
+(``tests/support/chip_launch.py``); the simulator branch runs every simulator kernel test.
 
 ``Kernel.simulate_batch`` delegates to :func:`launch`, so every simulator launch passes through the
 simulator branch of this module, those of the simulation step on ``'sim'`` included. Only the device
@@ -158,7 +159,11 @@ def _launch_on_device(kernel, args):
 
     runtime, session = adapter._runtime()
     buffers = Sim._buffers(_TRANSFERS)
-    model, sources, targets = _compiled(kernel)
+    executable = _compiled(kernel)
+    model, sources, targets = executable
+    # The program reports merged axes ((1024, 3) for a (128, 8, 1, 3) tile); the outputs keep the kernel's shape,
+    # the one the simulator returns (point 4 above).
+    declared = getattr(executable, 'output_shapes', {})
     reads = kernel.reads if kernel.input_names is None else kernel.input_names
     writes = kernel.writes if kernel.output_names is None else kernel.output_names
     arrays = dict(zip(reads, args, strict=True))
@@ -179,8 +184,11 @@ def _launch_on_device(kernel, args):
     results, outputs = {}, {}
     for key, name in targets.items():
         info = model.output_tensors_info[key]
+        shape, dtype = declared.get(key, tuple(info.shape)), np.dtype(info.dtype)
+        if int(np.prod(shape)) * dtype.itemsize != info.size:
+            shape = tuple(info.shape)
         ref = session.allocate_tensor(size=info.size, core_id=adapter._CORE, name=name)
-        results[name] = runtime.NrtpyTensor(ref, tuple(info.shape), np.dtype(info.dtype), name)
+        results[name] = runtime.NrtpyTensor(ref, tuple(shape), dtype, name)
         outputs[key] = results[name].tensor_ref
 
     session.execute(model.model_ref, inputs, outputs)
