@@ -1,6 +1,6 @@
 # Wiring audit B: public unwired operators of eleven topics
 
-Audit of 2026-12-27. Scope: every public operator (`internal=False`) of the topics coupling, fem, sph, cloth, contact, cable, envs, io, rigid, constraint and runtime that `neuron_sim/ops/_manifest.py` marked `wired: False` before this audit: **326 operators**. The other topics are in the A audit.
+Audit of 2026-12-27. Scope: every public operator (`internal=False`) of the topics coupling, fem, sph, cloth, contact, cable, envs, io, rigid, constraint and runtime that `neuron_sim/ops/_manifest.py` marked `wired: False` before this audit: **326 operators**. The other topics are in the A audit. This page lives under `docs/design/` because `docs/operators/` holds generated pages only.
 
 ## Classes
 
@@ -28,7 +28,7 @@ Audit of 2026-12-27. Scope: every public operator (`internal=False`) of the topi
 
 `tools/build_manifest.py` used to mark an operator wired only when static imports from `neuron_sim.sim` or a topic `solver.py` reached its modules. The step runs most option operators by name through `neuron_sim.ops`, so they read as unwired although the step calls them. The rule now also follows:
 
-1. `ops.run`, `ops.reference`, `ops.locate`, `ops.build`, `ops.entry`, `ops.device_entry` and `ops.of_sim` with a literal name, solver rows the runtime runs by name, and `Binding(segment, ...)` (shared with the A audit).
+1. `ops.run`, `ops.reference`, `ops.locate`, `ops.build`, `ops.entry`, `ops.device_entry` and `ops.of_sim` with a literal name, solver rows the runtime runs by name, `Binding(segment, ...)` and top-level `SEGMENT` constants (the A audit's rule).
 2. `partial(ops.run, name, ...)` (the FEM stress and advance options).
 3. Forwarding helpers of another module, for example `_state.launch(name, ...)` in the contact query glue and `sph_open_boundary.run(name, ...)`.
 4. f-string names such as `ops.locate(f'narrowphase_{family}', 'kernel')` in `contact_assemble` and `f'constraint_{family}'` in `constraint_assemble`. Only units that a solver table also places in the step (`Stage('step')`) count, so the pattern cannot mark anything the step does not declare.
@@ -36,7 +36,7 @@ Audit of 2026-12-27. Scope: every public operator (`internal=False`) of the topi
 6. `neuron_sim.randomize` and `neuron_sim.reset` as roots, like the solver modules: a Sim takes their Options (`sim.attach(ns.randomize.Options(...))`) and policies (`sim.reset(env_ids, policy=ns.reset.JointUniform(...))`).
 7. Every role module of a reached unit: the runtime loads a unit by role (`ops.locate(name, role)` picks the role the device runs), so what its kernel imports is reached too (for example `cone_step` imports `cone_step_resident`).
 
-Effect on the whole manifest: unwired operators 1,133 -> 349; public unwired 771 -> 71. `tools/check_package.py --strict` passes.
+Effect on the whole manifest (with the A rule): unwired operators 1,133 -> 347; public unwired 771 -> 69. `tools/check_package.py --strict` and `tools/build_docs_catalogue.py --check` pass. `tests/tools/test_build_manifest_wiring.py` holds one small tree per rule above.
 
 ## Still open
 
