@@ -22,7 +22,7 @@ An operator with status `reference` that has a kernel but no NumPy reference rea
 
 | Topic | Public | Verified on Trainium | Verified in the NKI simulator | Reference only | Building blocks |
 |---|---|---|---|---|---|
-| actuation | 149 | 143 | 0 | 6 | 1 |
+| actuation | 149 | 16 | 127 | 6 | 1 |
 | cable | 66 | 13 | 48 | 5 | 0 |
 | cloth | 61 | 13 | 45 | 3 | 0 |
 | constraint | 62 | 23 | 8 | 31 | 24 |
@@ -32,8 +32,8 @@ An operator with status `reference` that has a kernel but no NumPy reference rea
 | envs | 25 | 15 | 0 | 10 | 0 |
 | fem | 68 | 15 | 51 | 2 | 2 |
 | io | 46 | 17 | 8 | 21 | 13 |
-| mpm | 97 | 20 | 72 | 5 | 3 |
-| pbd | 107 | 103 | 0 | 4 | 0 |
+| mpm | 97 | 91 | 1 | 5 | 3 |
+| pbd | 107 | 6 | 97 | 4 | 0 |
 | primitives | 8 | 7 | 0 | 1 | 3 |
 | render | 90 | 24 | 56 | 10 | 23 |
 | rigid | 40 | 23 | 12 | 5 | 54 |
@@ -43,9 +43,9 @@ An operator with status `reference` that has a kernel but no NumPy reference rea
 | solver | 123 | 49 | 55 | 19 | 144 |
 | sph | 82 | 10 | 67 | 5 | 2 |
 | terrain | 3 | 0 | 0 | 3 | 0 |
-| **Total** | **1,319** | **566** | **572** | **181** | **445** |
+| **Total** | **1,319** | **413** | **725** | **181** | **445** |
 
-The engine has 1,764 operators: 1,319 public (566 verified on Trainium, 572 verified in the NKI simulator, 181 reference only) and 445 building blocks.
+The engine has 1,764 operators: 1,319 public (413 verified on Trainium, 725 verified in the NKI simulator, 181 reference only) and 445 building blocks.
 
 ## How operators are reached
 
