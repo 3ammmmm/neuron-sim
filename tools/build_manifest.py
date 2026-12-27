@@ -29,14 +29,17 @@ Fields added here, never declared by hand:
     topic, family     from the unit's path (family is '' when the unit sits directly in its topic)
     module            dotted path of the unit: the folder of a unit made of role files, else the module
     shape             'package' (one file per role) or 'module' (a single file)
-    wired             True when the Sim reaches the unit from ``neuron_sim.sim`` or a ``<topic>/solver.py`` over
+    wired             True when the Sim reaches the unit from ``neuron_sim.sim``, a ``<topic>/solver.py``,
+                      ``neuron_sim.randomize`` or ``neuron_sim.reset`` over
                       static imports and the by-name edges of the wiring: an ``ops.reference`` / ``run`` /
                       ``locate`` / ``build`` / ``entry`` / ``device_entry`` / ``of_sim`` call whose name is a
                       literal or a top-level string constant (also through a module's own forwarding helper), a
                       ``Binding(segment, ...)`` or top-level ``SEGMENT`` the step plan dispatches by name, and a
                       solver ``OPERATORS`` row of mode before / after / reset / query / tool without an
                       ``entry``, which ``runtime.attach`` runs through ``ns.ops.run(name, ...)``
-                      (see ``reached_modules``)
+                      (see ``reached_modules``); also ``partial(ops.run, name)``, helpers of other modules,
+                      f-string names of step rows, the plan's ``segment(name)`` list and ``replace(binding,
+                      segment=name)`` (``forwarded_operators``), and every role module of a reached unit
     signature_match   True or False when both a device entry and a reference entry exist: do they take the
                       same parameter names (a batch-group parameter ``G`` of the device entry is ignored)
     inputs, outputs   when the declaration lists none and the kernel or static role has a literal
@@ -51,6 +54,7 @@ defines no public name.
 """
 
 import ast
+import collections
 import os
 import re
 import sys
@@ -605,22 +609,183 @@ def table_operators(tree):
     return found
 
 
+# Package modules whose options or policies a Sim takes, roots like the topic solver modules:
+# ``sim.attach(ns.randomize.Options(...))`` and ``sim.reset(env_ids, policy=ns.reset.<Policy>(...))``.
+SIM_OPTION_MODULES = ('randomize', 'reset')
+# ``runtime.plan`` lists the step's segments as ``segment('<name>', stage)``; ``runtime.launcher`` loads each by name.
+PLAN_SEGMENTS = (f'{PACKAGE}.runtime.plan', 'segment')
+
+
+def text_of(node, strings):
+    """The text a node names: a string literal, or a top-level ``NAME = '...'`` of the module."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.Name):
+        return strings.get(node.id)
+    return None
+
+
+def is_partial_named_call(node):
+    """True for ``partial(ops.<f>, name, ...)`` (also ``functools.partial``) with ``f`` as in :func:`is_named_call`."""
+    return (isinstance(node, ast.Call) and len(node.args) >= 2
+            and getattr(node.func, 'id', getattr(node.func, 'attr', '')) == 'partial'
+            and isinstance(node.args[0], ast.Attribute) and isinstance(node.args[0].value, ast.Name)
+            and node.args[0].value.id == 'ops' and node.args[0].attr in NAMED_CALLS)
+
+
+def forwarding_helpers(tree):
+    """``{function: index}`` of the top-level functions of a module that pass their positional parameter at
+    ``index`` on as the name of an operator they load or run (:func:`is_named_call`, :func:`is_partial_named_call`)."""
+    helpers = {}
+    if not imports_ops(tree):
+        return helpers
+    for node in tree.body:
+        if isinstance(node, FUNCTIONS):
+            positional = [argument.arg for argument in node.args.posonlyargs + node.args.args]
+            for inner in ast.walk(node):
+                name = inner.args[0] if is_named_call(inner) else inner.args[1] if is_partial_named_call(inner) \
+                    else None
+                if isinstance(name, ast.Name) and name.id in positional:
+                    helpers[node.name] = positional.index(name.id)
+    return helpers
+
+
+def step_rows(imports):
+    """Unit names that a topic solver's ``OPERATORS`` table places in the step: rows ``Stage('step', ...)``."""
+    found = set()
+    for module in solver_modules(imports):
+        tree = imports.tree(module)
+        for node in tree.body if tree is not None else ():
+            if not (isinstance(node, ast.Assign) and any(getattr(target, 'id', '') == 'OPERATORS'
+                                                         for target in node.targets)
+                    and isinstance(node.value, ast.Dict)):
+                continue
+            for key, value in zip(node.value.keys, node.value.values, strict=True):
+                if isinstance(key, ast.Constant) and isinstance(key.value, str) and isinstance(value, ast.Call):
+                    keywords = {keyword.arg: keyword.value for keyword in value.keywords if keyword.arg}
+                    mode = value.args[0] if value.args else keywords.get('mode')
+                    if isinstance(mode, ast.Constant) and mode.value == 'step':
+                        found.add(key.value.lstrip('_'))
+    return found
+
+
+def pattern_of(node):
+    """A regular expression for the names an f-string with literal parts can give, or None."""
+    if not isinstance(node, ast.JoinedStr):
+        return None
+    parts = [re.escape(part.value) if isinstance(part, ast.Constant) else '[a-z0-9_]+' for part in node.values]
+    if not any(isinstance(part, ast.Constant) and part.value for part in node.values):
+        return None
+    return re.compile('_*' + ''.join(parts))
+
+
+def forwarded_operators(module, tree, imports, helpers, steps):
+    """Unit names a module loads or runs by name in ways :func:`named_operators` does not read.
+
+    Counted:
+
+    - ``partial(ops.run, name, ...)`` and the other functions of :func:`is_named_call` under ``partial``;
+    - a call of a forwarding helper of another module of the package (:func:`forwarding_helpers`), written
+      ``helper(name, ...)`` after ``from <module> import helper`` or ``alias.helper(name, ...)`` after
+      ``from <package> import <module> as alias`` (a module-level glue such as ``_state.launch(name, ...)``);
+    - a named call whose name is an f-string, or a local variable assigned one, with literal parts
+      (``ops.locate(f'narrowphase_{family}', 'kernel')``): every unit whose name the f-string can give and that a
+      topic solver's ``OPERATORS`` table places in the step (:func:`step_rows`); a name the f-string can give that
+      no solver places in the step is not counted;
+    - in ``runtime.plan``, the literal first argument of ``segment(name, stage)``: the launcher loads each listed
+      segment with ``ops.locate``;
+    - the segment of a binding copied with ``replace(binding, segment=name)``: the step plan dispatches it by that
+      segment, as it does a ``Binding(segment, ...)`` (:func:`named_operators`).
+
+    The name is a literal or a top-level ``NAME = '...'``; leading underscores are dropped.
+    """
+    strings = module_strings(tree)
+    bound = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+            for alias in node.names:
+                target = imports.resolve(node.module, alias.name)
+                if target == f'{node.module}.{alias.name}':
+                    bound[alias.asname or alias.name] = ('module', target)
+                elif target == node.module and alias.name in helpers.get(target, {}):
+                    bound[alias.asname or alias.name] = ('function', target, alias.name)
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.asname and alias.name in imports.modules:
+                    bound[alias.asname] = ('module', alias.name)
+    formatted = collections.defaultdict(list)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            pattern = pattern_of(node.value)
+            if pattern is not None:
+                formatted[node.targets[0].id].append(pattern)
+    found, patterns = set(), []
+    plan = module == PLAN_SEGMENTS[0]
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        name = None
+        if is_partial_named_call(node):
+            name = text_of(node.args[1], strings)
+        elif is_named_call(node):
+            pattern = pattern_of(node.args[0])
+            if pattern is not None:
+                patterns.append(pattern)
+            elif isinstance(node.args[0], ast.Name) and node.args[0].id not in strings:
+                patterns.extend(formatted.get(node.args[0].id, ()))
+            continue
+        elif isinstance(node.func, ast.Name) and plan and node.func.id == PLAN_SEGMENTS[1] and node.args:
+            name = text_of(node.args[0], strings)
+        elif getattr(node.func, 'id', getattr(node.func, 'attr', '')) == 'replace' and any(
+                keyword.arg == 'segment' for keyword in node.keywords):
+            name = text_of(next(keyword.value for keyword in node.keywords if keyword.arg == 'segment'), strings)
+        else:
+            index = None
+            func = node.func
+            if isinstance(func, ast.Name) and bound.get(func.id, ('',))[0] == 'function':
+                _, target, function = bound[func.id]
+                index = helpers[target][function]
+            elif isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name) \
+                    and bound.get(func.value.id, ('',))[0] == 'module':
+                index = helpers.get(bound[func.value.id][1], {}).get(func.attr)
+            if index is not None and len(node.args) > index:
+                name = text_of(node.args[index], strings)
+        if name:
+            found.add(name.rpartition('.')[2].lstrip('_'))
+    for pattern in patterns:
+        found.update(step for step in steps if pattern.fullmatch(step))
+    return found
+
+
 def reached_modules(imports, units):
     """Modules the Sim reaches: static imports from ``neuron_sim.sim`` and the topic solver modules, plus an edge
     from a module to every module of a unit it loads or runs by name (:func:`named_operators`) and from a solver
-    module to every unit its table runs by name (:func:`table_operators`)."""
+    module to every unit its table runs by name (:func:`table_operators`), and the by-name loads that pass through
+    ``partial``, a forwarding helper of another module, an f-string or the step plan (:func:`forwarded_operators`).
+    The package modules of ``SIM_OPTION_MODULES`` are roots as the solver modules are, and every module of a reached
+    unit is reached."""
     by_name = {unit.fields['name']: unit.modules() for unit in units if unit.fields is not None}
     solvers = set(solver_modules(imports))
+    helpers = {module: forwarding_helpers(imports.tree(module)) for module in imports.modules
+               if imports.tree(module) is not None}
+    steps = step_rows(imports)
     extra = {}
     for module in imports.modules:
         tree = imports.tree(module)
         if tree is None:
             continue
         names = named_operators(tree) | (table_operators(tree) if module in solvers else set())
+        names |= forwarded_operators(module, tree, imports, helpers, steps)
         targets = {target for name in names for target in by_name.get(name, ()) if target != module}
         if targets:
             extra[module] = targets
-    return imports.closure([f'{PACKAGE}.sim'] + sorted(solvers), ('module', 'function'), extra)
+    for modules in by_name.values():
+        # a reached unit is loaded by role (``ops.locate(name, role)`` picks the role the device runs): every
+        # module of the unit is reached with it
+        for module in modules:
+            extra.setdefault(module, set()).update(other for other in modules if other != module)
+    roots = [f'{PACKAGE}.sim'] + sorted(solvers) + [f'{PACKAGE}.{name}' for name in SIM_OPTION_MODULES]
+    return imports.closure(roots, ('module', 'function'), extra)
 
 
 def collect(root, imports=None):

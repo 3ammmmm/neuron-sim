@@ -171,3 +171,4 @@ nav:
       - Matrix-engine solver design: design/matrix-engine-solver.md
       - Device scene size design: design/device-scene-size.md
       - Wiring audit A (actuation, pbd, sensors, mpm, solver, render): design/wiring-audit-a.md
+      - Wiring audit B (coupling, fem, sph, cloth, contact, cable, envs, io, rigid, constraint, runtime): design/wiring-audit-b.md
