@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="sensor_clock_randomization",
-    status="simulator",
+    status="chip",
     internal=False,
 )

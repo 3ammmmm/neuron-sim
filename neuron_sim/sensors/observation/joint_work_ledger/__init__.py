@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="joint_work_ledger",
-    status="simulator",
+    status="chip",
     internal=False,
 )

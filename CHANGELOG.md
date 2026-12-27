@@ -555,6 +555,12 @@ simulator or a chip.
   as limited.
 - `drive_smooth_allocation` on `"trainium"`: a force clipped to a zero bound has the bound's sign, as `np.clip`
   gives. Before, the chip returned -0 where the bound was +0.
+- A kernel called by name on `"trainium"` (`ns.ops.run(..., device="trainium")`, `runtime.executor.using('trn')`)
+  returns each output in the shape the kernel declares, as the simulator does. Before, the outputs came back with
+  their trailing axes merged (`(128, 33)` for a `(128, 1, 3, 11)` tile), and callers that index the tile failed.
+- Compiling a kernel whose SBUF tiles sit on fewer than 128 partitions (`observation_stats` keeps channels on the
+  partition axis) no longer stops with `Unexpected SB allocation`; such a tile counts its address range in the
+  bytes-per-partition total like a full-height one.
 - TGS (`ns.solver.Options(method="tgs")`) applies the frame's smooth forces on `"simulator"` and `"trainium"`: the
   `tgs_integrated_solve` kernel and the resident plan start their sweeps from the entry velocity plus
   `timestep * qacc_smooth`, as the `"cpu"` solve does. Before, a falling box kept zero velocity there. With

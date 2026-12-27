@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="view_dwell_events",
-    status="simulator",
+    status="chip",
     internal=False,
 )

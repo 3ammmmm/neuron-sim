@@ -11,6 +11,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="trajectory_error_view",
-    status="simulator",
+    status="chip",
     internal=False,
 )

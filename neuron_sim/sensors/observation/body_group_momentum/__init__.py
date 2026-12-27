@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="body_group_momentum",
-    status="simulator",
+    status="chip",
     internal=False,
 )

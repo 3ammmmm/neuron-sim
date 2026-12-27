@@ -11,6 +11,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="view_window_quantiles",
-    status="simulator",
+    status="chip",
     internal=False,
 )
