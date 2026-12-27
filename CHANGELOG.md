@@ -236,7 +236,6 @@ simulator or a chip.
 - The manifest field `wired` (and `ns.ops.names(wired=...)`) also follows the by-name wiring the Sim uses: literal
   `ns.ops` lookups, binding segments the step plan dispatches, and option-table rows run by name. Public operators
   that read as unwired: 771 before, 114 now; `docs/design/wiring-audit-a.md` classifies six topics.
-
 - The whole fused step runs models with position and velocity sensors (`sensor_pos_scalar`, `sensor_pos_frame`,
   `sensor_vel_scalar`, `sensor_vel_frame`) inside its program, with one or more environments per partition. Before,
   any such sensor sent the step back to one launch per segment (`fallback_reason` "unsupported plan") and
