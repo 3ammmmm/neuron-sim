@@ -8,7 +8,7 @@ kernels, and most features have a NumPy reference beside the kernel, so a step r
 listed under [status and known limits](#status-and-known-limits). One model, many environments stepped
 together, with the environment axis first.
 
-Documentation: https://neuron-sim.github.io/neuron-sim/
+Documentation: https://neuron-sim.github.io/docs/
 
 Status: pre-release, version 0.2.0 (`neuron_sim.__version__`). Interfaces may change while the version is 0.x.
 Test and benchmark results for each device are published with each release (see

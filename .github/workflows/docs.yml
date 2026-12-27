@@ -1,16 +1,13 @@
-# Builds the documentation site (mkdocs.yml) and publishes it to GitHub Pages on every push to main.
+# Checks that the documentation site (mkdocs.yml) builds without warnings. The site itself is published by
+# neuron-sim/neuron-sim.github.io, which builds this repository's docs under https://neuron-sim.github.io/docs/.
 name: docs
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
-  pages: write
-  id-token: write
-concurrency:
-  group: pages
-  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -21,15 +18,3 @@ jobs:
           python-version: "3.12"
       - run: pip install -r docs/requirements.txt
       - run: mkdocs build --strict --site-dir site
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
-  deploy:
-    needs: build
-    runs-on: ubuntu-24.04
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
