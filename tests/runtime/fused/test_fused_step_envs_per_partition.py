@@ -12,7 +12,7 @@ from tests.runtime.fused.test_fused_step import identical, validation
 from tests.support import fixtures as testing
 
 FOOTPRINT_KEYS = {'envs_per_partition', 'substeps', 'sbuf_bytes', 'identity_bytes', 'capacity', 'bytes_per_env',
-                  'packed', 'slots', 'constants_bytes', 'state_bytes', 'largest'}
+                  'packed', 'slots', 'constants_bytes', 'state_bytes', 'largest', 'early_stores'}
 
 
 @pytest.fixture(autouse=True)
@@ -122,7 +122,8 @@ def test_unpacked_slots_retry_with_smaller_products():
 
     At the real capacity the island solve now borrows efc_J and the step packs at the first try (live peak
     200,936, packed 200,960), so the capacity is lowered to put the build back where the retry is needed (live
-    peak 194,792, first packing over 195,000); the retried build packs in 193,672.
+    peak 194,792, first packing over 195,000); the retried build packs in 193,672. Early stores are switched off
+    here, since they are tried before this retry and would make the step fit without it.
     """
     from neuron_sim.runtime import conv as _conv
     from neuron_sim.runtime.fused import fused_step
@@ -146,8 +147,10 @@ def test_unpacked_slots_retry_with_smaller_products():
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(hessian_matrix_engine, 'slot_allocation', record)
         patch.setattr(_conv, 'CAPACITY', 195_000)
+        patch.setattr(fused_step, '_early_stores', lambda cx: {})
         kernel = fused_step.build(boxstack(), G=2)
         assert packings[0] == 0 and packings[-1] > 0
+        assert kernel.footprint['early_stores'] == 0
         assert kernel.footprint['sbuf_bytes'] + kernel.footprint['identity_bytes'] <= _conv.CAPACITY
 
 
@@ -222,3 +225,18 @@ def test_sim_with_two_per_partition():
     for _ in range(3):
         expected = single.simulate(expected)
     identical(vars(expected), vars(packed._data), single.writes)
+
+
+@pytest.mark.simulator
+def test_early_stores_match_one_per_partition():
+    """Two boxstacks per partition fit with the matrix-engine Hessian only by storing outputs early; the bytes
+    are the same as with one per partition, which stores nothing early."""
+    from neuron_sim.runtime.fused import fused_step
+
+    model, data = prepare('boxstack', 3)
+    single = fused_step.build(model, matrix_engine_hessian=True)
+    double = fused_step.build(model, G=2, matrix_engine_hessian=True)
+    assert single.footprint['early_stores'] == 0 < double.footprint['early_stores']
+    assert double.footprint['sbuf_bytes'] + double.footprint['identity_bytes'] <= double.footprint['capacity']
+    assert (double.reads, double.writes) == (single.reads, single.writes)
+    identical(vars(single.simulate(data)), vars(double.simulate(data)), single.writes)

@@ -33,6 +33,8 @@ def execute_ops(slots, ops):
                 if dst.shape[axis] != src.shape[axis]:
                     src = src.broadcast(axis, dst.shape[axis])
             nisa.tensor_copy(dst=dst, src=src, engine=nisa.vector_engine)
+        elif op == 'ls_live':
+            continue
         elif op == 'ls_sum':
             dst = _conv._view(slots, dest).permute((0, 1, 3, 2))
             src = _conv._view(slots, left).permute((0, 1, 3, 2))
@@ -158,7 +160,7 @@ def _prepare(arena, model, fields, jv, mv):
     base1 = (search * (fields['Ma'] - fields['qfrc_smooth'])).total()
     base2 = (search * mv).total() * 0.5
     first, second = base1, base2
-    families, cones = [], []
+    families, cones, merged = [], [], None
     rows = layout.nefc_max
     if rows:
         linear = (jv * jar) * mass
@@ -185,6 +187,16 @@ def _prepare(arena, model, fields, jv, mv):
                 loss_data = loss, bound, radius, _not(bound > radius), _sign(residual)
                 arena.trim(mark, loss_data)
             families.append((start, count, entries, loss_data))
+        plain = [family for family in families if not family[3]]
+        if plain:
+            # The rows without friction loss in one piece: their element-wise terms are the same whatever the
+            # rows are cut into, and the step-free ones are made once here instead of at every probe. Each
+            # 24-row block is still summed alone and added in order, so every cost keeps its rounding.
+            begin, end = plain[0][0], plain[-1][0] + plain[-1][1]
+            initial, velocity, weight, mask = (tile.part(begin, end - begin) for tile in (jar, jv, mass, enabled))
+            merged = (begin, end - begin, initial, velocity, mask, tuple((start - begin, count) for start, count, *_
+                                                                         in plain),
+                      initial.op('lt', 0.), -_square(initial), weight * 0.5)
         for start, count, address, _, width in _solver._groups(model):
             mark = len(arena.temps)
 
@@ -232,6 +244,8 @@ def _prepare(arena, model, fields, jv, mv):
             eq = states.part(0, layout.ne).tile
             arena.cx.issue('fill', eq, eq, 1.)
         for start, count, (initial, velocity, weight, mask), loss_data in families:
+            if merged is not None and not loss_data:
+                continue
             row_mark = len(arena.temps)
             move = alpha * velocity
             end = initial + move
@@ -253,6 +267,19 @@ def _prepare(arena, model, fields, jv, mv):
                                                     _square(active.where(end, 0.))) * (weight * 0.5)
             cost = cost + mask.where(change, 0.).total()
             arena.cx.issue('copy', states.part(start, count).tile, active.tile)
+            arena.trim(row_mark, (cost, slope))
+        if merged is not None:
+            row_mark = len(arena.temps)
+            begin, count, initial, velocity, mask, pieces, negative, loss, half_weight = merged
+            move = alpha * velocity
+            end = initial + move
+            active = end.op('lt', 0.)
+            change = negative.where(active.where(move * (initial + end), loss),
+                                    _square(active.where(end, 0.))) * half_weight
+            masked = mask.where(change, 0.)
+            for offset, length in pieces:
+                cost = cost + masked.part(offset, length).total()
+            arena.cx.issue('copy', states.part(begin, count).tile, active.tile)
             arena.trim(row_mark, (cost, slope))
 
         for cone in cones:
@@ -300,8 +327,15 @@ def _prepare(arena, model, fields, jv, mv):
     return evaluate
 
 
-def emit_linesearch(cx, model, inputs, *, diagnostics=False):
-    """Borrow the resident input tiles; return whole caller-owned result tiles."""
+def emit_linesearch(cx, model, inputs, *, diagnostics=False, running=None, marks=False):
+    """Borrow the resident input tiles; return whole caller-owned result tiles.
+
+    ``running`` (a borrowed ``(1, 1)`` float tile, 1 or 0 per environment) leaves out the environments where
+    it is 0: their search does not start and returns ``alpha`` 0, so the caller must discard their results.
+    ``marks`` appends an ``ls_live`` op after every budget slot, naming the slot's ``chasing`` and
+    ``searching`` masks. It emits no instruction; a rolled loop of slots reads it to stop once no
+    environment is still searching (``solve_newton._fold_search``).
+    """
     arena = _Arena(cx)
     fields = {key: _Tile(arena, tile) for key, tile in inputs.items()}
     search = fields['search']
@@ -313,11 +347,15 @@ def emit_linesearch(cx, model, inputs, *, diagnostics=False):
     norm = _square(search).total().sqrt()
     gtol = trace * norm * float(model.opt.tolerance) * float(model.opt.ls_tolerance)
     active = norm.op('ge', 1e-15)
+    if running is not None:
+        active = active * _Tile(arena, running)
     zero = fields['cost'].op('fill', 0.)
     one = zero.op('fill', 1.)
 
     def probe(alpha, valid, index):
-        return (*evaluate(valid.where(alpha, 0.)), index)
+        # The probe's index only feeds the diagnostics; without them points carry four tiles, not five.
+        point = evaluate(valid.where(alpha, 0.))
+        return (*point, index) if diagnostics else point
 
     def step(point):
         return arena.own(_linesearch_newton_candidate.emit(cx, point[0].tile, point[2].tile, point[3].tile))
@@ -339,6 +377,20 @@ def emit_linesearch(cx, model, inputs, *, diagnostics=False):
     searching = zero
     tried_l = tried_r = tier = streak = zero
     weight_l = weight_r = one
+    homes = None
+    if marks and model.opt.ls_iterations > 8:
+        # Fixed tiles for the state carried between slots: with the same free slots at the start of every
+        # slot, the slots emit the same ops and roll into one loop (solve_newton._fold_search rolls budgets
+        # above 8 only, so smaller ones keep the plain form).
+        state = (*first, *second, count, stopped, chasing, searching, tried_l, tried_r, weight_l, weight_r,
+                 tier, streak)
+        homes = tuple(arena.temp(*item.tile.shape) for item in state)
+        for home, item in zip(homes, state, strict=True):
+            cx.issue('copy', home.tile, item.tile)
+        first, second = homes[:len(first)], homes[len(first):len(first) + len(second)]
+        count, stopped, chasing, searching, tried_l, tried_r, weight_l, weight_r, tier, streak = homes[len(first) * 2:]
+        # Slots 2 and 3 may also chase an interior step; a countdown makes that test the same ops in every slot.
+        early_slots = zero.op('fill', 2.)
     mark = len(arena.temps)
     budget = max(2, model.opt.ls_iterations)
     for index in range(2, budget):
@@ -346,7 +398,11 @@ def emit_linesearch(cx, model, inputs, *, diagnostics=False):
         same = zero > signed
         proposal = step(first)
         interior = _or((first[0] > proposal) * (proposal > zero), (zero > proposal) * (proposal > first[0]))
-        may_chase = _or(_not(bracketed), interior) if index < 4 else _not(bracketed)
+        if homes is None:
+            may_chase = _or(_not(bracketed), interior) if index < 4 else _not(bracketed)
+        else:
+            # interior * 1 is interior and interior * 0 is 0, so this is the same mask as the two forms above.
+            may_chase = _or(_not(bracketed), interior * early_slots.op('ge', 1.))
         advance = chasing * _not(signed > -gtol) * may_chase
         entering = chasing * _not(advance)
         second = choose(entering * bracketed * same, initial, second)
@@ -412,8 +468,21 @@ def emit_linesearch(cx, model, inputs, *, diagnostics=False):
         tier = (bracket * monotone).where(_not(reset) * next_tier, 2.)
         tier = chasing.where(zero, tier)
         streak = bracket * streak
-        arena.trim(mark, (*first, *second, count, stopped, chasing, searching, tried_l, tried_r,
-                          weight_l, weight_r, tier, streak))
+        state = (*first, *second, count, stopped, chasing, searching, tried_l, tried_r, weight_l, weight_r,
+                 tier, streak)
+        if homes is not None:
+            for home, item in zip(homes, state, strict=True):
+                if item is not home:
+                    cx.issue('copy', home.tile, item.tile)
+            cx.issue('offset', early_slots.tile, early_slots.tile, -1.)
+            state = homes
+            first, second = homes[:len(first)], homes[len(first):len(first) + len(second)]
+            (count, stopped, chasing, searching, tried_l, tried_r, weight_l, weight_r, tier,
+             streak) = homes[len(first) * 2:]
+        arena.trim(mark, state)
+        if marks:
+            # Once chasing and searching are 0 they stay 0, and every later slot leaves the outputs as they are.
+            cx.ops.append(('ls_live', chasing.tile.ref(), searching.tile.ref(), None))
 
     same = chasing * (zero > first[2] * direction)
     exhausted = same * _not(bracketed)
