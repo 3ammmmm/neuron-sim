@@ -29,9 +29,17 @@ Fields added here, never declared by hand:
     topic, family     from the unit's path (family is '' when the unit sits directly in its topic)
     module            dotted path of the unit: the folder of a unit made of role files, else the module
     shape             'package' (one file per role) or 'module' (a single file)
-    wired             True when ``neuron_sim.sim``, a ``<topic>/solver.py``, ``neuron_sim.randomize`` or
-                      ``neuron_sim.reset`` reach the unit, over static imports and the by-name loads that
-                      ``reached_modules`` reads (``ops.run('<name>', ...)`` and the like)
+    wired             True when the Sim reaches the unit from ``neuron_sim.sim``, a ``<topic>/solver.py``,
+                      ``neuron_sim.randomize`` or ``neuron_sim.reset`` over
+                      static imports and the by-name edges of the wiring: an ``ops.reference`` / ``run`` /
+                      ``locate`` / ``build`` / ``entry`` / ``device_entry`` / ``of_sim`` call whose name is a
+                      literal or a top-level string constant (also through a module's own forwarding helper), a
+                      ``Binding(segment, ...)`` or top-level ``SEGMENT`` the step plan dispatches by name, and a
+                      solver ``OPERATORS`` row of mode before / after / reset / query / tool without an
+                      ``entry``, which ``runtime.attach`` runs through ``ns.ops.run(name, ...)``
+                      (see ``reached_modules``); also ``partial(ops.run, name)``, helpers of other modules,
+                      f-string names of step rows, the plan's ``segment(name)`` list and ``replace(binding,
+                      segment=name)`` (``forwarded_operators``), and every role module of a reached unit
     signature_match   True or False when both a device entry and a reference entry exist: do they take the
                       same parameter names (a batch-group parameter ``G`` of the device entry is ignored)
     inputs, outputs   when the declaration lists none and the kernel or static role has a literal
@@ -74,6 +82,8 @@ FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 NAMED_CALLS = frozenset(('reference', 'run', 'locate', 'build', 'entry', 'device_entry', 'of_sim'))
 # Modes of a solver OPERATORS row that runtime.attach runs through ns.ops.run(name, ...) when the row has no entry.
 BY_NAME_MODES = frozenset(('before', 'after', 'reset', 'query', 'tool'))
+# Top-level names that hold the segment a module puts into the step plan.
+SEGMENT_NAMES = ('SEGMENT', '_SEGMENT')
 
 
 def read(path):
@@ -540,10 +550,12 @@ def named_operators(tree):
     ``ops.signature`` read the manifest only and are not counted. Also counted: the segment of a ``Binding(segment,
     ...)`` written in the module, a literal or a top-level ``NAME``: the step plan dispatches a declared binding by
     its segment (``ops.locate(segment, role)`` in ``runtime.launcher``, ``runtime.conv`` and ``runtime.device``).
-    Leading underscores of the unit name are dropped.
+    A top-level ``SEGMENT = '...'`` (or ``_SEGMENT``) counts the same way: the module puts that segment into the
+    step plan. Leading underscores of the unit name are dropped.
     """
     calls_ops = imports_ops(tree)
     strings = module_strings(tree)
+    found = {strings[key].rpartition('.')[2].lstrip('_') for key in SEGMENT_NAMES if key in strings}
 
     def text(node):
         if isinstance(node, ast.Constant) and isinstance(node.value, str):
@@ -559,7 +571,6 @@ def named_operators(tree):
             for inner in ast.walk(node):
                 if is_named_call(inner) and isinstance(inner.args[0], ast.Name) and inner.args[0].id in positional:
                     helpers[node.name] = positional.index(inner.args[0].id)
-    found = set()
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
             continue
