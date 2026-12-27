@@ -171,15 +171,38 @@ def launch_function(function, args, returns_tuple=None):
         outputs[name] = results[-1][0].tensor_ref
     session.execute(model.model_ref, inputs, outputs)
     scope.launches += 1
+    CHIP_BODY["launches"] += 1
     values = tuple(buffers.read(tensor).reshape(shape) for tensor, shape in results)
     return values if returns_tuple or len(values) != 1 else values[0]
 
 
+CHIP_BODY = {"armed": False, "launches": 0}
+
+
 def on_trainium(monkeypatch, returns_tuple=None):
     """Run a simulator test body on the chip: its ``simulator_only`` witnesses become :func:`trainium_only`, and a
-    bare ``nki.simulate(function)(*args)`` inside them launches the function with :func:`launch_function`."""
-    import nki
+    bare ``nki.simulate(function)(*args)`` inside them launches the function with :func:`launch_function`.
 
+    The NKI simulator itself is refused for the rest of the test, whichever way it is reached, and
+    ``tests/chip/conftest.py`` fails the test when no launch reached the NeuronCore.
+    """
+    import nki
+    from nki.framework import _simulate
+
+    from neuron_sim.runtime import executor
+
+    def refuse(self, *args, **kwargs):
+        raise AssertionError("a chip test ran the NKI simulator")
+
+    device = executor._launch_on_device
+
+    def counted(kernel, args):
+        CHIP_BODY["launches"] += 1
+        return device(kernel, args)
+
+    CHIP_BODY.update(armed=True, launches=0)
+    monkeypatch.setattr(_simulate.SimulateKernel, "__call__", refuse)
+    monkeypatch.setattr(executor, "_launch_on_device", counted)
     monkeypatch.setattr(sys.modules[__name__], "simulator_only", trainium_only)
     monkeypatch.setattr(nki, "simulate", lambda function: lambda *args: launch_function(function, args,
                                                                                        returns_tuple))
