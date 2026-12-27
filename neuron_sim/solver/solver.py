@@ -331,8 +331,8 @@ OPERATORS = {
     'newton_resident_plan':
         Stage('standalone', reason='resident plan of the whole Newton solve for one group, on a Newton model without '
                                    'noslip_iterations; no step builds it (the step runs solve_newton or '
-                                   'newton_islands); its simulator check drives the plan\'s kernels through the test '
-                                   'executor, and the by-name call on trainium is not verified on the chip'),
+                                   'newton_islands); its simulator and chip checks drive the plan\'s kernels through the '
+                                   'test executor, and the by-name call on trainium is not verified on the chip'),
     'noslip_restart':
         Stage('tool', reads={'sim': 'sim'}, constants=('archive', 'contact_env'), entry=noslip_restart.run),
     'noslip_restore':

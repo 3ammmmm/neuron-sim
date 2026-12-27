@@ -10,6 +10,6 @@ OPERATOR = Operator(
     static=(),
     host=(),
     device_entry="tgs_history_timestep",
-    status="simulator",
+    status="chip",
     internal=False,
 )

@@ -217,6 +217,29 @@ def on_trainium(monkeypatch, returns_tuple=None):
                                                                                        returns_tuple))
 
 
+@contextmanager
+def launches():
+    """Record the kernel launches of the block: yields a list that gets the function of each launched kernel.
+
+    Here a launch is a call of ``nki.simulate``; a chip replay (``tests/support/chip_replay_solver.py``) records the
+    block's launches on the NeuronCore instead.
+    """
+    import nki
+
+    simulate = nki.simulate
+    calls = []
+
+    def observe(function):
+        calls.append(function)
+        return simulate(function)
+
+    nki.simulate = observe
+    try:
+        yield calls
+    finally:
+        nki.simulate = simulate
+
+
 def resident_view(model, data):
     """Attach a Sim reader to an already staged state, without resetting it."""
     from neuron_sim.runtime.accounting import Recorder
