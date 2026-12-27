@@ -1,6 +1,7 @@
 """Standalone kernel launches: one built kernel, one physical batch, in the NKI simulator or on a core.
 
-Status: not verified by a test run, neither the simulator branch nor the device branch.
+Status: the device branch is verified on Trainium by the chip modules that re-run simulator kernel cases
+(tests/support/chip_rerun.py); the simulator branch runs under every simulator test.
 
 ``Kernel.simulate_batch`` delegates to :func:`launch`, so every simulator launch passes through the
 simulator branch of this module, those of the simulation step on ``'sim'`` included. Only the device
@@ -39,8 +40,9 @@ What the device branch relies on:
 3. The arguments are the physical input tiles in the order of the kernel's input ports, with the
    shapes and dtypes the kernel was built for, as ``Kernel.batches`` produces them. An argument
    whose byte size or dtype differs from the compiled program's input is refused.
-4. An output tensor read back from the device has the shape the compiled program reports for it,
-   and that shape is the one the simulator returns for the same output.
+4. An output tensor read back from the device has the shape the kernel declared for it
+   (``output_shapes`` of the compiled build), the one the simulator returns for the same output. The
+   loaded program itself reports the output with contiguous axes merged; the bytes are the same.
 5. The return form. The simulator returns whatever the kernel function returns: one array, or a
    tuple. The compiled program does not record which. This module returns a tuple unless the
    kernel has exactly one output port, and a kernel object may set ``returns_tuple`` to True or
@@ -158,7 +160,9 @@ def _launch_on_device(kernel, args):
 
     runtime, session = adapter._runtime()
     buffers = Sim._buffers(_TRANSFERS)
-    model, sources, targets = _compiled(kernel)
+    executable = _compiled(kernel)
+    model, sources, targets = executable
+    declared = getattr(executable, 'output_shapes', {})
     reads = kernel.reads if kernel.input_names is None else kernel.input_names
     writes = kernel.writes if kernel.output_names is None else kernel.output_names
     arrays = dict(zip(reads, args, strict=True))
@@ -180,7 +184,10 @@ def _launch_on_device(kernel, args):
     for key, name in targets.items():
         info = model.output_tensors_info[key]
         ref = session.allocate_tensor(size=info.size, core_id=adapter._CORE, name=name)
-        results[name] = runtime.NrtpyTensor(ref, tuple(info.shape), np.dtype(info.dtype), name)
+        # The loaded program reports an output with contiguous axes merged; read it with the declared shape,
+        # the one the simulator returns (same bytes).
+        shape = declared.get(key, tuple(info.shape))
+        results[name] = runtime.NrtpyTensor(ref, tuple(shape), np.dtype(info.dtype), name)
         outputs[key] = results[name].tensor_ref
 
     session.execute(model.model_ref, inputs, outputs)
