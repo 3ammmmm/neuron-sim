@@ -107,5 +107,5 @@ Building blocks are found and called by name like any operator; `ns.ops.list(int
 | `tendon_site_path` | Produce local path records for straight site-only spatial tendons. | reference only |
 | `tendon_spool` | Tendon length and moment for a drum wound by a hinge, with optional idler cylinders. | verified on Trainium |
 | `tendon_wrap` | Arc length and contact points of a tendon wrapping one sphere or cylinder. | verified on Trainium |
-| `tendon_wrench_current_path` | Model-bound tendon path wrench kernel whose six snapshot ports are rebound at launch. | verified in the NKI simulator |
+| `tendon_wrench_current_path` | Model-bound tendon path wrench kernel whose six snapshot ports are rebound at launch. | verified on Trainium |
 | `two_tendon_wrenches` | Sum the body wrenches of two spatial tendons from resident path snapshots. | verified on Trainium |

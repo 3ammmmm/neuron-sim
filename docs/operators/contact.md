@@ -40,11 +40,11 @@ The operators whose units live under `neuron_sim/contact/` (`neuron_sim/contact/
 | `narrowphase_capsule_ellipsoid` | Capsule-ellipsoid contact candidates, one slot per pair, through the shared candidate emitter. | verified on Trainium | in the step |
 | `narrowphase_cone` | Contact candidates between a cone and planes, spheres, capsules, height fields and convex hulls. | verified on Trainium | in the step |
 | `narrowphase_convex_convex` | Four face or edge contact candidates per box/mesh or mesh/mesh convex pair. | verified in the NKI simulator | in the step |
-| `narrowphase_cylinder_cylinder` | Candidate-only cylinder-cylinder pairs for standalone and fused contact assembly. | verified in the NKI simulator | in the step |
+| `narrowphase_cylinder_cylinder` | Candidate-only cylinder-cylinder pairs for standalone and fused contact assembly. | verified on Trainium | in the step |
 | `narrowphase_ellipsoid_cylinder` | Candidate contacts of zero-margin ellipsoid and cylinder pairs, one slot per pair. | verified on Trainium | in the step |
-| `narrowphase_ellipsoid_ellipsoid` | Ellipsoid pair contact candidates, one slot per pair, for standalone queries and contact assembly. | verified in the NKI simulator | in the step |
+| `narrowphase_ellipsoid_ellipsoid` | Ellipsoid pair contact candidates, one slot per pair, for standalone queries and contact assembly. | verified on Trainium | in the step |
 | `narrowphase_hfield_capsule` | Window-local prism contacts between a height field and capsules, compacted into the contact buffer. | verified in the NKI simulator | in the step |
-| `narrowphase_hfield_convex` | Height-field/convex prism contacts, whole small fields or a moving window, compacted into the contact buffer. | verified in the NKI simulator | in the step |
+| `narrowphase_hfield_convex` | Height-field/convex prism contacts, whole small fields or a moving window, compacted into the contact buffer. | verified on Trainium | in the step |
 | `narrowphase_hfield_sphere` | Window-local prism contacts between a height field and spheres, compacted into the contact buffer. | verified on Trainium | in the step |
 | `narrowphase_plane_capsule` | Two signed-distance contact candidates per plane and capsule pair, compacted into the contact buffer. | verified on Trainium | in the step |
 | `narrowphase_plane_convex` | Plane contacts for boxes and convex mesh assets, four slots per pair, compacted into the contact buffer. | verified in the NKI simulator | in the step |
@@ -74,7 +74,7 @@ Building blocks are found and called by name like any operator; `ns.ops.list(int
 
 | Operator | Summary | Status |
 |---|---|---|
-| `capped_contact_import` | Keep the smallest-distance (deepest) contacts of one condim group in its capped slot range and count the overflow. | verified in the NKI simulator |
+| `capped_contact_import` | Keep the smallest-distance (deepest) contacts of one condim group in its capped slot range and count the overflow. | verified on Trainium |
 | `capped_contact_reverse_map` | Find the original packed contact row of each kept slot record inside the caller's kernel context. | verified in the NKI simulator |
 | `capped_slot_source` | Find the original C contact row behind each compacted slot of one condim group. | reference only |
 | `capsule_cylinder_candidate_order` | Native capsule-cylinder contact candidates in directed cap-clipping order. | verified on Trainium |
@@ -95,14 +95,14 @@ Building blocks are found and called by name like any operator; `ns.ops.list(int
 | `capsule_ellipsoid_shallow_candidates` | Shallow capsule-ellipsoid branch written into one resident candidate slot. | verified in the NKI simulator |
 | `contact_body_wrench` | Accumulate contact forces into the external wrench of each body about its root centre of mass. | verified on Trainium |
 | `contact_compact` | Select the active narrowphase candidates and write them into the fixed contact slots. | verified on Trainium |
-| `contact_dim_to_dense` | Gather each retained record's slot dimension into a dense row with its retained count. | verified in the NKI simulator |
+| `contact_dim_to_dense` | Gather each retained record's slot dimension into a dense row with its retained count. | verified on Trainium |
 | `contact_dim_to_slots` | Gather packed contact dimensions into fixed-slot order, keeping layout values in empty slots. | reference only |
 | `contact_force` | Recover contact-frame forces and torques of every contact slot from the assembled solver rows. | verified on Trainium |
 | `contact_friction_to_dense` | Gather fixed-slot contact friction into compact C contact order per environment. | reference only |
 | `contact_gather_geometry` | Gather fixed-slot contact geometry records in the order of a resident record-to-slot map. | verified in the NKI simulator |
 | `contact_group_slot_map` | Compose group-local contact identities into slot and record maps. | reference only |
 | `contact_import_frame` | Import one packed contact frame into an existing fixed-slot layout and return slot row addresses. | reference only |
-| `contact_margin_to_dense` | Gather fixed-slot inclusion margins into each environment's original contact order with its count. | verified in the NKI simulator |
+| `contact_margin_to_dense` | Gather fixed-slot inclusion margins into each environment's original contact order with its count. | verified on Trainium |
 | `contact_margin_to_slots` | Gather compact contact inclusion margins into fixed slots, with zero in unclaimed slots. | reference only |
 | `contact_pair_record_slots` | Match one or two contact records of a geometry pair to the nearest active candidate positions. | verified on Trainium |
 | `contact_row_owner` | Assign each constraint row the fixed contact slot whose active row interval covers it. | verified on Trainium |
@@ -170,7 +170,7 @@ Building blocks are found and called by name like any operator; `ns.ops.list(int
 | `hfield_interval_store` | Store one prism's local candidates in a resident candidate table. | verified on Trainium |
 | `hfield_mesh_pair_slots` | Uncompressed candidate slots of one height-field/mesh pair rebuilt from current poses. | reference only |
 | `hfield_mesh_prism_source` | One zero-margin query of a height-field prism against a tetrahedral mesh hull per lane. | verified in the NKI simulator |
-| `hfield_mesh_refresh` | Refresh the prism-sized candidate interval of one height-field mesh pair from world poses. | verified in the NKI simulator |
+| `hfield_mesh_refresh` | Refresh the prism-sized candidate interval of one height-field mesh pair from world poses. | verified on Trainium |
 | `hfield_prism_features` | Face normals, edges, edge face normals and edge lengths of one height-field prism from its vertices. | kernel not verified, no reference |
 | `hfield_sphere_mixed_ranges` | Fused height-field and sphere candidate table in pair and prism order. | verified on Trainium |
 | `hfield_sphere_pair` | Fixed-order prism contact records of one height field against one sphere. | verified on Trainium |
@@ -183,21 +183,21 @@ Building blocks are found and called by name like any operator; `ns.ops.list(int
 | `merge_contact_group_maps` | Merge per-group local slot maps into one slot-to-record and record-to-slot map pair. | verified in the NKI simulator |
 | `mixed_contact_slot_map` | Write the source candidate and validity of each mixed-condim contact slot in the caller's context. | verified on Trainium |
 | `mixed_width_contact_import` | Import this frame's packed contacts into one resident uncapped contact dimension group. | verified in the NKI simulator |
-| `mixed_width_group_map` | Map packed contact records to fixed slots and back for one uncapped mixed-width group. | verified in the NKI simulator |
+| `mixed_width_group_map` | Map packed contact records to fixed slots and back for one uncapped mixed-width group. | verified on Trainium |
 | `mixed_width_slot_map` | Map the packed C contact records of every environment to absolute slots of one uncapped group and back. | reference only |
 | `multirecord_slot_map` | Match the active candidates of one uncapped condim group to C contact records, both ways. | reference only |
 | `native_cap_manifold` | Primary record and four clipped cap records of a native cylinder cap contact. | verified on Trainium |
 | `native_cap_slots` | Write the native cylinder cap candidates of one pair into its four resident slots. | verified on Trainium |
-| `native_capsule_cylinder_candidates` | Native capsule-cylinder contacts written into a five-slot candidate interval. | verified in the NKI simulator |
+| `native_capsule_cylinder_candidates` | Native capsule-cylinder contacts written into a five-slot candidate interval. | verified on Trainium |
 | `native_capsule_cylinder_pair` | Native convex contacts of one capsule and cylinder pair, up to two per pair. | verified on Trainium |
 | `native_cylinder_pair` | Native convex contacts of one cylinder pair, up to four per pair. | verified on Trainium |
-| `refresh_fixed_slots` | Refresh the fixed slots and count of one resident uncapped contact group from candidate bits. | verified in the NKI simulator |
+| `refresh_fixed_slots` | Refresh the fixed slots and count of one resident uncapped contact group from candidate bits. | verified on Trainium |
 | `resident_contact_assemble` | Resident plan that binds the contact assembly leaves to stage-local versions of the fields. | verified on Trainium |
 | `scatter_contact_dim` | Write packed contact dimensions into fixed slots, with layout defaults in unclaimed slots. | verified in the NKI simulator |
 | `scatter_contact_friction` | Write compact contact friction rows into a copy of the fixed-slot friction field. | reference only |
 | `scatter_contact_geometry` | Write current-frame contact geometry records into the selected fixed slots. | verified in the NKI simulator |
 | `scatter_contact_margin` | Scatter compact contact inclusion margins into fixed slots, with zero in unclaimed slots. | verified in the NKI simulator |
-| `scatter_contact_record` | Import a packed contact frame into fixed slots using the caller's resident slot maps. | verified in the NKI simulator |
+| `scatter_contact_record` | Import a packed contact frame into fixed slots using the caller's resident slot maps. | verified on Trainium |
 | `scatter_contact_row_address` | Gather dense contact constraint row starts into fixed-slot order, with -1 for empty slots. | reference only |
 | `sensor_contact_match` | Mark the valid contact slots whose geometry pair matches each contact sensor declaration. | verified on Trainium |
 | `separated_convex_witness_pair` | Closest world-space witnesses on two strictly separated convex hulls. | reference only |
