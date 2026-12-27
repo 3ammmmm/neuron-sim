@@ -230,6 +230,16 @@ simulator or a chip.
 
 ### Changed
 
+- The device Newton solve wastes less of its line search. Environments whose solve is already done no longer start
+  a search (their results were discarded anyway); the search state between slots lives in fixed tiles, so every slot
+  but the first two probes rolls into one loop; that loop stops after the first slot in which no environment of the
+  launch is still searching; and a probe evaluates the rows without friction loss in one piece, summing each 24-row
+  block alone and in the same order as before. Results are bit-for-bit the same. When `envs_per_partition` above 1
+  does not fit, the fused step now stores each output to HBM right after the last block that touches it and reuses
+  its SBUF, before it falls back to smaller box-box batches; G = 1 builds are unchanged. The boxstack scene on one
+  trn2 chip (8192 environments, `--fused --matrix-engine-hessian --steps-per-call 50`) goes from 7.6k to 53k
+  env-steps/s, 80k with `--envs-per-partition 2` (refused before: 234,864 bytes per partition, now 201,472) and 271k
+  with two environments per partition and `--convergence-exit`; the 50-step check against MuJoCo is unchanged.
 - The whole fused step runs models with position and velocity sensors (`sensor_pos_scalar`, `sensor_pos_frame`,
   `sensor_vel_scalar`, `sensor_vel_frame`) inside its program, with one or more environments per partition. Before,
   any such sensor sent the step back to one launch per segment (`fallback_reason` "unsupported plan") and

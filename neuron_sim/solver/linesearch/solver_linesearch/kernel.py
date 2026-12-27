@@ -378,9 +378,10 @@ def emit_linesearch(cx, model, inputs, *, diagnostics=False, running=None, marks
     tried_l = tried_r = tier = streak = zero
     weight_l = weight_r = one
     homes = None
-    if marks:
+    if marks and model.opt.ls_iterations > 8:
         # Fixed tiles for the state carried between slots: with the same free slots at the start of every
-        # slot, the slots from index 4 on emit the same ops and roll into one loop.
+        # slot, the slots emit the same ops and roll into one loop (solve_newton._fold_search rolls budgets
+        # above 8 only, so smaller ones keep the plain form).
         state = (*first, *second, count, stopped, chasing, searching, tried_l, tried_r, weight_l, weight_r,
                  tier, streak)
         homes = tuple(arena.temp(*item.tile.shape) for item in state)

@@ -79,8 +79,16 @@ class _Step(_matvec.Workspace, integrate_euler.EulerContext):
         # as block index -> ((name, slot), ...).
         self.last_use = {}
         self.stores = {}
+        # Field name -> the last block (index while it is built) that looked the field up.
+        self.lookups = {}
 
     def field(self, name, read=True):
+        self.lookups[name] = len(self.blocks_list)
+        if name not in self.state and any(name == stored for items in self.stores.values() for stored, _ in items):
+            raise ValueError(f'{name} is looked up after its early store')
+        return self._field(name, read)
+
+    def _field(self, name, read=True):
         if name not in self.state:
             spec = self.table[name]
             tail = layout.field_shapes(spec, self.base)[0]
@@ -392,7 +400,8 @@ def _slots_named(item, found):
 def _early_stores(cx):
     """``{output name: last block that may touch its slot}`` for the outputs that are not step inputs.
 
-    Every int found in a block counts as a slot it touches, so the last use is never too early. A build
+    Every int found in a block counts as a slot it touches, and a block that looks the field up counts as a
+    use even when its ops leave the slot alone, so the last use is never too early. A build
     given this table (``_Step.last_use``) stores each such output to HBM after its last block and lets later
     temporaries take its slot; the arithmetic does not change.
     """
@@ -406,7 +415,7 @@ def _early_stores(cx):
         if name in cx.inputs:
             continue
         uses = [index for index, found in enumerate(touched) if slot in found]
-        last[name] = max(uses) if uses else 0
+        last[name] = max(uses + [cx.lookups.get(name, 0)])
     return last
 
 
@@ -678,8 +687,9 @@ def footprint(m, G=1, K=1, unroll=False, *, convergence_exit=False, balance_engi
     (the shared ``nc_transpose`` identity: 512 when the step uses the Tensor engine, else 0), ``capacity``
     (the build checks ``sbuf_bytes + identity_bytes <= capacity``), ``bytes_per_env``, ``packed`` (slots
     had to share space), ``slots``, ``constants_bytes`` (constant tables, copied once per environment),
-    ``state_bytes`` (step inputs and outputs) and ``largest`` (up to 8 ``(slot, rows, width, bytes)``
-    entries, largest first).
+    ``state_bytes`` (step inputs and outputs), ``largest`` (up to 8 ``(slot, rows, width, bytes)``
+    entries, largest first) and ``early_stores`` (outputs stored to HBM right after their last block so their
+    slots are reused; tried only when ``G > 1`` does not fit otherwise, with substeps 1 and no RK4).
     """
     return build(m, G, K, unroll, convergence_exit=convergence_exit, balance_engines=balance_engines,
                  dense_inertia=dense_inertia, matrix_engine_hessian=matrix_engine_hessian).footprint

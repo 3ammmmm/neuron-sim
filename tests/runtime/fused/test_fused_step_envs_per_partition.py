@@ -12,7 +12,7 @@ from tests.runtime.fused.test_fused_step import identical, validation
 from tests.support import fixtures as testing
 
 FOOTPRINT_KEYS = {'envs_per_partition', 'substeps', 'sbuf_bytes', 'identity_bytes', 'capacity', 'bytes_per_env',
-                  'packed', 'slots', 'constants_bytes', 'state_bytes', 'largest'}
+                  'packed', 'slots', 'constants_bytes', 'state_bytes', 'largest', 'early_stores'}
 
 
 @pytest.fixture(autouse=True)
@@ -222,3 +222,18 @@ def test_sim_with_two_per_partition():
     for _ in range(3):
         expected = single.simulate(expected)
     identical(vars(expected), vars(packed._data), single.writes)
+
+
+@pytest.mark.simulator
+def test_early_stores_match_one_per_partition():
+    """Two boxstacks per partition fit with the matrix-engine Hessian only by storing outputs early; the bytes
+    are the same as with one per partition, which stores nothing early."""
+    from neuron_sim.runtime.fused import fused_step
+
+    model, data = prepare('boxstack', 3)
+    single = fused_step.build(model, matrix_engine_hessian=True)
+    double = fused_step.build(model, G=2, matrix_engine_hessian=True)
+    assert single.footprint['early_stores'] == 0 < double.footprint['early_stores']
+    assert double.footprint['sbuf_bytes'] + double.footprint['identity_bytes'] <= double.footprint['capacity']
+    assert (double.reads, double.writes) == (single.reads, single.writes)
+    identical(vars(single.simulate(data)), vars(double.simulate(data)), single.writes)

@@ -116,7 +116,8 @@ where = fused_step.footprint(model, G=1)                # where the SBUF bytes o
   `limit`, whose step fits SBUF.
 - `fused_step.footprint(m, G=1, K=1, unroll=False, *, ...)` (the same switches) returns a dict with
   `envs_per_partition`, `substeps`, `sbuf_bytes`, `identity_bytes`, `capacity`, `bytes_per_env`, `packed`,
-  `slots`, `constants_bytes`, `state_bytes` and `largest`. A step fits when
+  `slots`, `constants_bytes`, `state_bytes`, `largest` and `early_stores` (outputs stored to HBM right after
+  their last block so that their SBUF is reused; only when `G` above 1 does not fit otherwise). A step fits when
   `sbuf_bytes + identity_bytes <= capacity`; a `G` above 1 that does not fit raises
   `neuron_sim.runtime.conv.CapacityError` (a `ValueError`) that names the largest count that fits; inside a
   step through the Sim the same case is the `SettingError` above.
