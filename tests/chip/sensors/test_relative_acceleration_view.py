@@ -12,3 +12,9 @@ from tests.sensors.observation.test_relative_acceleration_view import (  # noqa:
 )
 
 pytestmark = [pytest.mark.chip, pytest.mark.parametrize('run', ['nki'], indirect=True, ids=['chip'])]
+
+
+def test_nki_interface(run):  # noqa: F811
+    """The simulator test; ``run`` only carries the module's parametrization."""
+    from tests.sensors.observation import test_relative_acceleration_view as cases
+    cases.test_nki_interface()

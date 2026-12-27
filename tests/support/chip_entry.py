@@ -9,7 +9,7 @@ checks and tolerances are the simulator's, unchanged. Inside ``on_chip``:
 - ``kernel_contract_checks.simulator_only``, the simulator tests' execution witness, is replaced by
   :func:`chip_only`, the same witness for the device: the NumPy reference must not run and the device must
   execute (or, with ``launch=False``, must not);
-- a test during which no launch reached the device fails at teardown.
+- a test during which no launch reached the device, or during which the NKI simulator ran, fails at teardown.
 """
 
 import sys
@@ -58,10 +58,28 @@ def chip_only(launch=True):
 
 @pytest.fixture(autouse=True)
 def on_chip(monkeypatch):
+    import nki._simulator as backend
+
     from neuron_sim.runtime import executor
     from tests.support import kernel_contract_checks
 
     monkeypatch.setattr(kernel_contract_checks, 'simulator_only', chip_only)
-    with executor.using('trn') as scope:
-        yield scope
+    witness = backend.simulate_kernel.__code__
+    simulated = 0
+    old = sys.getprofile()
+
+    def observe(frame, event, arg):
+        nonlocal simulated
+        if event == "call" and frame.f_code is witness:
+            simulated += 1
+        if old is not None:
+            old(frame, event, arg)
+
+    sys.setprofile(observe)
+    try:
+        with executor.using('trn') as scope:
+            yield scope
+    finally:
+        sys.setprofile(old)
+    assert not simulated, f'the NKI simulator ran {simulated} times in a chip test'
     assert scope.launches, 'no kernel launch reached the NeuronCore'

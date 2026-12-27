@@ -13,3 +13,10 @@ from tests.sensors.models.test_imu_specific_force import (  # noqa: F401
 )
 
 pytestmark = [pytest.mark.chip, pytest.mark.parametrize('check', ['nki'], indirect=True, ids=['chip'])]
+
+
+def test_nki_public_view(check):  # noqa: F811
+    """The public entry over every environment and sensor, against the reference exactly; ``check`` only carries the
+    module's parametrization. The empty selections of the simulator test launch nothing and stay there."""
+    from tests.sensors.models import test_imu_specific_force as cases
+    cases.test_nki_public_view({})

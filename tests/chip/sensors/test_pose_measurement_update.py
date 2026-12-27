@@ -4,6 +4,7 @@ import pytest
 
 from tests.support.chip_entry import on_chip  # noqa: F401  (autouse)
 from tests.sensors.models import test_pose_measurement_update as cases
+from tests.sensors.models.test_pose_measurement_update import test_nki_detects_bad_commit  # noqa: F401
 
 pytestmark = pytest.mark.chip
 

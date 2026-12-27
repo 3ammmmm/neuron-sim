@@ -13,3 +13,16 @@ from tests.sensors.observation.test_body_group_momentum import (  # noqa: F401
 )
 
 pytestmark = [pytest.mark.chip, pytest.mark.parametrize('launch', ['nki'], indirect=True, ids=['chip'])]
+
+
+def test_nki_array_entry(launch, on_chip):  # noqa: F811
+    """The simulator test, with the two launches counted on the device instead of in ``nki.simulate``; ``launch`` only
+    carries the module's parametrization."""
+    import numpy as np
+
+    from neuron_sim.sensors.observation.body_group_momentum import kernel as group
+    from tests.sensors.observation import test_body_group_momentum as cases
+    inputs = cases.sample(np.float32, 129, False)
+    before = on_chip.launches
+    cases.kernel_check(inputs, group.body_group_momentum(*inputs))
+    assert on_chip.launches - before == 2

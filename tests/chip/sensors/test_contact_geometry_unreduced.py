@@ -4,6 +4,7 @@ import pytest
 
 from tests.support.chip_entry import on_chip  # noqa: F401  (autouse)
 from tests.sensors.contact import test_contact_geometry_unreduced as cases
+from tests.sensors.contact.test_contact_geometry_unreduced import test_stable_pair_and_guards  # noqa: F401
 
 pytestmark = pytest.mark.chip
 

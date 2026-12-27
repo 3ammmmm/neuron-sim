@@ -13,3 +13,11 @@ from tests.sensors.observation.test_group_wrench_view import (  # noqa: F401
 )
 
 pytestmark = [pytest.mark.chip, pytest.mark.parametrize('run', ['nki'], indirect=True, ids=['chip'])]
+
+
+@pytest.mark.parametrize('nenv,count,size', [(7, 0, 4), (129, 5, 4)])
+def test_nki_public_entry(run, nenv, count, size):  # noqa: F811
+    """The public entry, the cases that launch (no environments or no groups launch nothing and stay with the
+    simulator test); ``run`` only carries the module's parametrization."""
+    from tests.sensors.observation import test_group_wrench_view as cases
+    cases.test_nki_public_entry(nenv, count, size)

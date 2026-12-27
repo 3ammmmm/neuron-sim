@@ -13,3 +13,11 @@ from tests.sensors.observation.test_relative_body_view import (  # noqa: F401
 )
 
 pytestmark = [pytest.mark.chip, pytest.mark.parametrize('evaluate', ['nki'], indirect=True, ids=['chip'])]
+
+
+@pytest.mark.parametrize(('nbody', 'nslot'), [(0, 3), (1, 1), (9, 5)])
+def test_nki_public_view(evaluate, nbody, nslot):  # noqa: F811
+    """The public entry against the reference exactly, the cases that launch (no slots launches nothing and stays
+    with the simulator test); ``evaluate`` only carries the module's parametrization."""
+    from tests.sensors.observation import test_relative_body_view as cases
+    cases.test_nki_public_view(nbody, nslot)

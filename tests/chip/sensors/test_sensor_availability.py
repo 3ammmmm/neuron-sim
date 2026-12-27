@@ -12,6 +12,5 @@ pytestmark = pytest.mark.chip
     ('cycle', 1, 6), ('all', 7, 4), ('random', 7, 4), ('reset', 7, 4),
     ('bad', 7, 2), ('equal', 7, 2), ('wide', 7, 2), ('tail', 129, 2),
 ])
-def test_frames(case, nenv, frames, tmp_path, monkeypatch):
-    monkeypatch.setattr(cases, '_frame', lambda kernel, data, folder: kernel.simulate(data))
+def test_frames(case, nenv, frames, tmp_path):
     cases.test_frames(case, nenv, frames, 'nki', tmp_path)
