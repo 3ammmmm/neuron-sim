@@ -9,7 +9,7 @@ The operators whose units live under `neuron_sim/runtime/` (no option table): 16
 | Operator | Summary | Status | How it is reached |
 |---|---|---|---|
 | `check_state` | Per-environment bad-state check on position, velocity and acceleration magnitudes. | verified on Trainium | used by the engine or a public function |
-| `cone_step_resident` | Resident contact and constraint assembly, cone solve and Euler handoff. | verified in the NKI simulator | by name: `ns.ops.run("cone_step_resident", model, data, ..., device="trainium")` |
+| `cone_step_resident` | Resident contact and constraint assembly, cone solve and Euler handoff. | verified in the NKI simulator | used by the engine or a public function |
 | `environment_shards` | Place environments on shards and map field rows and records to global and shard-local addresses. | host code, no kernel | by name: `ns.ops.locate("environment_shards", "host")` holds `Shard`, `Address`, `EnvironmentShards`, `build` |
 | `fused_collision` | Collision group in one launch per 128*G environments on the five benchmark layouts. | verified on Trainium | used by the engine or a public function |
 | `fused_constraint_solve` | One constraint assembly and device-loop solve per batch, with rows exported after the solve. | verified on Trainium | used by the engine or a public function |

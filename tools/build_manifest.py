@@ -29,7 +29,14 @@ Fields added here, never declared by hand:
     topic, family     from the unit's path (family is '' when the unit sits directly in its topic)
     module            dotted path of the unit: the folder of a unit made of role files, else the module
     shape             'package' (one file per role) or 'module' (a single file)
-    wired             True when static imports from ``neuron_sim.sim`` or a ``<topic>/solver.py`` reach the unit
+    wired             True when the Sim reaches the unit from ``neuron_sim.sim`` or a ``<topic>/solver.py`` over
+                      static imports and the by-name edges of the wiring: an ``ops.reference`` / ``run`` /
+                      ``locate`` / ``build`` / ``entry`` / ``device_entry`` / ``of_sim`` call whose name is a
+                      literal or a top-level string constant (also through a module's own forwarding helper), a
+                      ``Binding(segment, ...)`` or top-level ``SEGMENT`` the step plan dispatches by name, and a
+                      solver ``OPERATORS`` row of mode before / after / reset / query / tool without an
+                      ``entry``, which ``runtime.attach`` runs through ``ns.ops.run(name, ...)``
+                      (see ``reached_modules``)
     signature_match   True or False when both a device entry and a reference entry exist: do they take the
                       same parameter names (a batch-group parameter ``G`` of the device entry is ignored)
     inputs, outputs   when the declaration lists none and the kernel or static role has a literal
@@ -67,6 +74,12 @@ RUNTIME_CORE = frozenset((
     'device_names', 'executor', 'attach', 'toolchain'))
 ENTRY_MODULES = frozenset(('gym_batch', 'scene', 'joint_backend'))
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
+# ``ops.<f>(name, ...)`` calls that load or run an operator's code: a by-name edge of the wiring (see named_operators).
+NAMED_CALLS = frozenset(('reference', 'run', 'locate', 'build', 'entry', 'device_entry', 'of_sim'))
+# Modes of a solver OPERATORS row that runtime.attach runs through ns.ops.run(name, ...) when the row has no entry.
+BY_NAME_MODES = frozenset(('before', 'after', 'reset', 'query', 'tool'))
+# Top-level names that hold the segment a module puts into the step plan.
+SEGMENT_NAMES = ('SEGMENT', '_SEGMENT')
 
 
 def read(path):
@@ -500,14 +513,125 @@ def wired_modules(imports):
     return imports.closure([f'{PACKAGE}.sim'] + solver_modules(imports), ('module', 'function'))
 
 
+def module_strings(tree):
+    """``{name: text}`` of the top-level ``NAME = 'text'`` assignments of a module (one plain name target)."""
+    found = {}
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name) \
+                and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
+            found[node.targets[0].id] = node.value.value
+    return found
+
+
+def imports_ops(tree):
+    """True when the module binds ``ops`` to the operator package: ``from neuron_sim import ops`` at any level."""
+    return any(isinstance(node, ast.ImportFrom) and node.module == PACKAGE and node.level == 0
+               and any(alias.name == 'ops' and alias.asname is None for alias in node.names)
+               for node in ast.walk(tree))
+
+
+def is_named_call(node):
+    """True for ``ops.<f>(...)`` where ``f`` loads or runs an operator's code by the name its first argument gives."""
+    return (isinstance(node, ast.Call) and node.args and isinstance(node.func, ast.Attribute)
+            and isinstance(node.func.value, ast.Name) and node.func.value.id == 'ops' and node.func.attr in NAMED_CALLS)
+
+
+def named_operators(tree):
+    """Unit names a module loads or runs by name through ``neuron_sim.ops``.
+
+    Counted: the first argument of ``ops.reference``, ``ops.run``, ``ops.locate``, ``ops.build``, ``ops.entry``,
+    ``ops.device_entry`` and ``ops.of_sim`` when it is a string literal or a top-level ``NAME = '...'`` of the module,
+    and the same argument of a call of a top-level function of the module that passes one of its own parameters as
+    that first argument (a forwarding helper such as ``_call(model, name, ...)``). ``ops.get``, ``ops.label`` and
+    ``ops.signature`` read the manifest only and are not counted. Also counted: the segment of a ``Binding(segment,
+    ...)`` written in the module, a literal or a top-level ``NAME``: the step plan dispatches a declared binding by
+    its segment (``ops.locate(segment, role)`` in ``runtime.launcher``, ``runtime.conv`` and ``runtime.device``).
+    A top-level ``SEGMENT = '...'`` (or ``_SEGMENT``) counts the same way: the module puts that segment into the
+    step plan. Leading underscores of the unit name are dropped.
+    """
+    calls_ops = imports_ops(tree)
+    strings = module_strings(tree)
+    found = {strings[key].rpartition('.')[2].lstrip('_') for key in SEGMENT_NAMES if key in strings}
+
+    def text(node):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            return node.value
+        if isinstance(node, ast.Name):
+            return strings.get(node.id)
+        return None
+
+    helpers = {}
+    for node in tree.body if calls_ops else ():
+        if isinstance(node, FUNCTIONS):
+            positional = [argument.arg for argument in node.args.posonlyargs + node.args.args]
+            for inner in ast.walk(node):
+                if is_named_call(inner) and isinstance(inner.args[0], ast.Name) and inner.args[0].id in positional:
+                    helpers[node.name] = positional.index(inner.args[0].id)
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        if getattr(node.func, 'id', getattr(node.func, 'attr', '')) == 'Binding' and node.args:
+            name = text(node.args[0])
+        elif not calls_ops:
+            continue
+        elif is_named_call(node):
+            name = text(node.args[0])
+        elif isinstance(node.func, ast.Name) and node.func.id in helpers and len(node.args) > helpers[node.func.id]:
+            name = text(node.args[helpers[node.func.id]])
+        else:
+            continue
+        if name:
+            found.add(name.rpartition('.')[2].lstrip('_'))
+    return found
+
+
+def table_operators(tree):
+    """Unit names a solver module's ``OPERATORS`` table has the runtime run by name: the rows whose mode is in
+    ``BY_NAME_MODES`` and that give no ``entry`` (``runtime.attach`` calls ``ns.ops.run(name, ...)`` for those).
+    A row with an ``entry`` calls that host function instead, which the import edges already follow."""
+    found = set()
+    for node in tree.body:
+        if not (isinstance(node, ast.Assign) and any(getattr(target, 'id', '') == 'OPERATORS'
+                                                     for target in node.targets) and isinstance(node.value, ast.Dict)):
+            continue
+        for key, value in zip(node.value.keys, node.value.values, strict=True):
+            if not (isinstance(key, ast.Constant) and isinstance(key.value, str) and isinstance(value, ast.Call)
+                    and getattr(value.func, 'id', getattr(value.func, 'attr', '')) == 'Stage'):
+                continue
+            keywords = {keyword.arg: keyword.value for keyword in value.keywords if keyword.arg}
+            mode = value.args[0] if value.args else keywords.get('mode')
+            if isinstance(mode, ast.Constant) and mode.value in BY_NAME_MODES and 'entry' not in keywords:
+                found.add(key.value.lstrip('_'))
+    return found
+
+
+def reached_modules(imports, units):
+    """Modules the Sim reaches: static imports from ``neuron_sim.sim`` and the topic solver modules, plus an edge
+    from a module to every module of a unit it loads or runs by name (:func:`named_operators`) and from a solver
+    module to every unit its table runs by name (:func:`table_operators`)."""
+    by_name = {unit.fields['name']: unit.modules() for unit in units if unit.fields is not None}
+    solvers = set(solver_modules(imports))
+    extra = {}
+    for module in imports.modules:
+        tree = imports.tree(module)
+        if tree is None:
+            continue
+        names = named_operators(tree) | (table_operators(tree) if module in solvers else set())
+        targets = {target for name in names for target in by_name.get(name, ()) if target != module}
+        if targets:
+            extra[module] = targets
+    return imports.closure([f'{PACKAGE}.sim'] + sorted(solvers), ('module', 'function'), extra)
+
+
 def collect(root, imports=None):
     """Return ``(units, rows, problems)``: every unit, the manifest rows of the good ones, what is wrong."""
     imports = imports or Imports(root)
     units, problems = find_units(root)
-    wired = wired_modules(imports)
-    rows, owners = {}, {}
     for unit in units:
         read_declaration(root, unit)
+    wired = reached_modules(imports, units)
+    rows, owners = {}, {}
+    for unit in units:
         if unit.fields is None:
             continue
         fields = unit.fields

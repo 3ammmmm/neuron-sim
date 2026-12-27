@@ -165,7 +165,10 @@ class Operator:
     shape
         ``"package"`` (one file per role) or ``"module"`` (a single file).
     wired
-        True when static imports from ``neuron_sim.sim`` or a topic's ``solver.py`` reach the unit.
+        True when the Sim reaches the unit from ``neuron_sim.sim`` or a topic's ``solver.py``: over static
+        imports, the by-name ``ns.ops`` calls of the wiring whose name is written in the source, the binding
+        segments the step plan dispatches, and the option-table rows ``runtime.attach`` runs by name
+        (``tools/build_manifest.py`` gives the rule).
     signature_match
         True when the device entry and the reference entry take the same parameter names,
         False when they differ, None when there is nothing to compare.
