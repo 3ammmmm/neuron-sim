@@ -197,30 +197,29 @@ def _is_fixture(value):
 
 def _wrap(test, inherited, whole):
     """``whole``: every case of the test is a simulator case (the function or its module carries the marker)."""
-    original = inspect.signature(test)
-    parameters = list(original.parameters.values())
-    asks = 'request' in original.parameters
-    if not asks:
-        parameters.append(inspect.Parameter('request', inspect.Parameter.KEYWORD_ONLY))
-
     @functools.wraps(test)
     def chip_test(*args, **kwargs):
-        request = kwargs['request'] if asks else kwargs.pop('request')
-        case = {mark.name for mark in getattr(getattr(request.node, 'callspec', None), 'marks', ())}
-        simulator = whole or 'simulator' in case
-        if 'compiled' in case and 'simulator' not in case:
-            pytest.skip('the compiled-program level runs with the simulator tests; here every launch is on the chip')
-        if not simulator:
-            pytest.skip('a host-only case of this test; it runs with the simulator tests')
         with on_device() as counter:
             test(*args, **kwargs)
         if not counter.launches:
             pytest.skip('this case launches no kernel')
 
-    del chip_test.__wrapped__
-    chip_test.__signature__ = original.replace(parameters=parameters)
+    chip_test.chip_replay_whole = whole
     chip_test.pytestmark = _chip_marks(_marks(test)) + inherited
     return chip_test
+
+
+@pytest.fixture(autouse=True)
+def chip_replay_case(request):
+    """Skip a case of a replayed test that is not a simulator case, before any other fixture is set up."""
+    whole = getattr(request.function, 'chip_replay_whole', None)
+    if whole is None:
+        return
+    case = {mark.name for mark in getattr(getattr(request.node, 'callspec', None), 'marks', ())}
+    if 'compiled' in case and 'simulator' not in case:
+        pytest.skip('the compiled-program level runs with the simulator tests; here every launch is on the chip')
+    if not (whole or 'simulator' in case):
+        pytest.skip('a host-only case of this test; it runs with the simulator tests')
 
 
 def replay(module_name):
@@ -242,7 +241,7 @@ def replay(module_name):
         before = len(marked_fixtures)
         marked_fixtures |= {name for name, used in arguments.items() if marked_fixtures & used}
         grown = len(marked_fixtures) > before
-    found = dict(fixtures)
+    found = dict(fixtures, chip_replay_case=chip_replay_case)
     for name, value in vars(module).items():
         if not (name.startswith('test') and inspect.isfunction(value) and value.__module__ == module.__name__):
             continue
@@ -252,7 +251,7 @@ def replay(module_name):
         uses = marked_fixtures.intersection(inspect.signature(value).parameters)
         if whole or params or uses:
             found[name] = _wrap(value, inherited, whole)
-    if found.keys() == fixtures.keys():
+    if not any(name.startswith('test') for name in found):
         raise ValueError(f'{module_name} has no simulator test to run on the chip')
     return found
 
