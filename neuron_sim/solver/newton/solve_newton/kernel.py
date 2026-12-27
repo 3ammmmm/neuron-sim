@@ -134,6 +134,8 @@ def _iterations(cx, model, fields, device_loop=True, *, early_exit=False):
                                                  'dm', 'flags', 'solver_niter', 'not_spd', 'done')
                   if all(fields[name].shape))
     flag = cx.temp(1, 1, nl.int32) if early_exit else None
+    # Two int tiles for the line-search exit test; live through the whole iteration.
+    live, ls_flag = cx.temp(1, 1, nl.int32), cx.temp(1, 1, nl.int32)
     start = len(cx.ops)
     before = cx.instructions.copy()
     resident = set(range(len(cx.shapes))) - cx.free
@@ -143,7 +145,13 @@ def _iterations(cx, model, fields, device_loop=True, *, early_exit=False):
     rounds = int(model.opt.iterations)
     body = tuple(cx.ops[start:])
     if device_loop:
-        body = _fold_search(body, int(model.opt.ls_iterations))
+        body = _fold_search(body, int(model.opt.ls_iterations), (live.slot, ls_flag.slot))
+        if any(item[0] == 'search' and item[3] is not True for item in body):
+            # One exit test per round of the line search: a tensor_tensor, a partition reduce and a reduce.
+            cx.instructions['Vector'] += 2
+            cx.instructions['GpSimd'] += 1
+    cx.release(live)
+    cx.release(ls_flag)
     rolled = device_loop and (rounds > 8 or (rounds > 2 and rounds * len(body) > _MAX_UNROLLED_OPS))
     scratch = ()
     if not rolled and any(item[0] == 'search' for item in body):
@@ -179,8 +187,13 @@ def _release(cx, fields):
             cx.release(fields[name])
 
 
-def _fold_search(ops, count):
-    """Roll only byte-for-byte identical runs, including the SBUF slot assignments."""
+def _fold_search(ops, count, scratch=None):
+    """Roll only byte-for-byte identical runs, including the SBUF slot assignments.
+
+    When the run holds ``ls_live`` marks and ``scratch`` gives two ``(1, 1)`` int32 slots, the rolled block
+    is shifted to end on a mark and the loop stops after a round in which no environment is still chasing
+    or searching (``_search``). Rounds after that leave every output as it is, so results do not change.
+    """
     if count > 8:
         positions = {}
         for index, op in enumerate(ops):
@@ -196,25 +209,48 @@ def _fold_search(ops, count):
             while end + width < len(ops) and ops[end] == ops[end + width]:
                 end += 1
             repeats = 1 + (end - start) // width
+            control = True
+            marks = [index for index in range(start, start + width) if ops[index][0] == 'ls_live']
+            if scratch is not None and marks:
+                # The periodic run is ops[start:end + width]; start the block just after a mark.
+                shifted = marks[-1] + 1
+                if 1 + (end - shifted) // width >= 4:
+                    start = shifted
+                    repeats = 1 + (end - start) // width
+                    mark = ops[start + width - 1]
+                    control = (mark[1][0], mark[2][0], *scratch)
             if repeats >= 4:
                 block = ops[start:start + width]
-                return ops[:start] + (('search', repeats, block, True),) + ops[start + repeats * width:]
+                return ops[:start] + (('search', repeats, block, control),) + ops[start + repeats * width:]
     return ops
 
 
 def _round(slots, stream):
     for item in stream:
         if item[0] == 'search':
-            _search(slots, item[1], item[2])
+            _search(slots, item[1], item[2], item[3])
         else:
             iteration.execute_ops(slots, (item,))
 
 
-def _search(slots, count, stream):
-    def body(index):
-        iteration.execute_ops(slots, stream)
+def _search(slots, count, stream, control=True):
+    if control is True:
+        def body(index):
+            iteration.execute_ops(slots, stream)
 
-    nl.fori_loop(0, count, body, unroll=False)
+        nl.fori_loop(0, count, body, unroll=False)
+        return
+    chasing, searching, live, flag = (slots[index] for index in control)
+
+    def step(remaining):
+        iteration.execute_ops(slots, stream)
+        nisa.tensor_tensor(dst=live, data1=chasing, data2=searching, op=nl.maximum, engine=nisa.vector_engine)
+        nisa.tensor_partition_reduce(dst=flag[:1, :, :, :], data=live, op=nl.max)
+        nisa.tensor_reduce(dst=flag[32:33, :1, :, :], data=flag[:1, :, :, :], axis=(1, 2, 3), op=nl.max,
+                           engine=nisa.vector_engine)
+        return (remaining - 1) * nisa.scalar_load(flag[32:33, :1, :, :])
+
+    nl.while_loop(count, step)
 
 
 def _loop(slots, rounds, stream, options):

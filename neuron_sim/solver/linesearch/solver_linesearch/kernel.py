@@ -33,6 +33,8 @@ def execute_ops(slots, ops):
                 if dst.shape[axis] != src.shape[axis]:
                     src = src.broadcast(axis, dst.shape[axis])
             nisa.tensor_copy(dst=dst, src=src, engine=nisa.vector_engine)
+        elif op == 'ls_live':
+            continue
         elif op == 'ls_sum':
             dst = _conv._view(slots, dest).permute((0, 1, 3, 2))
             src = _conv._view(slots, left).permute((0, 1, 3, 2))
@@ -300,8 +302,15 @@ def _prepare(arena, model, fields, jv, mv):
     return evaluate
 
 
-def emit_linesearch(cx, model, inputs, *, diagnostics=False):
-    """Borrow the resident input tiles; return whole caller-owned result tiles."""
+def emit_linesearch(cx, model, inputs, *, diagnostics=False, running=None, marks=False):
+    """Borrow the resident input tiles; return whole caller-owned result tiles.
+
+    ``running`` (a borrowed ``(1, 1)`` float tile, 1 or 0 per environment) leaves out the environments where
+    it is 0: their search does not start and returns ``alpha`` 0, so the caller must discard their results.
+    ``marks`` appends an ``ls_live`` op after every budget slot, naming the slot's ``chasing`` and
+    ``searching`` masks. It emits no instruction; a rolled loop of slots reads it to stop once no
+    environment is still searching (``solve_newton._fold_search``).
+    """
     arena = _Arena(cx)
     fields = {key: _Tile(arena, tile) for key, tile in inputs.items()}
     search = fields['search']
@@ -313,6 +322,8 @@ def emit_linesearch(cx, model, inputs, *, diagnostics=False):
     norm = _square(search).total().sqrt()
     gtol = trace * norm * float(model.opt.tolerance) * float(model.opt.ls_tolerance)
     active = norm.op('ge', 1e-15)
+    if running is not None:
+        active = active * _Tile(arena, running)
     zero = fields['cost'].op('fill', 0.)
     one = zero.op('fill', 1.)
 
@@ -414,6 +425,9 @@ def emit_linesearch(cx, model, inputs, *, diagnostics=False):
         streak = bracket * streak
         arena.trim(mark, (*first, *second, count, stopped, chasing, searching, tried_l, tried_r,
                           weight_l, weight_r, tier, streak))
+        if marks:
+            # Once chasing and searching are 0 they stay 0, and every later slot leaves the outputs as they are.
+            cx.ops.append(('ls_live', chasing.tile.ref(), searching.tile.ref(), None))
 
     same = chasing * (zero > first[2] * direction)
     exhausted = same * _not(bracketed)

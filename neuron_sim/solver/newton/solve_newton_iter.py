@@ -174,7 +174,9 @@ def _stop(cx, model, fields, result, rejected):
 
 def emit_newton_iter(cx, model, fields):
     """Update the resident state in place. Fixed input tiles are read-only."""
-    result = ls.emit_linesearch(cx, model, fields)
+    # Environments already done commit nothing this iteration, so their search is left out.
+    running = cx.binary('le', fields['done'], 0.)
+    result = ls.emit_linesearch(cx, model, fields, running=running, marks=True)
     result.update(_solver.emit_update_constraint(cx, model, {**fields, **result}, result['Jaref'], result['Ma'],
                                                 fields['fri']))
     matrix = emit_hessian(cx, model, {**fields, **result})
@@ -186,7 +188,6 @@ def emit_newton_iter(cx, model, fields):
     cx.release(matrix)
     cx.release(inverse)
     result.update(grad=grad, Mgrad=mgrad, search=cx.binary('neg', mgrad), prev_cost=cx.binary('copy', fields['cost']))
-    running = cx.binary('le', fields['done'], 0.)
     rejected = cx.binary('abs', result['alpha'])
     cx.issue('le', rejected, rejected, 0.)
     count = cx.temp(1, 1, nl.int32)
