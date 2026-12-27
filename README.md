@@ -335,7 +335,7 @@ A paper or report will be cited here once it is out. Until then:
 
 ## Licence
 
-Proprietary — source-available for reference only. See [LICENSE](LICENSE). Some files are adapted from
+Apache License 2.0. See [LICENSE](LICENSE). Some files are adapted from
 [MuJoCo](https://github.com/google-deepmind/mujoco) (including MJX),
 [MuJoCo Warp](https://github.com/google-deepmind/mujoco_warp), [libccd](https://github.com/danfis/libccd) and
 [Cycles](https://projects.blender.org/blender/cycles). Each keeps its upstream copyright lines and the header

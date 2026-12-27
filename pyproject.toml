@@ -1,8 +1,6 @@
 [build-system]
-# The cap keeps the build on setuptools releases that accept the licence keys below; the release commit moves them
-# to the PEP 639 form (`license = "<SPDX expression>"`, `[project] license-files`), raises the floor to
-# setuptools>=77 and drops the cap (docs/release-process.md, "Release commit").
-requires = ["setuptools>=68,<85"]
+# PEP 639 licence keys (`license = "<SPDX expression>"`, `[project] license-files`) need setuptools>=77.
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -11,13 +9,16 @@ dynamic = ["version"]  # read from neuron_sim.__version__ (see [tool.setuptools.
 description = "Batched physics and rendering on AWS Trainium: NKI kernels with a NumPy reference."
 readme = "README.md"
 requires-python = ">=3.12"
-license = { text = "Proprietary" }  # set when the licence is chosen; then a string, see [build-system]
+license = "Apache-2.0"
+# LICENSES/ holds the upstream licence texts of the adapted files listed in THIRD_PARTY_NOTICES.md.
+license-files = [
+    "LICENSE", "THIRD_PARTY_NOTICES.md", "LICENSES/Apache-2.0.txt", "LICENSES/BSD-3-Clause-libccd.txt",
+]
 authors = [{ name = "Hokin Deng" }]
 keywords = [
     "physics", "simulation", "robotics", "rendering", "reinforcement-learning", "trainium", "nki", "mujoco",
 ]
 classifiers = [
-    "Private :: Do Not Upload",  # removed in the release commit, once the licence is chosen
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
     "Intended Audience :: Developers",
@@ -44,7 +45,7 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://github.com/neuron-sim/neuron-sim"
-Documentation = "https://neuron-sim.readthedocs.io"
+Documentation = "https://neuron-sim.github.io/neuron-sim/"
 Source = "https://github.com/neuron-sim/neuron-sim"
 Issues = "https://github.com/neuron-sim/neuron-sim/issues"
 Changelog = "https://github.com/neuron-sim/neuron-sim/blob/main/CHANGELOG.md"
@@ -68,10 +69,6 @@ test = ["pytest>=8", "execnet", "mujoco==4.1.0", "scipy"]
 docs = ["mkdocs>=1.6", "mkdocs-material>=9.5", "mkdocstrings[python]>=0.26", "mkdocstrings-python>=1.10"]
 
 [tool.setuptools]
-# LICENSES/ holds the upstream licence texts of the adapted files listed in THIRD_PARTY_NOTICES.md.
-license-files = [
-    "LICENSE", "THIRD_PARTY_NOTICES.md", "LICENSES/Apache-2.0.txt", "LICENSES/BSD-3-Clause-libccd.txt",
-]
 # The wheel holds the modules and exactly the package data listed below; MANIFEST.in shapes only the sdist.
 include-package-data = false
 

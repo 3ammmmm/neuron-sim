@@ -109,7 +109,7 @@ the scene and environment count, and how the results were checked. The benchmark
 
 ## What is the licence?
 
-See `LICENSE` in the root of the source tree: today the source is available for reference only. Files adapted
+Apache License 2.0 (`LICENSE` in the root of the source tree). Files adapted
 from other projects keep their original copyright lines and say where they come from; `THIRD_PARTY_NOTICES.md`
 lists them.
 
